@@ -130,6 +130,19 @@
       "origin": "agentgateway-read-grants.sh (PostSync agentgateway-read-grants-job.yaml; alta en la matriz R2 por INFRA-974, 23-10-2026: el mapeo existía manual en el scope y los grants del plano compartido desde el 22-10, y su consumidor es vivo — medidos 26 requests de service-account-agentgateway-mcp a /hindsight-tienda en 4.5 h). SC-4304 fase 1 (07-11-2026): veredicto de security — segundo titular, service-account-hermes-secretaria-skirmshop (la secretaria de info@, sucesora de Postia), solo lectura de esta ruta en su SA dedicada, sustituyendo a su lectura de la instancia skirmshop del Brain; lo concede security por la API de admin y este hook lo admite en SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES. NOTA: desde el 05-11 el banco lleva pedidos y correos de clientes con datos personales (comentario 47313 de SC-4304), no solo el catálogo de la premisa de INFRA-974; su titular compartido sigue como estaba y queda para revisión aparte. INFRA-1245 (10-11-2026, veredicto de security INFRA-1248): tercer titular, service-account-nova-hindsight-tienda (Nova, el agente de voz, ns nova). La frase del RUNBOOK §22 «a future reader of tienda needs its own security verdict and, first, a bank without customer personal data» queda SUPERADA para Nova por ese veredicto: no se exige un banco sin PII, se exige que la PII no salga del clúster (condición vinculante C1: con banco cargado ningún modelo fuera del clúster corre el turno, k8s-nova-pocharlies#40); el TTS y el STT de Nova son locales (omnivoice-tts / stt-turbo), sin pata Amazon — la denegación del 05-11 sigue en pie para jarvis/Alexa; lo concede su PostSync hindsight-reader-clients (wave 24) y este hook lo admite en NOVA_TIENDA_READ_ROLE_NAMES (precedente SC-4304 secretaria-skirmshop)"
     },
     {
+      "name": "agentgateway-read:hindsight-arquitectura",
+      "status": "active",
+      "meaning": "Lectura de la ruta /hindsight-arquitectura de AgentGateway (SC-6964: banco `arquitectura` del MCP integrado de Hindsight — la arquitectura de todos los proyectos de la compañía: dependencias en las dos direcciones, frameworks y versiones, despliegue y decisiones; lo alimentan el Job hindsight-codigo de k8s-hindsight-pocharlies con los ficheros de arquitectura de cada repo y su buzón `arquitectura/`; 15 lecturas por contrato, solo lectura por diseño; el banco queda fijo por la ruta).",
+      "grantees": [
+        "service-account-agentgateway-mcp"
+      ],
+      "privilege": {
+        "allows": "Llamar a las tools de solo lectura de la ruta /hindsight-arquitectura de AgentGateway (contrato mcp.hindsight.reads).",
+        "denies": "Cualquier escritura (retain/sync_retain no están en la ruta), los demás bancos y cualquier otra ruta."
+      },
+      "origin": "agentgateway-read-grants.sh (PostSync agentgateway-read-grants-job.yaml; SC-6964, 29-11-2026: declarado ANTES de crearlo, patrón INFRA-402 — lo alta y lo concede el PostSync en el siguiente sync; hasta la concesión keycloak-role-drift da DRIFT a propósito. Mismo criterio que hindsight-codigo: el banco no es personal — es conocimiento de arquitectura de la compañía sacado de sus repos y de su clúster — y sus consumidores son las sesiones del plano compartido, el arquitecto incluido)"
+    },
+    {
       "name": "agentgateway-read:hindsight-claude-personal",
       "status": "active",
       "meaning": "Lectura de la ruta /hindsight-claude-personal de AgentGateway (SC-4050/SC-4051: banco de memoria `claude-personal` del MCP integrado de Hindsight — memoria de las sesiones Claude del plano máquina; 15 lecturas por contrato, el backend expone 14 en modo single-bank (get_bank_stats no aparece, igual que en la ruta tienda viva), solo lectura por diseño; el banco queda fijo por la ruta).",

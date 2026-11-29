@@ -21,6 +21,8 @@ no cambia ningún `require:`: documenta el que hay y falla cuando se mueve.
   suma `gmail_mark_read` en `workspace` y `chat-workspace`, k8s-agentgateway-pocharlies#264;
   SC-4304, 02-11-2026: + fila
   `hindsight-codigo`, viva en el config desde k8s-agentgateway-pocharlies#248;
+  SC-6964, 29-11-2026: + fila
+  `hindsight-arquitectura`, gemela de `hindsight-codigo` contra el banco `arquitectura` (k8s-agentgateway-pocharlies#313);
   INFRA-402, 02-11-2026: + fila
   `photos`, declarada por delante del config vivo — pendiente del merge de
   k8s-agentgateway-pocharlies#247; el verificador la señala hasta que la ruta
@@ -497,6 +499,12 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
       "route": "hindsight-codigo",
       "path": "/hindsight-codigo",
       "require": ["agentgateway-read:hindsight-codigo"],
+      "tools": {}
+    },
+    {
+      "route": "hindsight-arquitectura",
+      "path": "/hindsight-arquitectura",
+      "require": ["agentgateway-read:hindsight-arquitectura"],
       "tools": {}
     },
     {
