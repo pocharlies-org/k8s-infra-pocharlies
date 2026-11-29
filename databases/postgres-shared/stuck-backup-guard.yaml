@@ -8,6 +8,12 @@
 # nacía solo de los Backup existentes. Desde hoy los clusters debidos salen además de los ScheduledBackup que
 # dispararon hoy, y los retries fallados del propio día se conservan (no se borran) para que el tope de 4
 # intentos siga siendo real.
+# INFRA-1652 (29-11-2026): el 28-11 la guardia creó su retry a las 05:00:00.38 con el Backup del
+# schedule aún en fase vacía (la comprobación de SC-6103 solo miraba pending/running/
+# walArchivingFailing). Los dos barman arrancaron en el mismo segundo → mismo backup_id → el
+# CompleteMultipartUpload perdido del daily (InvalidRequest de OVH) escribió FAILED sobre el DONE
+# del retry en el catálogo y la alerta de +40 h era cierta. Desde hoy cualquier fase que no sea
+# failed/completed cuenta como backup en curso.
 #
 # INFRA-1555 (SC-5617, eventos nunca polling): el CronJob */15 pasa a un Deployment-informer de
 # backups.postgresql.cnpg.io. Bucle level-triggered: cada evento del watch (o el vencimiento de un
@@ -191,7 +197,11 @@ data:
                 print("GUARD: cluster %s already completed today, nothing to do" % cluster, flush=True)
                 continue
             # SC-6103: no crear retry con un backup del operador en curso o enquistado hoy.
-            if any(r["phase"] in ("pending", "running", "walArchivingFailing") for r in crows):
+            # INFRA-1652 (28-11): la fase vacía (CR recién creado aún sin reconciliar) también es
+            # en curso: la guardia creó el retry a las 05:00:00.38 con el del schedule sin fase,
+            # los dos barman arrancaron en el mismo segundo (mismo backup_id 20261128T050001) y
+            # el FAILED del daily pisó el DONE del retry en el catálogo.
+            if any(r["phase"] not in ("failed", "completed") for r in crows):
                 print("GUARD: cluster %s has a backup in progress or wedged today, nothing to do" % cluster, flush=True)
                 continue
             attempts = len(crows)

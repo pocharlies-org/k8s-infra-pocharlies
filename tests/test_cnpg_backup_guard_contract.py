@@ -14,6 +14,9 @@ guard.py real del ConfigMap (PyYAML), lo importa y ejercita reconcile() end-to-e
 * el hueco cerrado: daily failed de hoy -> se borra Y se crea su retry en la misma pasada;
 * catch-up: ScheduledBackup disparó hace >15 min sin ningún Backup de hoy -> se crea el retry;
 * SC-6103 intacto: completed de hoy -> nada; en curso hoy -> nada; disparó hace <15 min -> nada;
+* INFRA-1652: fase vacía de hoy (CR recién creado) también es en curso -> nada (no colisionar el
+  backup_id barman con el del schedule: el 28-11 el retry nació a las 05:00:00.38 con el daily sin
+  fase, compartieron id 20261128T050001 y el FAILED del daily pisó el DONE en el catálogo);
 * tope de intentos: 4 guard-retry fallados de hoy (conservados, no borrados) -> no se crea el 5º;
 * housekeeping: el failed de ayer sí se borra (solo los de hoy son memoria de intentos);
 * RBAC: el Role da get/list/watch sobre scheduledbackups y backups (sin update/patch);
@@ -162,6 +165,15 @@ class TestGuardBehaviour(unittest.TestCase):
         )
         self.assertEqual(deleted, [])
         self.assertEqual(applied, [])
+
+    def test_empty_phase_today_blocks_no_collision(self):
+        """INFRA-1652: con el daily de hoy aún en fase vacía (CR recién creado, operador sin
+        reconciliar) no se crea retry: nació a las 05:00:00.38 y compartió backup_id con él."""
+        deleted, applied, _ = run_guard(
+            children=[("postgres-shared-daily-20261124050000", "postgres-shared-nvme", "", DAILY_0500)],
+            scheduled=[("postgres-shared-nvme", FIRED_0500)],
+        )
+        self.assertEqual((deleted, applied), ([], []))
 
     def test_race_guard_fired_less_than_15min(self):
         """SC-6103: disparó a las 09:55 (tick 10:00, hijo aún no creado): no se crea nada."""
