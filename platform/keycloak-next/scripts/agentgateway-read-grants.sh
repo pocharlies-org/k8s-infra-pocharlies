@@ -256,6 +256,18 @@ HUMANOS_USERNAMES="me@e-dani.com,lays84.mv@gmail.com"
 PHOTOS_HUMAN_READ_ROLE_NAMES="${PHOTOS_HUMAN_READ_ROLE_NAMES:-agentgateway-read:photos}"
 EXPECTED_PHOTOS_HUMAN_READ_ROLE_NAMES="agentgateway-read:photos"
 PHOTOS_HUMAN_USERNAMES="me@e-dani.com"
+# SC-6969 (2026-11-30, veredicto de security): el segundo humano revisado de
+# agentgateway-read:photos — qa-sso-test, usuario de prueba de QA de la app
+# nativa photos-ios (INFRA-1522, PR #624): la concesión la aplica
+# photos-read-grant-qa.sh (sync-wave 25) y está declarada en ROLES.yaml y
+# PRINCIPALS.md, pero este guard no la admitía y abortaba el PostSync entero
+# desde el sync que la aplicó (de ahí que ensure_sa_grants no corriera y
+# agentgateway-read:hindsight-arquitectura quedara sin conceder). Mismo patrón
+# INFRA-1180/SC-3805: el guard solo ensancha el allowlist de titulares, nunca
+# re-emite una concesión humana.
+PHOTOS_QA_READ_ROLE_NAMES="${PHOTOS_QA_READ_ROLE_NAMES:-agentgateway-read:photos}"
+EXPECTED_PHOTOS_QA_READ_ROLE_NAMES="agentgateway-read:photos"
+PHOTOS_QA_USERNAME="qa-sso-test"
 # INFRA-1189 (2026-11-05, Request de la sesión tech-lead de INFRA-218): the
 # read-only fixture of the AgentGateway write-role smoke
 # (scripts/smoke-write-role.sh in k8s-agentgateway-pocharlies, C7 of epic
@@ -336,6 +348,8 @@ KCADM_TMP_FILES="${CLIENT_CONFIG}"
   fail "HUMANOS_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${PHOTOS_HUMAN_READ_ROLE_NAMES}" = "${EXPECTED_PHOTOS_HUMAN_READ_ROLE_NAMES}" ] || \
   fail "PHOTOS_HUMAN_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${PHOTOS_QA_READ_ROLE_NAMES}" = "${EXPECTED_PHOTOS_QA_READ_ROLE_NAMES}" ] || \
+  fail "PHOTOS_QA_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${SMOKE_OPERATOR_READ_ROLE_NAMES}" = "${EXPECTED_SMOKE_OPERATOR_READ_ROLE_NAMES}" ] || \
   fail "SMOKE_OPERATOR_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${NOVA_TIENDA_READ_ROLE_NAMES}" = "${EXPECTED_NOVA_TIENDA_READ_ROLE_NAMES}" ] || \
@@ -478,6 +492,12 @@ role_allowed_users() {
   # hook never re-issues a human grant).
   if printf '%s\n' "${PHOTOS_HUMAN_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
     printf '%s\n' "${PHOTOS_HUMAN_USERNAMES}" | tr ',' '\n'
+  fi
+  # SC-6969: same rule for the reviewed QA human holder of
+  # agentgateway-read:photos (granted by photos-read-grant-qa.sh, wave 25,
+  # INFRA-1522; this hook never re-issues a human grant).
+  if printf '%s\n' "${PHOTOS_QA_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${PHOTOS_QA_USERNAME}"
   fi
   # INFRA-1189: same rule for the smoke fixture service account (granted by
   # agentgateway-smoke-operator-client.sh, wave 24).
