@@ -9,11 +9,14 @@ secretos que viven en `control-nexus`, generados in-cluster por el ESO del dashb
   - `dgx-dashboard-pagos-decision`    → SOLO POST /decision (veredicto del architect sobre
     dgx-infra#961: la secretaria, que recibe el general por pago-alerta, no puede autoaprobarse)
   - `dgx-dashboard-alertas-hermes`    → POST /api/alertas (DGX-1628: la alerta urgente de Hermes)
+  - `dgx-dashboard-alertas-notificaciones` → POST /api/alertas con la clase `notificaciones`
+    (DGX-1999: el dispatch de notificaciones de chats, que vive en el ns `whatsapp-mcp`)
 
 Este test fija el alcance, que es lo que hace segura la apertura: `get` exacto y nada más, esos
-nombres y ningún otro Secret, una sola identidad (la SA del store) y que SOLO el ns `hermes` pueda
-nombrar el store. Un `list`/`watch`, un resourceNames suelto, una segunda SA vinculada o un store
-sin `conditions` son escándalo.
+nombres y ningún otro Secret, una sola identidad (la SA del store) y que SOLO los ns `hermes` y
+`whatsapp-mcp` puedan nombrar el store (whatsapp-mcp solo consume el secreto de notificaciones).
+Un `list`/`watch`, un resourceNames suelto, una segunda SA vinculada o un store sin `conditions`
+son escándalo.
 """
 import pathlib
 import unittest
@@ -25,7 +28,8 @@ STORE = ROOT / "platform" / "external-secrets" / "cluster-secret-store-control-n
 KUSTOMIZATION = ROOT / "kustomization.yaml"
 
 SA = "eso-control-nexus-pagos-reader"
-SECRETS = ["dgx-dashboard-pagos", "dgx-dashboard-pagos-decision", "dgx-dashboard-alertas-hermes"]
+SECRETS = ["dgx-dashboard-pagos", "dgx-dashboard-pagos-decision", "dgx-dashboard-alertas-hermes",
+           "dgx-dashboard-alertas-notificaciones"]
 
 
 def _docs():
@@ -48,13 +52,14 @@ class PagosHermesReaderContract(unittest.TestCase):
         self.assertEqual(k["server"]["caProvider"], {"type": "ConfigMap", "name": "kube-root-ca.crt",
                                                      "namespace": "control-nexus", "key": "ca.crt"})
 
-    def test_el_store_solo_lo_puede_nombrar_el_ns_hermes(self):
+    def test_el_store_solo_lo_pueden_nombrar_los_ns_listados(self):
         """Condición 3 de security en DGX-1628 (comentario 54304): un ClusterSecretStore sin
-        `conditions` lo puede nombrar un ExternalSecret de cualquier namespace."""
+        `conditions` lo puede nombrar un ExternalSecret de cualquier namespace. Desde DGX-1999
+        entran dos: `hermes` y `whatsapp-mcp` (el dispatch de notificaciones de chats)."""
         (store,) = _kind("ClusterSecretStore")
-        self.assertEqual(store["spec"]["conditions"], [{"namespaces": ["hermes"]}])
+        self.assertEqual(store["spec"]["conditions"], [{"namespaces": ["hermes", "whatsapp-mcp"]}])
 
-    def test_role_solo_get_sobre_los_tres_secretos_y_nada_mas(self):
+    def test_role_solo_get_sobre_los_cuatro_secretos_y_nada_mas(self):
         (role,) = _kind("Role")
         self.assertEqual(role["metadata"]["namespace"], "control-nexus")
         secretos = [r for r in role["rules"] if r.get("resources") == ["secrets"]]
