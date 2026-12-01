@@ -172,8 +172,8 @@ spec:
     # (?embed=app, la enmarca la app) y sus assets/API.
     # DGX-2013: igual para /whatsapp (y alias) — solo con ?embed=app, y sus assets
     # /static/whatsapp-console/. /social (con ?embed=app), /static/social/ y
-    # /api/social/* entran también: el pairing necesita el access token que estampa
-    # sso-chain (cliente oauth2-proxy con la audiencia social-api; ver
+    # /api/social/* entran también: el pairing necesita el access token (cliente
+    # oauth2-proxy con la audiencia social-api; ver
     # platform/keycloak-next/oauth2-proxy-social-audience.yaml).
     - kind: Rule
       match: Host(`dgx.e-dani.com`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/api/messages`) || (Path(`/whatsapp`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp/`) || (Path(`/whatsapp-console`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp-console/`) || (Path(`/conversaciones`) && Query(`embed`,`app`)) || PathPrefix(`/conversaciones/`) || PathPrefix(`/static/whatsapp-console/`) || PathPrefix(`/api/whatsapp`) || (Path(`/social`) && Query(`embed`,`app`)) || PathPrefix(`/static/social/`) || PathPrefix(`/api/social`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
@@ -181,7 +181,9 @@ spec:
       middlewares:
         - name: dgx-strip-identity-headers
           namespace: traefik-edge
-        - name: sso-chain
+        # sso-social, no sso-chain: la 450 es la única ruta de sso-chain que
+        # recibe el access token (sso-forward-auth-social); el resto sigue igual.
+        - name: sso-social
           namespace: keycloak
       services:
         - name: edge-dgx-messages
