@@ -6,11 +6,13 @@ umask 077
 # DGX-2013 — audiencia `social-api` en el access token del cliente compartido
 # `oauth2-proxy` (realm `edani`, el de sso-chain / dgx.e-dani.com).
 #
-# Para que /social funcione enmarcado en dgx.e-dani.com (chasis), el token que
-# sso-chain inyecta tiene que pasar la validación de social-api (SC-1197):
+# Para que /social funcione enmarcado en dgx.e-dani.com (chasis), el access token
+# que sso-social estampa en la ruta 450 tiene que pasar la validación de
+# social-api (SC-1197):
 # `aud` contiene `social-api` y `azp` en SOCIAL_API_ALLOWED_AZP (allí se añade
 # `oauth2-proxy`; k8s-socialmedia). Decisión de Dani (DGX-2013): se ensancha el
-# cliente compartido — el mapper viaja la audiencia a las ~90 rutas de sso-chain
+# cliente compartido — el mapper pone la audiencia en su access token, que solo
+# sale por sso-social hacia la 450, no por las ~90 rutas de sso-chain
 # (inofensivo: solo social-api mira esa audiencia) y el token sigue siendo el
 # del usuario (mismo reino, mismos grupos). Veredicto de security en la PR.
 #
