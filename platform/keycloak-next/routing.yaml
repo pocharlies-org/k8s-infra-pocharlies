@@ -57,6 +57,47 @@ spec:
       - name: sso-errors
       - name: sso-forward-auth
 ---
+# DGX-2013: la ruta 450 (consola y pairing enmarcados en el chasis) necesita el
+# ACCESS token, no el ID token que estampa `Authorization` (set_authorization_header
+# de oauth2-proxy = ID token, sin la audiencia social-api → social-api lo rechaza).
+# Es lo que ya hace sso-messages-forward-auth para messages.lan.e-dani.com. Va en
+# middleware propio y solo en la 450: el access token no sale hacia las ~90 rutas
+# restantes de sso-chain.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: sso-forward-auth-social
+  namespace: keycloak
+  labels:
+    app.kubernetes.io/name: oauth2-proxy
+    app.kubernetes.io/component: forward-auth
+spec:
+  forwardAuth:
+    address: http://oauth2-proxy.keycloak.svc.cluster.local:4180/oauth2/auth
+    trustForwardHeader: true
+    maxResponseBodySize: 1048576
+    authResponseHeaders:
+      - Authorization
+      - X-Auth-Request-User
+      - X-Auth-Request-Email
+      - X-Auth-Request-Groups
+      - X-Auth-Request-Access-Token
+      - X-Forwarded-User
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: sso-social
+  namespace: keycloak
+  labels:
+    app.kubernetes.io/name: oauth2-proxy
+    app.kubernetes.io/component: forward-auth
+spec:
+  chain:
+    middlewares:
+      - name: sso-errors
+      - name: sso-forward-auth-social
+---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:

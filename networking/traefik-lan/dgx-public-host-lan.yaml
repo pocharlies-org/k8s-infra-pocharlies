@@ -131,14 +131,15 @@ spec:
     - kind: Rule
       # DGX-2013: /whatsapp y alias solo con ?embed=app (la url limpia la sirve el
       # chasis, como /messages desde DGX-1864); /social y su API van SIEMPRE por
-      # sso-chain (el pairing necesita el access token que solo estampa el proxy) —
-      # por eso no entran en la 460 de bypass LAN.
+      # cadena SSO (el pairing necesita el access token que solo estampa el proxy) —
+      # por eso no entran en la 460 de bypass LAN. sso-social: única ruta que
+      # recibe el access token (sso-forward-auth-social); el resto sigue con sso-chain.
       match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/api/messages`) || (Path(`/whatsapp`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp/`) || (Path(`/whatsapp-console`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp-console/`) || (Path(`/conversaciones`) && Query(`embed`,`app`)) || PathPrefix(`/conversaciones/`) || PathPrefix(`/static/whatsapp-console/`) || PathPrefix(`/api/whatsapp`) || (Path(`/social`) && Query(`embed`,`app`)) || PathPrefix(`/static/social/`) || PathPrefix(`/api/social`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
       priority: 450
       middlewares:
         - name: dgx-strip-identity-headers
           namespace: traefik-lan
-        - name: sso-chain
+        - name: sso-social
           namespace: keycloak
       services:
         - name: dgx-messages

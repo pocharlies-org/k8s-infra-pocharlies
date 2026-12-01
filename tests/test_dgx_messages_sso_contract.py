@@ -490,5 +490,56 @@ class DgxMessagesReconcilerInImageTest(unittest.TestCase):
         self.assertNotIn("delete clients/other-uuid", log)
 
 
+class FramedSocialAccessTokenContractTest(unittest.TestCase):
+    """DGX-2013: el access token se estampa solo en la ruta 450 (sso-social).
+
+    El `Authorization` de sso-forward-auth es el ID token de oauth2-proxy
+    (set_authorization_header), y social-api lo rechaza (el ID token no lleva la
+    audiencia social-api). El panel enmarcado necesita X-Auth-Request-Access-Token,
+    igual que sso-messages-forward-auth en messages.lan.e-dani.com — y solo hacia
+    dgx-messages, nunca hacia el resto de rutas de sso-chain.
+    """
+
+    ROUTING = BASE / "routing.yaml"
+    EDGE = ROOT / "networking" / "traefik-edge" / "dgx-dashboard-public.yaml"
+    LAN = ROOT / "networking" / "traefik-lan" / "dgx-public-host-lan.yaml"
+
+    def test_sso_social_middleware(self):
+        docs = _docs(self.ROUTING)
+        fa = _by_kind_name(docs, "Middleware", "sso-forward-auth-social")["spec"]["forwardAuth"]
+        self.assertEqual(
+            fa["address"], "http://oauth2-proxy.keycloak.svc.cluster.local:4180/oauth2/auth"
+        )
+        self.assertIn("X-Auth-Request-Access-Token", fa["authResponseHeaders"])
+        base = _by_kind_name(docs, "Middleware", "sso-forward-auth")["spec"]["forwardAuth"]
+        self.assertNotIn("X-Auth-Request-Access-Token", base["authResponseHeaders"])
+        chain = _by_kind_name(docs, "Middleware", "sso-social")["spec"]["chain"]
+        self.assertEqual(
+            [m["name"] for m in chain["middlewares"]],
+            ["sso-errors", "sso-forward-auth-social"],
+        )
+
+    def test_rule_450_uses_sso_social_on_both_hosts(self):
+        checked = 0
+        for path in (self.EDGE, self.LAN):
+            for doc in _docs(path):
+                for route in (doc.get("spec") or {}).get("routes", []):
+                    if route.get("priority") != 450:
+                        continue
+                    svc = route.get("services") or []
+                    if not any(
+                        s.get("name") in ("edge-dgx-messages", "dgx-messages") for s in svc
+                    ):
+                        continue
+                    checked += 1
+                    names = [m["name"] for m in route["middlewares"]]
+                    self.assertIn(
+                        "sso-social", names,
+                        f"{path.name}: la 450 a dgx-messages debe ir por sso-social",
+                    )
+                    self.assertNotIn("sso-chain", names)
+        self.assertEqual(checked, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
