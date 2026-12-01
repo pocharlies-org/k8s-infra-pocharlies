@@ -33,76 +33,17 @@ KCADM="${KCADM:-/opt/keycloak/bin/kcadm.sh}"
 ADMIN_CONFIG=/tmp/kcadm-oauth2-proxy-social-admin.config
 
 . "${0%/*}/kc-admin-common.sh"
+. "${0%/*}/keycloak-reconcile-lib.sh"
 
 # Inmutables: oauth2-proxy fija el client_id y social-api la audiencia.
 [ "${CLIENT_ID}" = "oauth2-proxy" ] || fail "CLIENT_ID is immutable"
 [ "${SOCIAL_AUDIENCE}" = "social-api" ] || fail "SOCIAL_AUDIENCE is immutable"
 case "${MODE}" in ensure|audit) ;; *) fail "MODE must be ensure or audit" ;; esac
 
-progress() {
-  printf '{"client_id":"%s","stage":"%s"}\n' "${CLIENT_ID}" "$1"
-}
-
-# El filtro -q del servidor es de subcadena: `oauth2-proxy` casaría con
-# `oauth2-proxy-*`; resolución exacta (patrón openwebui-ios-client.sh).
-resolve_client_exact() {
-  rows="$(kget clients -q "clientId=$1" --fields id,clientId --format csv --noquotes | \
-    nonempty_lines | while IFS= read -r line; do
-      case "${line}" in
-        *,*)
-          if [ "${line#*,}" = "$1" ]; then
-            printf '%s\n' "${line%%,*}"
-          fi
-          ;;
-      esac
-    done)"
-  [ "$(printf '%s\n' "${rows}" | line_count)" -le 1 ] || fail "duplicate client $1"
-  printf '%s' "${rows}"
-}
-
-require_client_exact() {
-  uuid="$(resolve_client_exact "$1")"
-  [ -n "${uuid}" ] || fail "client $1 is missing"
-  printf '%s' "${uuid}"
-}
-
-filter_mapper_id() {
-  expected="$1"
-  while IFS=, read -r mapper_id mapper_name; do
-    if [ "${mapper_name}" = "${expected}" ]; then
-      printf '%s\n' "${mapper_id}"
-    fi
-  done
-}
-
-mapper_uuid_optional() {
-  rows="$(kget "clients/${CLIENT_UUID}/protocol-mappers/models" \
-    --fields id,name --format csv --noquotes | \
-    filter_mapper_id "$1" | nonempty_lines)"
-  [ "$(printf '%s\n' "${rows}" | line_count)" -le 1 ] || fail "duplicate mapper $1"
-  printf '%s' "${rows}"
-}
-
-upsert_audience_mapper() {
-  # Patrón dgx-messages-client.sh: la audiencia va SOLO al access token (el ID
-  # token lo valida oauth2-proxy y debe seguir con aud=oauth2-proxy).
-  mapper_uuid="$(mapper_uuid_optional "${AUDIENCE_MAPPER}")"
-  endpoint="clients/${CLIENT_UUID}/protocol-mappers/models"
-  action=create
-  if [ -n "${mapper_uuid}" ]; then
-    endpoint="${endpoint}/${mapper_uuid}"
-    action=update
-  fi
-  "${KCADM}" "${action}" "${endpoint}" --config "${ADMIN_CONFIG}" -r "${REALM}" \
-    -s "name=${AUDIENCE_MAPPER}" \
-    -s protocol=openid-connect \
-    -s protocolMapper=oidc-audience-mapper \
-    -s "config.\"included.custom.audience\"=${SOCIAL_AUDIENCE}" \
-    -s 'config."access.token.claim"=true' \
-    -s 'config."id.token.claim"=false' \
-    -s 'config."introspection.token.claim"=true' >/dev/null 2>&1 || \
-    fail "failed to reconcile audience mapper"
-}
+# Globals que lee la lib (upsert_audience_mapper / mapper_uuid_optional): el
+# nombre del global es el de la lib; la audiencia estampada aquí es social-api.
+MAPPER_NAME="${AUDIENCE_MAPPER}"
+AGENTGATEWAY_AUDIENCE="${SOCIAL_AUDIENCE}"
 
 example_token() {
   kget "clients/${CLIENT_UUID}/evaluate-scopes/$1" \
@@ -111,7 +52,9 @@ example_token() {
 
 verify() {
   CLIENT_UUID="$(require_client_exact "${CLIENT_ID}")"
-  [ -n "$(mapper_uuid_optional "${AUDIENCE_MAPPER}")" ] || fail "audience mapper missing"
+  # La audiencia va SOLO al access token (el ID token lo valida oauth2-proxy y
+  # debe seguir con aud=oauth2-proxy) — upsert_audience_mapper de la lib.
+  [ -n "$(mapper_uuid_optional)" ] || fail "audience mapper missing"
   access="$(example_token generate-example-access-token)" || fail "example access token failed"
   [ -n "${access}" ] || fail "example access token is empty"
   printf '%s' "${access}" | grep -Eq '"azp"[[:space:]]*:[[:space:]]*"'"${CLIENT_ID}"'"' || \

@@ -5,7 +5,8 @@
 # NOT a standalone script: it is sourced with `.` by
 #   agentgateway-domain-roles.sh, chat-agentgateway-client.sh,
 #   agentgateway-chat-mcp-client.sh, jarvis-echo-client.sh,
-#   hermes-enviar-client.sh and correo-agente-client.sh,
+#   hermes-enviar-client.sh, correo-agente-client.sh, photos-app-client.sh,
+#   openwebui-ios-client.sh and oauth2-proxy-social-audience.sh,
 # which mount it in their ConfigMap next to the entrypoint. Every helper
 # resolves its configuration (KCADM, ADMIN_CONFIG, CLIENT_CONFIG, KEYCLOAK_URL,
 # REALM, CLIENT_ID, CLIENT_UUID, MAPPER_NAME, AGENTGATEWAY_AUDIENCE) at CALL
@@ -36,6 +37,33 @@ resolve_client_optional() {
 require_client() {
   uuid="$(resolve_client_optional)"
   [ -n "${uuid}" ] || fail "client ${CLIENT_ID} is missing"
+  printf '%s' "${uuid}"
+}
+
+# `-q clientId=` es un filtro de SUBCADENA en el servidor (dgx-messages-client
+# lo documenta): hace falta cuando el id buscado es prefijo de otro cliente
+# (DGX-2013: `oauth2-proxy` de `oauth2-proxy-*`; OWU-116: `openwebui-ios` de
+# `openwebui-ios-owui`). Se piden id,clientId y se casa el clientId exacto.
+# $1 = client id; imprime el uuid o vacio; >1 fila = fail.
+resolve_client_exact() {
+  rows="$(kget clients -q "clientId=$1" --fields id,clientId --format csv --noquotes | \
+    nonempty_lines | while IFS= read -r line; do
+      case "${line}" in
+        *,*)
+          if [ "${line#*,}" = "$1" ]; then
+            printf '%s\n' "${line%%,*}"
+          fi
+          ;;
+      esac
+    done)"
+  [ "$(printf '%s\n' "${rows}" | line_count)" -le 1 ] || fail "duplicate client $1"
+  printf '%s' "${rows}"
+}
+
+# The same lookup, fatal when the client does not exist. $1 = client id.
+require_client_exact() {
+  uuid="$(resolve_client_exact "$1")"
+  [ -n "${uuid}" ] || fail "client $1 is missing"
   printf '%s' "${uuid}"
 }
 

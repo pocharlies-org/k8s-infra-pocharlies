@@ -87,6 +87,8 @@ KCADM_OUT=/tmp/kcadm-openwebui-ios-reply.txt
 
 KCADM_TMP_FILES="${KCADM_OUT}"
 . "${0%/*}/kc-admin-common.sh"
+# DGX-2013: resolve_client_exact/require_client_exact salen de la lib de la casa.
+. "${0%/*}/keycloak-reconcile-lib.sh"
 
 progress() {
   printf '{"client_id":"%s","stage":"%s"}\n' "${1}" "$2"
@@ -106,31 +108,9 @@ case "${MODE}" in
   *) fail "MODE must be ensure, audit, or rollback" ;;
 esac
 
-# `-q clientId=` es un filtro de SUBCADENA en el servidor (dgx-messages-client
-# lo documenta): aqui es obligatorio porque `openwebui-ios` es prefijo exacto
-# de `openwebui-ios-owui` y una busqueda por subcadena los confundiria. Se
-# piden id,clientId y se casa el clientId exacto.
-# $1 = client id; imprime el uuid o vacio; >1 fila = fail.
-resolve_client_exact() {
-  rows="$(kget clients -q "clientId=$1" --fields id,clientId --format csv --noquotes | \
-    nonempty_lines | while IFS= read -r line; do
-      case "${line}" in
-        *,*)
-          if [ "${line#*,}" = "$1" ]; then
-            printf '%s\n' "${line%%,*}"
-          fi
-          ;;
-      esac
-    done)"
-  [ "$(printf '%s\n' "${rows}" | line_count)" -le 1 ] || fail "duplicate client $1"
-  printf '%s' "${rows}"
-}
-
-require_client_exact() {
-  uuid="$(resolve_client_exact "$1")"
-  [ -n "${uuid}" ] || fail "client $1 is missing"
-  printf '%s' "${uuid}"
-}
+# resolve_client_exact / require_client_exact: en keycloak-reconcile-lib.sh
+# (DGX-2013: la subio desde aqui cuando oauth2-proxy-social-audience.sh la
+# necesito tambien — `oauth2-proxy` es prefijo de `oauth2-proxy-*`).
 
 client_field() {
   kget "clients/$1" --fields "$2" --format csv --noquotes | nonempty_lines

@@ -242,6 +242,7 @@ configMapGenerator:
     files:
       - oauth2-proxy-social-audience.sh=scripts/oauth2-proxy-social-audience.sh
       - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
     options:
       labels:
         app.kubernetes.io/component: oauth2-proxy-social-audience
@@ -252,13 +253,14 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: keycloak-rbac-auditor-client
-  # OWU-116: patron dgx-messages-client (solo kc-admin-common.sh; el hook define
-  # su propio resolve_client_exact porque `openwebui-ios` es prefijo de
-  # `openwebui-ios-owui` y el filtro -q del servidor es de subcadena).
+  # OWU-116: patron dgx-messages-client. DGX-2013: resolve_client_exact subio a
+  # keycloak-reconcile-lib.sh (`openwebui-ios` es prefijo de `openwebui-ios-owui`
+  # y el filtro -q del servidor es de subcadena; mismo caso con `oauth2-proxy`).
   - name: keycloak-openwebui-ios-client
     files:
       - openwebui-ios-client.sh=scripts/openwebui-ios-client.sh
       - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
     options:
       labels:
         app.kubernetes.io/component: openwebui-ios-client
