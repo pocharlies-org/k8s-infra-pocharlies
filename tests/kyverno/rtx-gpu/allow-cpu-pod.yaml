@@ -1,0 +1,16 @@
+# user: system:admin
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allow-cpu-pod
+  namespace: default
+  labels: {}
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: ubuntu
+  containers:
+  - name: c
+    image: x
+    env:
+    - name: NVIDIA_VISIBLE_DEVICES
+      value: void

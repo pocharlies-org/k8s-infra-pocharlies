@@ -1,0 +1,29 @@
+# user: system:serviceaccount:kube-system:replicaset-controller
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allow-spark-pod
+  namespace: llm
+  labels:
+    app: qwen38-flash-next-worker-dgx3
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: ReplicaSet
+    name: allow-spark-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: dgx3
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: llm
+    effect: NoSchedule
+  runtimeClassName: nvidia
+  containers:
+  - name: c
+    image: x
+    resources:
+      limits:
+        nvidia.com/gpu: '1'

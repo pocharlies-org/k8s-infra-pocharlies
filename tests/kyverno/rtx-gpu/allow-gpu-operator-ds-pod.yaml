@@ -1,0 +1,19 @@
+# user: system:serviceaccount:kube-system:daemon-set-controller
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allow-gpu-operator-ds-pod
+  namespace: gpu-operator
+  labels:
+    app: nvidia-device-plugin-daemonset
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: DaemonSet
+    name: allow-gpu-operator-ds-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  runtimeClassName: nvidia
+  containers:
+  - name: c
+    image: x
