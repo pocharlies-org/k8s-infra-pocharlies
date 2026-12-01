@@ -40,6 +40,7 @@ CONTROL_SET = [("GET", p) for p in (
 ESCRITURAS = [("POST", p) for p in (
     "/api/cluster/apply", "/api/cluster/refresh", "/api/compute/mode", "/api/activity/power",
     "/api/llm/uncensored", "/api/llm/dgx3/mode", "/api/kiosco/vista", "/api/kiosco/escritorio",
+    "/api/orca/sesion",  # DGX-2031: la sesión de Orca desde el navegador (ESCRITURA_CLUSTER), en los dos hosts
     "/api/litellm/background-consumers/aurora-rca/block",
     "/api/litellm/background-consumers/aurora-rca/unblock",
 )]
