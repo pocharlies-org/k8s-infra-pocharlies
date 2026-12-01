@@ -57,7 +57,11 @@ ESCRITURAS = [("POST", p) for p in ("/api/activity/power", "/api/llm/uncensored"
                                      # lo protege con ESCRITURA_CLUSTER (JWT /edani-admins) — como el mando
                                      # dgx3 web, va tras sso-chain también por casa; solo sus /machine (HMAC)
                                      # se quedan abiertas. En el bypass el guarda siempre respondía 403.
-                                     "/api/kiosco/vista", "/api/kiosco/escritorio")]  # DGX-1054: el mando LLM|creative de dgx3
+                                     "/api/kiosco/vista", "/api/kiosco/escritorio",
+                                     # DGX-2031: el panel abre la sesión de Orca desde el navegador (el Watch
+                                     # de Dani); el backend la protege con ESCRITURA_CLUSTER (JWT /edani-admins)
+                                     # — sin sso-chain no hay Bearer y el guarda siempre daría 403.
+                                     "/api/orca/sesion")]  # DGX-1054: el mando LLM|creative de dgx3
 # Los POST del quiosco van en la lista de abiertos por casa (no estaban en la 350 pre-DGX-1314).
 SECRETARIA = [
     ("GET", "/despacho-secretaria"),
