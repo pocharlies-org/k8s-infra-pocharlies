@@ -943,6 +943,128 @@ spec:
                 operator: Equals
                 value: false
 ---
+# POLICY: rtx-gpu-tenants-only (SC-7014, 01-12-2026)
+# The RTX 3080 Ti of `ubuntu` (11.6 GiB usable) is shared by time-slicing with NO memory
+# isolation: whoever gets onto it can take the whole card. Origin: SC-6997, an in-process
+# Parakeet of control-nexus/speech-to-speech took the fifth slot, filled the card and
+# hindsight-decision died of CUDA OOM for hours. Only the tenants in `tenants` get a GPU
+# on ubuntu, each with its memory budget next to it: a new load enters by PR to that list
+# with its measured peak, and only if the sum still fits.
+# "Uses the GPU" is the test of spark-gpu-queue-only (nvidia.com/gpu, runtimeClassName
+# nvidia, or NVIDIA_VISIBLE_DEVICES set to a device: the last two reach the card without
+# a slot, as nova-avatar and video-lipsync do). "Can land on ubuntu": spec.nodeName or the
+# hostname nodeSelector is ubuntu, the gpu.dgx-infra/pool nodeSelector is rtx, or there is
+# no host pin and no toleration of dedicated=llm (the Sparks' taint), which leaves ubuntu
+# as the only GPU node. Same creator rule and gpu-operator exceptions as
+# spark-gpu-queue-only (DGX-1672).
+# shortcut: a pod that tolerates dedicated=llm and reaches ubuntu through nodeAffinity is
+# not judged here (spark-gpu-queue-only holds those to queue lanes); add an affinity test
+# if one appears.
+# The time-slicing stays at 5 slots on purpose: the fifth is the RollingUpdate headroom
+# of the two bge (maxSurge 1, maxUnavailable 0), and a slot count cannot stop the pods
+# that reach the card without one.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: rtx-gpu-tenants-only
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: GPU On The x86 RTX Only For Its Listed Tenants
+    # The Pod rule judges pods by their creator; autogen would apply it to Deployments too.
+    pod-policies.kyverno.io/autogen-controllers: none
+    policies.kyverno.io/category: GPU
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >
+      Denies GPU pods that can land on ubuntu's RTX 3080 Ti (time-sliced, no memory
+      isolation) unless they are a listed tenant created by its controller; the list
+      carries each tenant's memory budget (sole exceptions: the gpu-operator and
+      monitoring DaemonSets and gpu-operator's nvidia-cuda-validator pod). SC-7014.
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  validationFailureAction: Enforce
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: rtx-gpu-pods-only-for-listed-tenants
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      context:
+        - name: podspec
+          variable:
+            jmesPath: request.object.spec
+        - name: gpu
+          variable:
+            jmesPath: >-
+              length([podspec.containers, podspec.initContainers || `[]`][] | [?resources.limits."nvidia.com/gpu" || resources.requests."nvidia.com/gpu"]) > `0`
+              || podspec.runtimeClassName == 'nvidia'
+              || length([podspec.containers, podspec.initContainers || `[]`][][].env[] | [?name=='NVIDIA_VISIBLE_DEVICES' && !contains(['void','none',''], value || '')]) > `0`
+        - name: target
+          variable:
+            jmesPath: >-
+              podspec.nodeName || podspec.nodeSelector."kubernetes.io/hostname" || ''
+        - name: rtx
+          variable:
+            jmesPath: >-
+              target == 'ubuntu'
+              || podspec.nodeSelector."gpu.dgx-infra/pool" == 'rtx'
+              || (target == '' && length(podspec.tolerations[?(key=='dedicated' && (value=='llm' || operator=='Exists')) || (key==null && operator=='Exists')] || `[]`) == `0`)
+        - name: tenants
+          variable:
+            # <namespace>/<app label>: peak GiB on the card. The four that hold a slot
+            # reach ~11.5 of 11.6 GiB together at peak: there is no room for a fifth.
+            value:
+              - hindsight/hindsight-decision  # 5: 1.75 at rest, 5 at peak (SC-5995)
+              - llm/bge-m3-embedding          # 2.5 measured (mem-cost-gib 3)
+              - llm/bge-reranker              # 1.5 measured (mem-cost-gib 3)
+              - llm/stt-parakeet              # 2.4 peak (compute_mode.py memory_gib 3)
+              # No slot: runtimeClassName nvidia, eviction-policy for the dashboard's
+              # gpu_arbiter; 0 MiB on the card on 01-12, budget = their mem-cost-gib, which
+              # does not fit on top of the four at peak.
+              - nova/nova-avatar              # 3 (exclusive-only)
+              - llm/video-lipsync             # 4 (exclusive-only)
+              - frigate/frigate               # 2 (coexist; 0 replicas on 01-12)
+        - name: allowed
+          variable:
+            jmesPath: >-
+              (
+                (request.userInfo.username == 'system:kube-controller-manager' || starts_with(request.userInfo.username, 'system:serviceaccount:kube-system:'))
+                && request.object.metadata.ownerReferences[0].kind != null
+                && (
+                  (request.object.metadata.ownerReferences[0].kind == 'DaemonSet' && contains(['gpu-operator','monitoring'], request.namespace))
+                  || contains(tenants, join('/', [request.namespace, request.object.metadata.labels.app || request.object.metadata.labels."app.kubernetes.io/name" || '']))
+                )
+              )
+              || (request.namespace == 'gpu-operator' && request.userInfo.username == 'system:serviceaccount:gpu-operator:nvidia-operator-validator' && request.object.metadata.labels.app == 'nvidia-cuda-validator')
+      preconditions:
+        all:
+          - key: "{{ gpu }}"
+            operator: Equals
+            value: true
+          - key: "{{ rtx }}"
+            operator: Equals
+            value: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          SC-7014: the RTX 3080 Ti of ubuntu has no memory isolation (time-slicing), so a
+          GPU pod there must be one of its listed tenants, created by its controller. A new
+          GPU load on ubuntu enters by PR to the `tenants` list of rtx-gpu-tenants-only
+          (k8s-infra-pocharlies platform/kyverno/policies.yaml) with its measured peak, and
+          only if the sum still fits in 11.6 GiB.
+        deny:
+          conditions:
+            all:
+              - key: "{{ allowed }}"
+                operator: Equals
+                value: false
+---
 # POLICY: job-ttl-default (SC-5907, SC-5806 «todo por eventos»)
 # Every Job admitted without spec.ttlSecondsAfterFinished gets 86400: the Job and its pods
 # go 24 h after they finish, through the kube-controller-manager's ttl-after-finished

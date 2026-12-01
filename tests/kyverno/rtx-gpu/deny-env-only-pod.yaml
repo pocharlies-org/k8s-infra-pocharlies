@@ -1,0 +1,23 @@
+# user: system:serviceaccount:kube-system:replicaset-controller
+apiVersion: v1
+kind: Pod
+metadata:
+  name: deny-env-only-pod
+  namespace: llm
+  labels:
+    app: whisper-rtx
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: ReplicaSet
+    name: deny-env-only-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: ubuntu
+  containers:
+  - name: c
+    image: x
+    env:
+    - name: NVIDIA_VISIBLE_DEVICES
+      value: all

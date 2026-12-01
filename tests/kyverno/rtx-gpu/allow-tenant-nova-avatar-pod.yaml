@@ -1,0 +1,24 @@
+# user: system:serviceaccount:kube-system:replicaset-controller
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allow-tenant-nova-avatar-pod
+  namespace: nova
+  labels:
+    app.kubernetes.io/name: nova-avatar
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: ReplicaSet
+    name: allow-tenant-nova-avatar-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: ubuntu
+  runtimeClassName: nvidia
+  containers:
+  - name: c
+    image: x
+    env:
+    - name: NVIDIA_VISIBLE_DEVICES
+      value: all
