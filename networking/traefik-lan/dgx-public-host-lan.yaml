@@ -116,7 +116,10 @@ spec:
     # DGX-1864: la url limpia /messages la sirve la app del dashboard (chasis); ambas reglas
     # solo toman de dgx-messages la página embebida (?embed=app) y sus assets/API.
     - kind: Rule
-      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/api/messages`) || Path(`/whatsapp`) || PathPrefix(`/whatsapp/`) || Path(`/whatsapp-console`) || PathPrefix(`/whatsapp-console/`) || Path(`/conversaciones`) || PathPrefix(`/conversaciones/`) || PathPrefix(`/api/whatsapp`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
+      # DGX-2013: /whatsapp y alias solo con ?embed=app (la url limpia la sirve el
+      # chasis). /social y /api/social NO entran aquí: el pairing exige el access
+      # token que solo estampa sso-chain (regla 450).
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/api/messages`) || (Path(`/whatsapp`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp/`) || (Path(`/whatsapp-console`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp-console/`) || (Path(`/conversaciones`) && Query(`embed`,`app`)) || PathPrefix(`/conversaciones/`) || PathPrefix(`/static/whatsapp-console/`) || PathPrefix(`/api/whatsapp`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
       priority: 460
       middlewares:
         - name: dgx-lan-identidad-dani
@@ -126,7 +129,11 @@ spec:
           namespace: messages
           port: http
     - kind: Rule
-      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/api/messages`) || Path(`/whatsapp`) || PathPrefix(`/whatsapp/`) || Path(`/whatsapp-console`) || PathPrefix(`/whatsapp-console/`) || Path(`/conversaciones`) || PathPrefix(`/conversaciones/`) || PathPrefix(`/api/whatsapp`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
+      # DGX-2013: /whatsapp y alias solo con ?embed=app (la url limpia la sirve el
+      # chasis, como /messages desde DGX-1864); /social y su API van SIEMPRE por
+      # sso-chain (el pairing necesita el access token que solo estampa el proxy) —
+      # por eso no entran en la 460 de bypass LAN.
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/api/messages`) || (Path(`/whatsapp`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp/`) || (Path(`/whatsapp-console`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp-console/`) || (Path(`/conversaciones`) && Query(`embed`,`app`)) || PathPrefix(`/conversaciones/`) || PathPrefix(`/static/whatsapp-console/`) || PathPrefix(`/api/whatsapp`) || (Path(`/social`) && Query(`embed`,`app`)) || PathPrefix(`/static/social/`) || PathPrefix(`/api/social`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
       priority: 450
       middlewares:
         - name: dgx-strip-identity-headers

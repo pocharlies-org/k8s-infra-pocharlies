@@ -170,8 +170,13 @@ spec:
     # DGX-1864: la url limpia /messages ya NO es de dgx-messages — la sirve la app del
     # dashboard (chasis, barra lateral estándar) y esta regla solo toma la página embebida
     # (?embed=app, la enmarca la app) y sus assets/API.
+    # DGX-2013: igual para /whatsapp (y alias) — solo con ?embed=app, y sus assets
+    # /static/whatsapp-console/. /social (con ?embed=app), /static/social/ y
+    # /api/social/* entran también: el pairing necesita el access token que estampa
+    # sso-chain (cliente oauth2-proxy con la audiencia social-api; ver
+    # platform/keycloak-next/oauth2-proxy-social-audience.yaml).
     - kind: Rule
-      match: Host(`dgx.e-dani.com`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/api/messages`) || Path(`/whatsapp`) || PathPrefix(`/whatsapp/`) || Path(`/whatsapp-console`) || PathPrefix(`/whatsapp-console/`) || Path(`/conversaciones`) || PathPrefix(`/conversaciones/`) || PathPrefix(`/api/whatsapp`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
+      match: Host(`dgx.e-dani.com`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/api/messages`) || (Path(`/whatsapp`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp/`) || (Path(`/whatsapp-console`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp-console/`) || (Path(`/conversaciones`) && Query(`embed`,`app`)) || PathPrefix(`/conversaciones/`) || PathPrefix(`/static/whatsapp-console/`) || PathPrefix(`/api/whatsapp`) || (Path(`/social`) && Query(`embed`,`app`)) || PathPrefix(`/static/social/`) || PathPrefix(`/api/social`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
       priority: 450
       middlewares:
         - name: dgx-strip-identity-headers
