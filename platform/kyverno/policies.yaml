@@ -953,13 +953,12 @@ spec:
 # "Uses the GPU" is the test of spark-gpu-queue-only (nvidia.com/gpu, runtimeClassName
 # nvidia, or NVIDIA_VISIBLE_DEVICES set to a device: the last two reach the card without
 # a slot, as nova-avatar and video-lipsync do). "Can land on ubuntu": spec.nodeName or the
-# hostname nodeSelector is ubuntu, the gpu.dgx-infra/pool nodeSelector is rtx, or there is
-# no host pin and no toleration of dedicated=llm (the Sparks' taint), which leaves ubuntu
-# as the only GPU node. Same creator rule and gpu-operator exceptions as
+# hostname nodeSelector is ubuntu, the gpu.dgx-infra/pool nodeSelector is rtx, a required
+# nodeAffinity term names ubuntu (hostname In ubuntu, gpu.dgx-infra/pool In rtx, or the
+# matchFields metadata.name In ubuntu the DaemonSet controller writes; SC-7055), or there
+# is no host pin and no toleration of dedicated=llm (the Sparks' taint), which leaves
+# ubuntu as the only GPU node. Same creator rule and gpu-operator exceptions as
 # spark-gpu-queue-only (DGX-1672).
-# shortcut: a pod that tolerates dedicated=llm and reaches ubuntu through nodeAffinity is
-# not judged here (spark-gpu-queue-only holds those to queue lanes); add an affinity test
-# if one appears.
 # The time-slicing stays at 5 slots on purpose: the fifth is the RollingUpdate headroom
 # of the two bge (maxSurge 1, maxUnavailable 0), and a slot count cannot stop the pods
 # that reach the card without one.
@@ -1009,11 +1008,17 @@ spec:
           variable:
             jmesPath: >-
               podspec.nodeName || podspec.nodeSelector."kubernetes.io/hostname" || ''
+        - name: affinity
+          variable:
+            jmesPath: >-
+              podspec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms || `[]`
         - name: rtx
           variable:
             jmesPath: >-
               target == 'ubuntu'
               || podspec.nodeSelector."gpu.dgx-infra/pool" == 'rtx'
+              || length(affinity[].matchExpressions[?operator=='In' && ((key=='kubernetes.io/hostname' && contains(values || `[]`, 'ubuntu')) || (key=='gpu.dgx-infra/pool' && contains(values || `[]`, 'rtx')))][]) > `0`
+              || length(affinity[].matchFields[?key=='metadata.name' && operator=='In' && contains(values || `[]`, 'ubuntu')][]) > `0`
               || (target == '' && length(podspec.tolerations[?(key=='dedicated' && (value=='llm' || operator=='Exists')) || (key==null && operator=='Exists')] || `[]`) == `0`)
         - name: tenants
           variable:

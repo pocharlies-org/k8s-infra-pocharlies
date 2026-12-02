@@ -13,6 +13,20 @@ metadata:
     uid: 00000000-0000-0000-0000-000000000001
     controller: true
 spec:
+  # the shape the DaemonSet controller creates on ubuntu (SC-7055: judged by its matchFields)
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: llm
+    effect: NoSchedule
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+        - matchFields:
+          - key: metadata.name
+            operator: In
+            values: [ubuntu]
   runtimeClassName: nvidia
   containers:
   - name: c
