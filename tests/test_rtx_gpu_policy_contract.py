@@ -52,7 +52,10 @@ class TestRtxGpuPolicyContract(unittest.TestCase):
                      "deny-env-only-pod", "deny-unpinned-pod", "deny-tolerating-pinned-pod",
                      "allow-tenant-decision-pod", "allow-tenant-nova-avatar-pod",
                      "allow-gpu-operator-ds-pod", "allow-gpu-operator-cuda-validator-pod",
-                     "allow-spark-pod", "allow-cpu-pod"):
+                     "allow-spark-pod", "allow-cpu-pod",
+                     # SC-7055: a required nodeAffinity that names ubuntu is judged too
+                     "deny-affinity-pinned-pod", "deny-unlisted-gpu-daemonset-pod",
+                     "allow-spark-affinity-pod"):
             path = FIXTURES / f"{name}.yaml"
             self.assertTrue(path.is_file(), path)
             self.assertTrue(path.read_text().startswith("# user: "), path)
