@@ -47,7 +47,9 @@ class TestSparkGpuPolicyContract(unittest.TestCase):
                      "allow-comfyui-lane-pod", "allow-resident-worker-pod", "allow-dashboard-job",
                      # DGX-1672: gpu-operator's CUDA validator, and only it
                      "allow-gpu-operator-cuda-validator-pod", "deny-gpu-operator-validator-sa-other-pod",
-                     "deny-admin-cuda-validator-pod"):
+                     "deny-admin-cuda-validator-pod",
+                     # DGX-2066: dgx3 serves Qwen4 (llm) and its lab sweep runs as a Job (ai-lab)
+                     "allow-qwen4-resident-pod", "allow-qwen4-lab-job-pod", "deny-retired-dgx3-worker-pod"):
             path = FIXTURES / f"{name}.yaml"
             self.assertTrue(path.is_file(), path)
             self.assertTrue(path.read_text().startswith("# user: "), path)
