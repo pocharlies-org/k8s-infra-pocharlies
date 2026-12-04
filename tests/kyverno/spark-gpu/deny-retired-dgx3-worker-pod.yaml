@@ -1,0 +1,28 @@
+# user: system:serviceaccount:kube-system:replicaset-controller
+# DGX-2066: the retired qwen38 TP=1 of dgx3 is no longer a listed resident.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: deny-retired-dgx3-worker-pod
+  namespace: llm
+  labels:
+    app: qwen38-flash-next-worker-dgx3
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: ReplicaSet
+    name: deny-retired-dgx3-worker-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  runtimeClassName: nvidia
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: llm
+    effect: NoSchedule
+  containers:
+  - name: c
+    image: x
+    resources:
+      limits:
+        nvidia.com/gpu: '1'
