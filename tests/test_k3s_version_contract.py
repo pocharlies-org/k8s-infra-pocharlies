@@ -16,7 +16,6 @@ k3s nodes is this one (ansible/), so the contract is:
 When the control plane is upgraded, CLUSTER_K3S_VERSION and k3s_version move
 together in the same PR.
 """
-import configparser
 from pathlib import Path
 import re
 import unittest
@@ -39,10 +38,21 @@ def declared_k3s_version() -> str:
     return m.group(1)
 
 
-def inventory() -> configparser.ConfigParser:
-    cp = configparser.ConfigParser()
-    cp.read_string(INVENTORY.read_text(encoding="utf-8"))
-    return cp
+def inventory() -> dict[str, dict[str, str]]:
+    # Hand-rolled: ansible ini allows bare hostnames (no "="), which configparser rejects.
+    sections: dict[str, dict[str, str]] = {}
+    current = None
+    for line in INVENTORY.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("[") and line.endswith("]"):
+            current = line[1:-1]
+            sections[current] = {}
+        elif current is not None:
+            host, _, rest = line.partition(" ")
+            sections[current][host] = rest.strip()
+    return sections
 
 
 class K3sVersionContractTest(unittest.TestCase):
@@ -57,7 +67,7 @@ class K3sVersionContractTest(unittest.TestCase):
 
     def test_pi_workers_are_governed_by_the_inventory(self) -> None:
         cp = inventory()
-        self.assertTrue(cp.has_section("pi_workers"), "pi_workers group missing")
+        self.assertIn("pi_workers", cp, "pi_workers group missing")
         for node in PI_NODES:
             self.assertIn(node, cp["pi_workers"], f"{node} not in the inventory")
             self.assertTrue(

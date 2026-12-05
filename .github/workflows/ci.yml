@@ -173,6 +173,16 @@ jobs:
       - name: Validate Velero operability contract
         run: python3 -m unittest tests/test_velero_operability_contract.py
 
+  # INFRA-1674: the declared k3s_version must equal the control-plane version
+  # and the Pi workers must be governed by the inventory (no hand-joined
+  # nodes with a kubelet ahead of the apiserver).
+  k3s-version-contract:
+    runs-on: arc-k8s
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate k3s version contract
+        run: python3 -m unittest tests/test_k3s_version_contract.py
+
   external-dns-contract:
     runs-on: arc-k8s
     steps:
