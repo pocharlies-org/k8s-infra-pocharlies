@@ -49,10 +49,22 @@ class TestSparkGpuPolicyContract(unittest.TestCase):
                      "allow-gpu-operator-cuda-validator-pod", "deny-gpu-operator-validator-sa-other-pod",
                      "deny-admin-cuda-validator-pod",
                      # DGX-2066: dgx3 serves Qwen4 (llm) and its lab sweep runs as a Job (ai-lab)
-                     "allow-qwen4-resident-pod", "allow-qwen4-lab-job-pod", "deny-retired-dgx3-worker-pod"):
+                     "allow-qwen4-resident-pod", "allow-qwen4-lab-job-pod", "deny-retired-dgx3-worker-pod",
+                     # DGX-2066 C12: el Job PreSync del cuantizador NVFP4 pasa; la etiqueta sola, no
+                     "allow-qwen4-tanda2-job-pod", "deny-tanda2-pod-not-from-job"):
             path = FIXTURES / f"{name}.yaml"
             self.assertTrue(path.is_file(), path)
             self.assertTrue(path.read_text().startswith("# user: "), path)
+
+
+    def test_tanda2_exception_is_narrow(self):
+        """DGX-2066 C12: la excepcion del cuantizador no admite comodines ni otros namespaces."""
+        rule = [r for r in policy()["spec"]["rules"]
+                if r["name"] == "spark-gpu-pods-only-from-controllers"][0]
+        allowed = [c for c in rule["context"] if c["name"] == "allowed"][0]["variable"]["jmesPath"]
+        self.assertIn("request.namespace == 'llm' && request.object.metadata.ownerReferences[0].kind == 'Job'"
+                      " && request.object.metadata.labels.app == 'qwen4-tanda2'", allowed)
+        self.assertNotIn("'qwen4-tanda2'", allowed.replace("== 'qwen4-tanda2'", ""))
 
 
 if __name__ == "__main__":

@@ -789,6 +789,13 @@ spec:
   webhookConfiguration:
     failurePolicy: Ignore
   rules:
+    # DGX-2066 C12: la excepcion de `app: qwen4-tanda2` (abajo) es el Job PreSync que construye el derivado NVFP4 de la
+    # tanda 2 (llm/qwen4-tanda2-nvfp4) antes de que ArgoCD aplique el Deployment. No es carga de GPU: no pide
+    # `nvidia.com/gpu`, no lanza ningun kernel y monta el modelo en device meta. Se ve como GPU solo porque necesita
+    # `runtimeClassName: nvidia` + `NVIDIA_VISIBLE_DEVICES=all` para que vLLM active la plataforma CUDA (sin `libcuda` no se
+    # importa `vllm._C` y `create_engine_config()` muere con `Device string must not be empty`). Su RAM lleva requests ==
+    # limits para que un desbordamiento mate su propio OOM, no al servidor. Estrecha a proposito: namespace llm, dueno
+    # `Job` (el job-controller de kube-system, nunca una mano) y esa etiqueta de app exacta; nada mas.
     - name: spark-gpu-pods-only-from-controllers
       match:
         any:
@@ -821,6 +828,7 @@ spec:
                   (request.object.metadata.ownerReferences[0].kind == 'DaemonSet' && contains(['gpu-operator','monitoring'], request.namespace))
                   || (contains(['on-demand','resident'], request.object.metadata.labels."gpu.dgx-infra/role" || '') && request.object.metadata.labels."gpu.dgx-infra/pool" == 'gb10')
                   || (request.namespace == 'llm' && contains(['qwen38-flash-next-head','qwen38-flash-next-worker','qwen4-35b-a3b'], request.object.metadata.labels.app || ''))
+                  || (request.namespace == 'llm' && request.object.metadata.ownerReferences[0].kind == 'Job' && request.object.metadata.labels.app == 'qwen4-tanda2')
                   || (request.namespace == 'ai-lab' && contains(['qwen38-lab','qwen4-lab'], request.object.metadata.labels.app || ''))
                 )
               )
