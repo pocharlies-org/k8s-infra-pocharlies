@@ -117,6 +117,12 @@ Application is NOT in the root `kustomization.yaml` — the INFRA-168 cleanup
 removed it after the 2026-11-01 measurement — so the fixture is deployed on
 demand, never permanently.
 
+Before step 1: the deployment pins `nodeSelector: kubernetes.io/hostname:
+ks5-cp-3` and declares no tolerations, while `ks5-cp-*` carry
+`node-role.kubernetes.io/control-plane:NoSchedule` since SC-6096. Add that
+toleration to `deployment.yaml` first, or the pod never schedules and stays
+`Pending` (measured 2026-12-07, Request SC-7444).
+
 1. In the operator window, apply the Application directly:
    `kubectl apply -f infra/longhorn-zombie-test/application.yaml` (repo
    `k8s-gitops-pocharlies`, branch `deploy/prod`). Its `syncPolicy` has no
@@ -146,8 +152,22 @@ demand, never permanently.
    state: the pod was never recreated, only its mount is wedged.
 6. Recover with the rollout restart above and confirm the new pod (new UID)
    mounts and reaches `Ready`.
-7. Cleanup: `kubectl delete -f infra/longhorn-zombie-test/application.yaml`.
-   The Application's finalizer cascade-deletes the namespace contents —
-   workloads and the PVC — which is what this fixture wants: everything under
-   `longhorn-zombie-test` is disposable test data. Elsewhere in the cluster,
-   never delete an ArgoCD Application by hand.
+7. Cleanup. The Application has **no** `resources-finalizer` — its own header
+   says deleting it must leave the resources standing to collect evidence — so
+   `kubectl delete -f infra/longhorn-zombie-test/application.yaml` removes only
+   the Application and leaves the namespace live, managed by nothing. Delete the
+   rest explicitly (everything under `longhorn-zombie-test` is disposable test
+   data):
+
+   ```bash
+   kubectl delete -f infra/longhorn-zombie-test/application.yaml
+   kubectl delete namespace longhorn-zombie-test
+   kubectl get pv | grep longhorn-zombie-test/zombie-data   # the PV survives: Retain
+   kubectl delete pv pvc-<the-uid-above>
+   kubectl delete volume.longhorn.io pvc-<the-uid-above> -n longhorn-system
+   ```
+
+   The 2026-11-01 cleanup stopped at the Application. The orphaned deployment
+   sat unschedulable on `ks5-cp-3` until the 2026-12-07 disk-pressure wave
+   (SC-7427) evicted its pod, and `deployment-degraded` fired critical — Request
+   SC-7444. Elsewhere in the cluster, never delete an ArgoCD Application by hand.
