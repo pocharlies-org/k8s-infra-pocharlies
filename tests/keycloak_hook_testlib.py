@@ -22,6 +22,8 @@ BASE = ROOT / "platform" / "keycloak-next"
 COMMON = BASE / "scripts" / "kc-admin-common.sh"
 # Shared fixture-user machinery (SKIRM-494): sourced by both fixture hooks.
 FIXTURE_COMMON = BASE / "scripts" / "fixture-user-common.sh"
+# Shared group-membership machinery (SC-7504): sourced by the two group fixtures.
+GROUP_COMMON = BASE / "scripts" / "group-fixture-user-common.sh"
 
 # The reconcilers run inside the pinned Keycloak image, which ships no awk
 # (SC-1215). Only these externals may be invoked.
@@ -603,3 +605,238 @@ WRITE_ROLE_FAKE_KCADM = WRITE_ROLE_FAKE_KCADM.replace(
     "printf '%s %s\\n' \"$command\" \"$*\" >>\"$journal\"\nfx() { [ -f \"$state/$1\" ]; }\n",
     1,
 )
+
+
+class GroupFixtureContractMixin:
+    """Contract shared by the two GROUP-membership fixture hooks:
+    skirmbooks-qa-fixture-user.sh (SKIRM-494, qa@e-dani.com in
+    /skirmbooks-users) and qa-admin-fixture-user.sh (SC-7504,
+    qa-admin@e-dani.com in /edani-admins). They differ only in the fact
+    granted, so the flows they run are the same code (fixture-user-common.sh +
+    group-fixture-user-common.sh) and so is the proof: one body here, never a
+    second copy (the org duplicados guard forbids the copy, same reason the
+    hook bodies were extracted).
+
+    The class sets: SCRIPT, JOB, CM_NAME, ES_NAME, ITEM, USERNAME, GROUP,
+    FIRST_NAME, LAST_NAME, GROUP_OWNER_PHRASE (the owner named in the failure
+    when the group is gone) and PASSWORD (a sentinel that must never surface).
+    The fake kcadm is the shared group-fixture dispatch above, parameterized by
+    FAKE_USERNAME/FAKE_GROUP; its group id is the harness constant
+    "skirmbooks-users-gid".
+    """
+
+    GID_PATH = "update users/fixture-user-id/groups/skirmbooks-users-gid"
+
+    def complete(self):
+        return {"user-exists": "1", "user-groups": self.GROUP + "\n",
+                "user-firstname": self.FIRST_NAME + "\n",
+                "user-lastname": self.LAST_NAME + "\n"}
+
+    def run_reconciler(self, mode="ensure", fixtures=None, extra_env=None):
+        env = {"FIXTURE_PASSWORD": self.PASSWORD, "FAKE_USERNAME": self.USERNAME,
+               "FAKE_PASSWORD": self.PASSWORD, "FAKE_GROUP": self.GROUP}
+        env.update(extra_env or {})
+        return run_hook(self.SCRIPT, SKIRMBOOKS_QA_FAKE_KCADM, mode=mode,
+                        fixtures=fixtures, extra_env=env)
+
+    # --- ensure -----------------------------------------------------------
+
+    def test_ensure_creates_the_user_then_applies_password_and_grants_membership(self):
+        result, journal, state = self.run_reconciler("ensure")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"present":true', result.stdout)
+        self.assertIn('"created":true', result.stdout)
+        self.assertIn('"username":"%s"' % self.USERNAME, result.stdout)
+        self.assertIn('"group":"%s"' % self.GROUP, result.stdout)
+        self.assertIn("create users", journal)
+        self.assertIn("set-password", journal)
+        self.assertIn(self.GID_PATH, journal)
+        self.assertIn(self.GROUP, state.get("user-groups", ""))
+        # The membership write is followed by a re-read (SC-1215 post-assertion).
+        self.assertGreater(
+            journal.rindex("get users/fixture-user-id/groups"),
+            journal.index(self.GID_PATH),
+        )
+
+    def test_ensure_sets_the_profile_names_when_creating_the_user(self):
+        # OWU-76: a user without firstName/lastName is sent to Update Account
+        # Information at login. The names are part of the create itself.
+        result, journal, _ = self.run_reconciler("ensure")
+        self.assertEqual(0, result.returncode, result.stderr)
+        create_line = next(l for l in journal.splitlines() if l.startswith("create users"))
+        self.assertIn("firstName=%s" % self.FIRST_NAME, create_line)
+        self.assertIn("lastName=%s" % self.LAST_NAME, create_line)
+        self.assertIn("requiredActions=[]", create_line)
+        self.assertIn("emailVerified=true", create_line)
+
+    def test_ensure_is_a_noop_on_a_complete_fixture(self):
+        result, journal, _ = self.run_reconciler("ensure", fixtures=self.complete())
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"created":false', result.stdout)
+        self.assertIn('"changed":false', result.stdout)
+        self.assertNotIn("create users", journal)
+        self.assertNotIn(self.GID_PATH, journal)
+        # The password is re-applied on every sync (Keycloak == 1Password).
+        self.assertIn("set-password", journal)
+
+    def test_ensure_grants_membership_when_missing(self):
+        fixtures = self.complete()
+        del fixtures["user-groups"]
+        result, journal, state = self.run_reconciler("ensure", fixtures=fixtures)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"changed":true', result.stdout)
+        self.assertIn(self.GID_PATH, journal)
+        self.assertIn(self.GROUP, state.get("user-groups", ""))
+
+    def test_ensure_post_assertion_fails_when_the_membership_write_silently_noops(self):
+        # SC-1215: a 0-exit write that did not land must be caught by the
+        # post-ensure read, not reported as granted.
+        fixtures = self.complete()
+        del fixtures["user-groups"]
+        fixtures["membership-silent-noop"] = "1"
+        result, _, state = self.run_reconciler("ensure", fixtures=fixtures)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("post-ensure assertion failed", result.stderr)
+        self.assertNotIn(self.GROUP, state.get("user-groups", ""))
+
+    def test_ensure_surfaces_server_reply_on_membership_write_failure(self):
+        fixtures = self.complete()
+        del fixtures["user-groups"]
+        fixtures["membership-fail"] = "1"
+        result, _, _ = self.run_reconciler("ensure", fixtures=fixtures)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("server replied", result.stderr)
+
+    def test_ensure_refuses_to_create_the_group_it_does_not_own(self):
+        # The group belongs to another owner (a wave-21 hook, or the realm
+        # itself): missing here means the trunk moved — fail loud, never mint
+        # it from a fixture hook.
+        result, journal, _ = self.run_reconciler("ensure", fixtures={"group-missing": "1"})
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn(self.GROUP_OWNER_PHRASE, result.stderr)
+        self.assertNotIn("create groups", journal)
+
+    def test_ensure_fails_before_any_mutation_without_the_password(self):
+        result, journal, _ = self.run_reconciler("ensure",
+                                                 extra_env={"FIXTURE_PASSWORD": ""})
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("FIXTURE_PASSWORD is empty", result.stderr)
+        self.assertNotIn("create users", journal)
+        self.assertNotIn("update", journal)
+
+    def test_ensure_fails_closed_when_the_username_is_ambiguous(self):
+        # Two users with the exact username is a realm the contract does not
+        # describe: it must never be mistaken for "absent" (which would
+        # create a user).
+        result, journal, _ = self.run_reconciler("ensure", fixtures={"two-users": "1"})
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("does not resolve to at most one user", result.stderr)
+        self.assertNotIn("create users", journal)
+
+    def test_password_never_reaches_argv_stdout_or_stderr(self):
+        result, journal, _ = self.run_reconciler("ensure")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn(self.PASSWORD, journal)
+        self.assertNotIn(self.PASSWORD, result.stdout)
+        self.assertNotIn(self.PASSWORD, result.stderr)
+
+    def test_environment_cannot_point_the_hook_at_another_identity(self):
+        for var, value in (("USERNAME", "otro@e-dani.com"),
+                           ("USER_GROUP", "/edani-operators"),
+                           ("REALM", "master")):
+            result, journal, _ = self.run_reconciler("ensure", extra_env={var: value})
+            self.assertNotEqual(0, result.returncode, "%s=%s was accepted" % (var, value))
+            self.assertIn("is immutable for this reconciler", result.stderr)
+            self.assertNotIn("create users", journal)
+
+    # --- audit and rollback -----------------------------------------------
+
+    def test_audit_passes_on_a_complete_fixture_and_mutates_nothing(self):
+        result, journal, _ = self.run_reconciler("audit", fixtures=self.complete())
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"present":true', result.stdout)
+        self.assertNotIn("create", journal)
+        self.assertNotIn("update", journal)
+        self.assertNotIn("set-password", journal)
+
+    def test_audit_fails_when_the_membership_is_missing(self):
+        fixtures = self.complete()
+        del fixtures["user-groups"]
+        result, _, _ = self.run_reconciler("audit", fixtures=fixtures)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("is not a member of " + self.GROUP, result.stderr)
+
+    def test_rollback_removes_membership_and_disables_never_deletes(self):
+        result, journal, state = self.run_reconciler("rollback", fixtures=self.complete())
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("delete users/fixture-user-id/groups/skirmbooks-users-gid", journal)
+        self.assertNotIn(self.GROUP, state.get("user-groups", ""))
+        self.assertIn("user-disabled", state)
+        # Deleting a principal is the CTO's decision: never here.
+        self.assertNotIn("delete users/fixture-user-id\n", journal)
+
+    def test_rollback_is_idempotent_on_an_absent_user(self):
+        result, journal, _ = self.run_reconciler("rollback")
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"present":false', result.stdout)
+        self.assertNotIn("create", journal)
+
+    # --- static: the hook, its Job and its declarations -------------------
+
+    def test_script_pins_its_identity(self):
+        # The guard lives in group-fixture-user-common.sh; the hook still owns
+        # the literals it compares against, as plain assignments the
+        # environment cannot move.
+        code = self.SCRIPT.read_text()
+        self.assertIn('USERNAME_PIN="%s"' % self.USERNAME, code)
+        self.assertIn('USER_GROUP_PIN="%s"' % self.GROUP, code)
+        self.assertIn('REALM_PIN="edani"', code)
+        self.assertIn("group_fixture_main", code)
+
+    def test_script_shares_the_fixture_machinery(self):
+        # The duplicados guard forced the extraction: the fixture flows and the
+        # group grant come from the shared libs, never from a local copy.
+        code = self.SCRIPT.read_text()
+        self.assertIn('. "${0%/*}/fixture-user-common.sh"', code)
+        self.assertIn('. "${0%/*}/group-fixture-user-common.sh"', code)
+        for body in ("resolve_user_id() {", "apply_password() {", "fixture_grant_extra() {"):
+            self.assertNotIn(body, code)
+
+    def test_job_manifest_is_hardened(self):
+        assert_job_hardened(self, self.JOB.read_text())
+
+    def test_job_wires_the_group_and_the_password_secret(self):
+        manifest = self.JOB.read_text()
+        self.assertIn("value: " + self.GROUP, manifest)
+        self.assertIn("value: " + self.USERNAME, manifest)
+        self.assertIn("name: " + self.ES_NAME, manifest)
+        self.assertIn("key: FIXTURE_PASSWORD", manifest)
+        self.assertIn("name: " + self.CM_NAME, manifest)
+        self.assertIn('command: ["/bin/sh", "/opt/bootstrap/%s"]' % self.SCRIPT.name,
+                      manifest)
+
+    def test_external_secret_reads_the_onepassword_item(self):
+        manifest = self.JOB.read_text()
+        self.assertIn("kind: ExternalSecret", manifest)
+        self.assertIn("name: " + self.ES_NAME, manifest)
+        self.assertIn("key: %s/password" % self.ITEM, manifest)
+        self.assertIn("refreshPolicy: OnChange", manifest)
+        self.assertIn("kind: ClusterSecretStore", manifest)
+
+    def test_kustomization_registers_the_resource_and_the_configmap(self):
+        kustomization = (BASE / "kustomization.yaml").read_text()
+        self.assertIn(self.JOB.name, kustomization)
+        self.assertIn("name: " + self.CM_NAME, kustomization)
+        self.assertIn("%s=scripts/%s" % (self.SCRIPT.name, self.SCRIPT.name), kustomization)
+        self.assertIn("group-fixture-user-common.sh=scripts/group-fixture-user-common.sh",
+                      kustomization)
+
+    def test_catalog_declarations_keep_the_drift_sweep_green(self):
+        # The same facts tests/test_keycloak_rbac_grant_declaration_contract.py
+        # enforces from the manifest: the grantee is declared in PRINCIPALS.md
+        # and in the grantees of default-roles-edani in ROLES.yaml.
+        principals = (BASE / "PRINCIPALS.md").read_text()
+        self.assertIn('"username": "%s"' % self.USERNAME, principals)
+        roles = json.loads((BASE / "ROLES.yaml").read_text())
+        default = next(r for r in roles["roles"] if r["name"] == "default-roles-edani")
+        self.assertIn(self.USERNAME, default["grantees"])

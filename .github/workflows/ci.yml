@@ -78,6 +78,8 @@ jobs:
           sh -n platform/keycloak-next/scripts/agentgateway-write-fixture-user.sh
           sh -n platform/keycloak-next/scripts/fixture-user-common.sh
           sh -n platform/keycloak-next/scripts/skirmbooks-qa-fixture-user.sh
+          sh -n platform/keycloak-next/scripts/group-fixture-user-common.sh
+          sh -n platform/keycloak-next/scripts/qa-admin-fixture-user.sh
           sh -n platform/keycloak-next/scripts/agentgateway-dani-login-client.sh
           sh -n platform/keycloak-next/scripts/kc-admin-common.sh
           sh -n platform/keycloak-next/scripts/dgx-messages-client.sh
@@ -100,6 +102,7 @@ jobs:
             tests/test_agentgateway_write_grant_daniel_contract.py \
             tests/test_agentgateway_write_fixture_user_contract.py \
             tests/test_skirmbooks_qa_fixture_user_contract.py \
+            tests/test_qa_admin_fixture_user_contract.py \
             tests/test_agentgateway_dani_login_client_contract.py \
             tests/test_dgx_messages_sso_contract.py \
             tests/test_oauth2_proxy_refresh_contract.py \

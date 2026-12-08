@@ -51,6 +51,10 @@ resources:
   # SKIRM-494: fixture humano de QA para la web de Skirmbooks (qa@e-dani.com
   # en /skirmbooks-users; contraseña desde el item 1Password keycloak-next-qa).
   - skirmbooks-qa-fixture-user-job.yaml
+  # SC-7504 (DGX-1950): fixture humano de QA para la guarda ESCRITURA_CLUSTER
+  # (qa-admin@e-dani.com en /edani-admins; contraseña desde el item 1Password
+  # keycloak-next-qa-admin).
+  - qa-admin-fixture-user-job.yaml
   - keycloak-role-drift-cron.yaml
 configMapGenerator:
   - name: keycloak-hindsight-leila-grants
@@ -295,9 +299,25 @@ configMapGenerator:
       - skirmbooks-qa-fixture-user.sh=scripts/skirmbooks-qa-fixture-user.sh
       - kc-admin-common.sh=scripts/kc-admin-common.sh
       - fixture-user-common.sh=scripts/fixture-user-common.sh
+      # SC-7504: la maquinaria de membresia de grupo se comparte con
+      # qa-admin-fixture-user.sh (extracted verbatim, duplicados CI).
+      - group-fixture-user-common.sh=scripts/group-fixture-user-common.sh
     options:
       labels:
         app.kubernetes.io/component: skirmbooks-qa-fixture-user
+  # SC-7504: patron skirmbooks-qa-fixture-user (mismas dos librerias
+  # compartidas): crea el fixture qa-admin@e-dani.com, re-aplica la contrasena
+  # y concede la membresia /edani-admins (grupo ya existente en el realm: lo
+  # referencian los allowed_groups de los oauth2-proxy, nadie lo crea aqui).
+  - name: keycloak-qa-admin-fixture-user
+    files:
+      - qa-admin-fixture-user.sh=scripts/qa-admin-fixture-user.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - fixture-user-common.sh=scripts/fixture-user-common.sh
+      - group-fixture-user-common.sh=scripts/group-fixture-user-common.sh
+    options:
+      labels:
+        app.kubernetes.io/component: qa-admin-fixture-user
   - name: keycloak-role-drift
     files:
       - keycloak-role-drift.sh=scripts/keycloak-role-drift.sh
