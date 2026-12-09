@@ -827,7 +827,7 @@ spec:
                 && (
                   (request.object.metadata.ownerReferences[0].kind == 'DaemonSet' && contains(['gpu-operator','monitoring'], request.namespace))
                   || (contains(['on-demand','resident'], request.object.metadata.labels."gpu.dgx-infra/role" || '') && request.object.metadata.labels."gpu.dgx-infra/pool" == 'gb10')
-                  || (request.namespace == 'llm' && contains(['qwen38-flash-next-head','qwen38-flash-next-worker','qwen4-35b-a3b'], request.object.metadata.labels.app || ''))
+                  || (request.namespace == 'llm' && contains(['qwen38-flash-next-head','qwen38-flash-next-worker','qwen38-flash-next-worker-dgx3','qwen4-35b-a3b'], request.object.metadata.labels.app || ''))
                   || (request.namespace == 'llm' && request.object.metadata.ownerReferences[0].kind == 'Job' && request.object.metadata.labels.app == 'qwen4-tanda2')
                   || (request.namespace == 'ai-lab' && contains(['qwen38-lab','qwen4-lab'], request.object.metadata.labels.app || ''))
                 )

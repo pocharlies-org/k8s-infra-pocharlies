@@ -49,7 +49,9 @@ class TestSparkGpuPolicyContract(unittest.TestCase):
                      "allow-gpu-operator-cuda-validator-pod", "deny-gpu-operator-validator-sa-other-pod",
                      "deny-admin-cuda-validator-pod",
                      # DGX-2066: dgx3 serves Qwen4 (llm) and its lab sweep runs as a Job (ai-lab)
-                     "allow-qwen4-resident-pod", "allow-qwen4-lab-job-pod", "deny-retired-dgx3-worker-pod",
+                     "allow-qwen4-resident-pod", "allow-qwen4-lab-job-pod",
+                     # DGX-2131: el TP=1 de qwen38 en dgx3 vuelve como servidor del modo llm del eje dgx3
+                     "allow-dgx3-worker-pod",
                      # DGX-2066 C12: el Job PreSync del cuantizador NVFP4 pasa; la etiqueta sola, no
                      "allow-qwen4-tanda2-job-pod", "deny-tanda2-pod-not-from-job"):
             path = FIXTURES / f"{name}.yaml"
