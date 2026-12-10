@@ -797,7 +797,12 @@ revert the commit owning the reconciler Job, mark the `PRINCIPALS.md` entry
 `retirada-propuesta`, and delete the 1Password item; deleting the user from
 the realm itself remains a CTO decision.
 
-## 18. Hermes `enviar` identity (`hermes-enviar`, INFRA-676)
+## 18. Hermes `enviar` identity (`hermes-enviar`, INFRA-676) — RETIRED (SC-7662, 10-12-2026)
+
+Retired with the Hermes profiles (SC-7652): the client, its PostSync
+(`hermes-enviar-client.yaml`), its 1Password items and the five secretaria
+identities were revoked by security on 10-12-2026; `workspace-envio` and
+`workspace-borrador` remain as inert roles. Everything below is history.
 
 `hermes-enviar-client.yaml` (PostSync, sync-wave 24) reconciles the confidential
 client of the Hermes `enviar` plugin, the only identity that sends or deletes
@@ -869,7 +874,7 @@ next PostSync recreates the client with a NEW secret, so also retire the
 two confidential clients of the Postia case agent with one script,
 `scripts/correo-agente-client.sh`, whose reviewed role set is fixed per
 `CLIENT_ID`; the flow itself is `keycloak-scoped-client-lib.sh`, shared with
-`hermes-enviar`:
+the retired `hermes-enviar` (SC-7662):
 
 - `correo-agente-lectura`: `agentgateway-read:` `picqer`, `shopify`,
   `shopify-admin`, `skirmshop-plugins`, `workspace`, and no `agentgateway-write*`
@@ -999,8 +1004,7 @@ permanently, git revert the commit owning the reconciler (which also retires the
 `hindsight-reader-clients.yaml` (seven PostSync Jobs, sync-wave 24) reconciles the
 read-only Hindsight identities with `scripts/hindsight-reader-client.sh`, whose
 reviewed role set is fixed per `CLIENT_ID`; the flow is
-`keycloak-scoped-client-lib.sh`, shared with `hermes-enviar` and
-`correo-agente`:
+`keycloak-scoped-client-lib.sh`, shared with `correo-agente`:
 
 - `socialmedia-hindsight`: `agentgateway-read:hindsight-personal` only — the
   whatsappmcp mcp-server (ns whatsapp-mcp) semantic message search over the

@@ -120,7 +120,6 @@
       "meaning": "Lectura de la ruta /hindsight-tienda de AgentGateway (INFRA-942: banco de memoria `tienda` del MCP integrado de Hindsight — catálogo de la tienda, sin restricción de proveedor; 15 lecturas, solo lectura por diseño; el banco queda fijo por la ruta).",
       "grantees": [
         "service-account-agentgateway-mcp",
-        "service-account-hermes-secretaria-skirmshop",
         "service-account-nova-hindsight-tienda"
       ],
       "privilege": {
@@ -177,8 +176,6 @@
         "lays84.mv@gmail.com",
         "me@e-dani.com",
         "service-account-agentgateway-mcp",
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa",
         "service-account-nova-hindsight-personal",
         "service-account-socialmedia-hindsight",
         "service-account-synapse-hindsight-personal"
@@ -247,8 +244,7 @@
       "meaning": "Lectura de la ruta /picqer de AgentGateway (INFRA-23).",
       "grantees": [
         "service-account-agentgateway-mcp",
-        "service-account-correo-agente-lectura",
-        "service-account-hermes-secretaria-skirmshop"
+        "service-account-correo-agente-lectura"
       ],
       "privilege": {
         "allows": "Llamar a las tools de solo lectura de la ruta /picqer de AgentGateway.",
@@ -276,8 +272,7 @@
       "meaning": "Lectura de la ruta /shopify de AgentGateway (INFRA-23).",
       "grantees": [
         "service-account-agentgateway-mcp",
-        "service-account-correo-agente-lectura",
-        "service-account-hermes-secretaria-skirmshop"
+        "service-account-correo-agente-lectura"
       ],
       "privilege": {
         "allows": "Llamar a las tools de solo lectura de la ruta /shopify de AgentGateway.",
@@ -292,8 +287,7 @@
       "grantees": [
         "service-account-agentgateway-mcp",
         "service-account-correo-agente-lectura",
-        "service-account-correo-ejecutor",
-        "service-account-hermes-secretaria-skirmshop"
+        "service-account-correo-ejecutor"
       ],
       "privilege": {
         "allows": "Llamar a las tools de solo lectura de la ruta /shopify-admin de AgentGateway.",
@@ -306,12 +300,7 @@
       "status": "active",
       "meaning": "Lectura de la ruta /skills de AgentGateway (SC-3508, épica SC-1779: MCP del catálogo único de skills; skill_search y skill_load). 01-11: también las secretarias de Hermes, que salen por su propio client (Dani: el catálogo para todos los perfiles).",
       "grantees": [
-        "service-account-agentgateway-mcp",
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa",
-        "service-account-hermes-secretaria-dani",
-        "service-account-hermes-secretaria-leila",
-        "service-account-hermes-secretaria-skirmshop"
+        "service-account-agentgateway-mcp"
       ],
       "privilege": {
         "allows": "Llamar a skill_search y skill_load de la ruta /skills de AgentGateway (contrato mcp.skills.tools).",
@@ -326,7 +315,6 @@
       "grantees": [
         "service-account-agentgateway-mcp",
         "service-account-correo-agente-lectura",
-        "service-account-hermes-secretaria-skirmshop",
         "service-account-openclaw-readonly-agentgateway"
       ],
       "privilege": {
@@ -344,11 +332,7 @@
         "me@e-dani.com",
         "service-account-agentgateway-mcp",
         "service-account-agentgateway-smoke-operator",
-        "service-account-analisis",
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa",
-        "service-account-hermes-secretaria-dani",
-        "service-account-hermes-secretaria-leila"
+        "service-account-analisis"
       ],
       "privilege": {
         "allows": "Llamar a las tools de solo lectura de la ruta /social de AgentGateway.",
@@ -460,19 +444,13 @@
         "service-account-agentgateway-mcp",
         "service-account-agentgateway-smoke-operator",
         "service-account-correo-agente-lectura",
-        "service-account-hermes-enviar",
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa",
-        "service-account-hermes-secretaria-dani",
-        "service-account-hermes-secretaria-leila",
-        "service-account-hermes-secretaria-skirmshop",
         "service-account-jarvis-echo"
       ],
       "privilege": {
         "allows": "Llamar a las tools de solo lectura de la ruta /workspace de AgentGateway.",
         "denies": "Cualquier tool de escritura de /workspace (exige agentgateway-write o agentgateway-write:<dominio>) y cualquier otra ruta."
       },
-      "origin": "agentgateway-read-grants.sh (PostSync agentgateway-read-grants-job.yaml; INFRA-44, matriz R2 del CTO 2026-09-12); el holder service-account-jarvis-echo se revisa en la allowlist de titulares de ese script y lo concede jarvis-echo-client.sh (PostSync jarvis-echo-client.yaml; INFRA-477); el holder service-account-hermes-enviar se revisa en la misma allowlist y lo concede hermes-enviar-client.sh (PostSync hermes-enviar-client.yaml; INFRA-676); los holders service-account-correo-agente-lectura se revisan en la misma allowlist y los concede correo-agente-client.sh (PostSync correo-agente-clients.yaml; DGX-1218)"
+      "origin": "agentgateway-read-grants.sh (PostSync agentgateway-read-grants-job.yaml; INFRA-44, matriz R2 del CTO 2026-09-12); el holder service-account-jarvis-echo se revisa en la allowlist de titulares de ese script y lo concede jarvis-echo-client.sh (PostSync jarvis-echo-client.yaml; INFRA-477); los holders service-account-correo-agente-lectura se revisan en la misma allowlist y los concede correo-agente-client.sh (PostSync correo-agente-clients.yaml; DGX-1218)"
     },
     {
       "name": "agentgateway-write",
@@ -518,10 +496,6 @@
       "status": "active",
       "meaning": "Navegación del Chrome pareado por la ruta /browser de AgentGateway (SC-2238): las 27 tools de moverse y mirar: browser_navigate, browser_go_back, browser_go_forward, browser_reload, browser_state, browser_find, browser_snapshot, browser_click, browser_type, browser_hover, browser_drag, browser_select_option, browser_press_key, browser_wait, browser_wait_for_element, browser_is_visible, browser_get_text, browser_get_html, browser_get_attribute, browser_screenshot, browser_resize_viewport, browser_list_tabs, browser_new_tab, browser_switch_tab, browser_send_to_back, browser_close_tab, browser_highlight. Para los cuatro perfiles de secretarias de Hermes (secretaria, -dani, -leila y -casa; el de skirmshop queda fuera por veredicto de Security, DGX-760 comentario 30717: es de lectura de negocio, INFRA-492), que no pueden llevar el agentgateway-write pelado (SC-1584, condición 13).",
       "grantees": [
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa",
-        "service-account-hermes-secretaria-dani",
-        "service-account-hermes-secretaria-leila"
       ],
       "privilege": {
         "allows": "Las 27 tools de navegación de /browser enumeradas en meaning (las mismas que ROUTE-ROLES.md y la regla de k8s-agentgateway-pocharlies), con GATEWAY_WRITE activo en la ruta.",
@@ -547,8 +521,6 @@
       "status": "active",
       "meaning": "Rol de ruta del dominio compania de AgentGateway (escritura). Medido en el realm vivo el 2026-10-16 (SC-2522): lo portan el perfil general y el perfil de casa de las secretarias de Hermes; ningún repo declara todavía la ruta ni quién lo concedió (adoptado como llegó, precedente INFRA-380).",
       "grantees": [
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa"
       ],
       "privilege": {
         "allows": "Las escrituras del dominio compania de AgentGateway con GATEWAY_WRITE activo en la ruta.",
@@ -729,11 +701,7 @@
       "status": "active",
       "meaning": "Escrituras enumeradas del dominio social en AgentGateway (write por dominio).",
       "grantees": [
-        "service-account-chat-agentgateway",
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa",
-        "service-account-hermes-secretaria-dani",
-        "service-account-hermes-secretaria-leila"
+        "service-account-chat-agentgateway"
       ],
       "privilege": {
         "allows": "Las tools de escritura explícitamente enumeradas del dominio social, con GATEWAY_WRITE activo en la ruta.",
@@ -759,11 +727,7 @@
       "status": "active",
       "meaning": "Escrituras enumeradas del dominio workspace en AgentGateway (write por dominio).",
       "grantees": [
-        "service-account-chat-agentgateway",
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa",
-        "service-account-hermes-secretaria-dani",
-        "service-account-hermes-secretaria-leila"
+        "service-account-chat-agentgateway"
       ],
       "privilege": {
         "allows": "Las tools de escritura explícitamente enumeradas del dominio workspace, con GATEWAY_WRITE activo en la ruta.",
@@ -776,26 +740,24 @@
       "status": "active",
       "meaning": "Creación y edición de borradores de Gmail por la ruta /workspace de AgentGateway: gmail_create_draft y gmail_update_draft (INFRA-642 / INFRA-676, P4 de INFRA-480), más gmail_mark_read para los correos informativos que resume su pase de vigilancia (DGX-1478). Un único titular revisado: el perfil secretaria-skirmshop.",
       "grantees": [
-        "service-account-hermes-secretaria-skirmshop"
       ],
       "privilege": {
         "allows": "Las tools gmail_create_draft, gmail_update_draft y gmail_mark_read del dominio workspace, con GATEWAY_WRITE activo en la ruta.",
         "denies": "Enviar, reenviar o borrar borradores (agentgateway-write:workspace-envio), el resto de escrituras de workspace, las de otros dominios, el write global agentgateway-write y cualquier lectura que no esté concedida por agentgateway-read:workspace."
       },
-      "origin": "agentgateway-domain-roles.sh (PostSync agentgateway-domain-roles-job.yaml; INFRA-676); el titular service-account-hermes-secretaria-skirmshop lo concede el proceso de identidades de secretaria de k8s-openclaw-qwen36-pocharlies (INFRA-494), no este hook"
+      "origin": "agentgateway-domain-roles.sh (PostSync agentgateway-domain-roles-job.yaml; INFRA-676); el titular service-account-hermes-secretaria-skirmshop lo concede el proceso de identidades de secretaria de k8s-openclaw-qwen36-pocharlies (INFRA-494), no este hook; titular retirado en SC-7662 (10-12-2026): rol inerte"
     },
     {
       "name": "agentgateway-write:workspace-envio",
       "status": "active",
-      "meaning": "Envío y borrado de borradores de Gmail por la ruta /workspace de AgentGateway: gmail_send, gmail_forward, gmail_send_draft y gmail_delete_draft (INFRA-642 / INFRA-676, P4 de INFRA-480). Un único titular: el client hermes-enviar del plugin enviar de Hermes.",
+      "meaning": "Envío y borrado de borradores de Gmail por la ruta /workspace de AgentGateway: gmail_send, gmail_forward, gmail_send_draft y gmail_delete_draft (INFRA-642 / INFRA-676, P4 de INFRA-480). Titular único (el client hermes-enviar del plugin enviar de Hermes) retirado en SC-7662 (10-12-2026): rol inerte, sin titulares revisados.",
       "grantees": [
-        "service-account-hermes-enviar"
       ],
       "privilege": {
         "allows": "Las cuatro tools de envío y borrado de borradores del dominio workspace, con GATEWAY_WRITE activo en la ruta (/workspace y su espejo /chat-workspace).",
         "denies": "El resto de escrituras de workspace (agentgateway-write:workspace y :workspace-borrador), las de otros dominios, el write global agentgateway-write y cualquier lectura que no esté concedida por agentgateway-read:workspace."
       },
-      "origin": "agentgateway-domain-roles.sh (PostSync agentgateway-domain-roles-job.yaml; INFRA-676); el titular service-account-hermes-enviar lo concede hermes-enviar-client.sh (PostSync hermes-enviar-client.yaml)"
+      "origin": "agentgateway-domain-roles.sh (PostSync agentgateway-domain-roles-job.yaml; INFRA-676); el titular service-account-hermes-enviar lo concede hermes-enviar-client.sh (PostSync hermes-enviar-client.yaml); titular retirado en SC-7662 (10-12-2026): rol inerte"
     },
     {
       "name": "claude-sessions",
@@ -873,12 +835,6 @@
         "service-account-company-metrics-agentgateway",
         "service-account-correo-agente-lectura",
         "service-account-correo-ejecutor",
-        "service-account-hermes-enviar",
-        "service-account-hermes-secretaria",
-        "service-account-hermes-secretaria-casa",
-        "service-account-hermes-secretaria-dani",
-        "service-account-hermes-secretaria-leila",
-        "service-account-hermes-secretaria-skirmshop",
         "service-account-jarvis-echo",
         "service-account-keycloak-rbac-auditor",
         "service-account-nova-atlassian",
@@ -977,8 +933,7 @@
       "status": "active",
       "meaning": "SC-4304 F3: lectura privada del banco leila; identidad humana o Hermes dedicada, nunca SA compartida.",
       "grantees": [
-        "lays84.mv@gmail.com",
-        "service-account-hermes-secretaria-leila"
+        "lays84.mv@gmail.com"
       ],
       "privilege": {
         "allows": "Lecturas MCP del banco leila con issuer/audience/sub/azp validados; humano OWUI OAuth PKCE dedicado. Hermes exige ademas remitente autenticado en listener privado.",
@@ -991,8 +946,7 @@
       "status": "active",
       "meaning": "SC-4304 F3: contenido editorial Shopify aislado de pedidos/clientes; banco fijo shopify-contenido.",
       "grantees": [
-        "service-account-agentgateway-mcp",
-        "service-account-hermes-secretaria-skirmshop"
+        "service-account-agentgateway-mcp"
       ],
       "privilege": {
         "allows": "Lecturas MCP del banco shopify-contenido; no escritura.",

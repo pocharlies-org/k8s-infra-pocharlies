@@ -1,10 +1,10 @@
 #!/bin/sh
 # keycloak-scoped-client-lib.sh — the reconcile flow of a dedicated
 # service-account client whose realm roles are EXACTLY a reviewed set
-# (INFRA-676 hermes-enviar; DGX-1218 correo-agente-lectura and correo-ejecutor).
+# (DGX-1218 correo-agente-lectura and correo-ejecutor).
 #
 # NOT a standalone script: sourced with `.` AFTER kc-admin-common.sh and
-# keycloak-reconcile-lib.sh by hermes-enviar-client.sh and
+# keycloak-reconcile-lib.sh by
 # correo-agente-client.sh, mounted in their ConfigMaps. The sourcing script
 # owns the policy and sets, before calling run_scoped_client:
 #   CLIENT_ID, REVIEWED_ROLES (space-separated, sorted), WRITE_ROLE_NAME (its

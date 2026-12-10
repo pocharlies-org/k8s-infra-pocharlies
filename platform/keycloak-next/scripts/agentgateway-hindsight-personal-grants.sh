@@ -10,10 +10,10 @@ umask 077
 # me@e-dani.com and lays84.mv@gmail.com, those two and nobody else; the other
 # seven Open WebUI users do not hold it.
 #
-# The reviewed holder set (the eight grantees of ROLES.yaml):
-#   * service-account-hermes-secretaria and service-account-hermes-secretaria-
-#     casa — the Hermes secretarias read the personal bank (granted by the
-#     SC-4051 ruling; asserted here and re-granted if drift removed them);
+# The reviewed holder set (the six grantees of ROLES.yaml):
+#   * (SC-7662, 10-12-2026: the two Hermes secretarias of SC-4051 left the
+#     reviewed set with the retired Hermes profiles; their clients and 1Password
+#     items were revoked by security);
 #   * service-account-socialmedia-hindsight — the whatsappmcp mcp-server (ns
 #     whatsapp-mcp) semantic message search over the same personal messages it
 #     already keeps (security's ruling SC-4304 S6, 05-11-2026; the client is
@@ -88,7 +88,7 @@ HUMAN_GRANTEE_IDS="e51253a7-c137-4c6c-9fb9-af9cecd3b147=me@e-dani.com 66ec6f4f-5
 # The reviewed service-account holders (SC-4051 onwards, one review each in
 # the header; the last one, the shared session plane, is SC-6113): asserted
 # present, re-granted if missing, never revoked by this hook.
-REVIEWED_SERVICE_ACCOUNTS="service-account-hermes-secretaria,service-account-hermes-secretaria-casa,service-account-socialmedia-hindsight,service-account-nova-hindsight-personal,service-account-synapse-hindsight-personal,service-account-agentgateway-mcp"
+REVIEWED_SERVICE_ACCOUNTS="service-account-socialmedia-hindsight,service-account-nova-hindsight-personal,service-account-synapse-hindsight-personal,service-account-agentgateway-mcp"
 # The chat service account lost the grant in SC-4304 S6 (sidecar bypass,
 # header above). Its client's manual scope mapping is revoked with it.
 REVOKED_SERVICE_ACCOUNTS="service-account-chat-agentgateway"

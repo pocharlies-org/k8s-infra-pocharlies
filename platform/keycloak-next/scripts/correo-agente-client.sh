@@ -14,7 +14,8 @@ umask 077
 #     labels_pickup_create, k8s-agentgateway-pocharlies#221) plus
 #     agentgateway-read:shopify-admin, which the /shopify-admin route requires.
 #     Never the bare agentgateway-write.
-# Same shape and guarantees as hermes-enviar-client.sh (INFRA-676), with the
+# Same shape and guarantees as the retired hermes-enviar-client.sh (INFRA-676,
+# retired SC-7662), with the
 # reviewed role set chosen by CLIENT_ID from the immutable table below.
 #
 # Ownership: agentgateway-write:correo-ejecutor is CREATED by

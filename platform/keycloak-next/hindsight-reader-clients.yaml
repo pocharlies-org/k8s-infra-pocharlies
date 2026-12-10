@@ -37,7 +37,7 @@
 # One principal per (service, bank): a leaked credential opens exactly one
 # bank (nova-atlassian is the one non-bank of the set: the Jira/Confluence
 # reads of the voice agent, verdict INFRA-1248). Same hardening as
-# hermes-enviar and correo-agente: GitOps-declared, service account only,
+# correo-agente: GitOps-declared, service account only,
 # fullScopeAllowed=false, audience mcp.lan.e-dani.com, exact token verified.
 # No ExternalSecret here: Keycloak generates the secret and security copies it
 # to the 1Password item agentgateway-prod after the first sync (RUNBOOK

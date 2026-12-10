@@ -175,43 +175,17 @@ CHAT_SA_USERNAME="service-account-chat-agentgateway"
 JARVIS_READ_ROLE_NAMES="${JARVIS_READ_ROLE_NAMES:-agentgateway-read:workspace}"
 EXPECTED_JARVIS_READ_ROLE_NAMES="agentgateway-read:workspace"
 JARVIS_SA_USERNAME="service-account-jarvis-echo"
-# SC-2005 (2026-10-07): the holder ALLOWLIST widens to the five Hermes
-# secretaria service accounts (INFRA-494, epic INFRA-479: each secretaria
-# profile talks to AgentGateway with its own sub; grants owned by the devops
-# creation process in k8s-openclaw-qwen36-pocharlies, never by this hook) and
+# SC-2005 (2026-10-07; the five Hermes secretaria holders were retired on
+# 10-12-2026 in SC-7662 with the Hermes profiles): the holder ALLOWLIST widens
 # to the atlassian-mcp-probe service account (SC-1834, H4 de SC-1728: the
 # health probe of the Atlassian plane, holder of agentgateway-read:atlassian
 # for the /atlassian-probe route; contract in k8s-agentgateway CONTRACTS.yaml,
 # Deployment in k8s-observability-pocharlies). Same rule as SC-699/INFRA-477:
 # this hook only asserts the extra holders are reviewed and never resolves
 # their clients.
-# SC-3508 (2026-11-01, Dani: el catálogo de skills para todos los perfiles de Hermes): + agentgateway-read:skills
-# (skill_search y skill_load; skill_propose sigue tras agentgateway-write) en las secretarias y secretaria-skirmshop.
-SECRETARIA_READ_ROLE_NAMES="${SECRETARIA_READ_ROLE_NAMES:-agentgateway-read:skills,agentgateway-read:social,agentgateway-read:workspace}"
-EXPECTED_SECRETARIA_READ_ROLE_NAMES="agentgateway-read:skills,agentgateway-read:social,agentgateway-read:workspace"
-SECRETARIA_SA_USERNAMES="service-account-hermes-secretaria,service-account-hermes-secretaria-casa,service-account-hermes-secretaria-dani,service-account-hermes-secretaria-leila"
-# DGX-854: + agentgateway-read:shopify-admin, only for product_stock_status (real stock and preorder/factory order);
-# the Hermes fine server list of secretaria-skirmshop exposes no other tool of that route.
-# SC-4304 (2026-11-07, veredicto de security, fase 1 del apagado del Brain): + agentgateway-read:hindsight-tienda en
-# secretaria-skirmshop, la secretaria de info@ (sucesora de Postia): solo lectura de su ruta /hindsight-tienda, en su SA
-# dedicada (el rol ya viaja en el plano compartido; esto no abre nada a otro perfil). Sustituye a su lectura de la
-# instancia skirmshop del Brain. El grant lo hace security por la API de admin (como SC-2967); este hook solo lo admite.
-SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES="${SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES:-agentgateway-read:hindsight-shopify-contenido,agentgateway-read:hindsight-tienda,agentgateway-read:picqer,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skills,agentgateway-read:skirmshop-plugins,agentgateway-read:workspace}"
-EXPECTED_SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES="agentgateway-read:hindsight-shopify-contenido,agentgateway-read:hindsight-tienda,agentgateway-read:picqer,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skills,agentgateway-read:skirmshop-plugins,agentgateway-read:workspace"
-SECRETARIA_SKIRMSHOP_SA_USERNAME="service-account-hermes-secretaria-skirmshop"
 PROBE_READ_ROLE_NAMES="${PROBE_READ_ROLE_NAMES:-agentgateway-read:atlassian}"
 EXPECTED_PROBE_READ_ROLE_NAMES="agentgateway-read:atlassian"
 PROBE_SA_USERNAME="service-account-atlassian-mcp-probe"
-# INFRA-676 (2026-10-07): hermes-enviar, the dedicated client of the Hermes
-# `enviar` plugin, is a reviewed holder of the shared route role
-# agentgateway-read:workspace (the shim needs it to reach the /workspace route
-# before the workspace-envio rule can apply). Same rule as INFRA-477: this
-# reconciler only widens the HOLDER ALLOWLIST; the grant and the client scope
-# mapping are owned by hermes-enviar-client.sh (sync-wave 24), and the client
-# is never resolved here.
-ENVIAR_READ_ROLE_NAMES="${ENVIAR_READ_ROLE_NAMES:-agentgateway-read:workspace}"
-EXPECTED_ENVIAR_READ_ROLE_NAMES="agentgateway-read:workspace"
-ENVIAR_SA_USERNAME="service-account-hermes-enviar"
 # DGX-1218 (PR-2 de DGX-1209): the two identities of the Postia case agent are
 # reviewed holders. correo-agente-lectura holds exactly the read roles of the
 # agent's profiles (five since SC-5492 dropped brain) and no write role;
@@ -330,14 +304,8 @@ KCADM_TMP_FILES="${CLIENT_CONFIG}"
   fail "CHAT_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${JARVIS_READ_ROLE_NAMES}" = "${EXPECTED_JARVIS_READ_ROLE_NAMES}" ] || \
   fail "JARVIS_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
-[ "${SECRETARIA_READ_ROLE_NAMES}" = "${EXPECTED_SECRETARIA_READ_ROLE_NAMES}" ] || \
-  fail "SECRETARIA_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
-[ "${SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES}" = "${EXPECTED_SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES}" ] || \
-  fail "SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${PROBE_READ_ROLE_NAMES}" = "${EXPECTED_PROBE_READ_ROLE_NAMES}" ] || \
   fail "PROBE_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
-[ "${ENVIAR_READ_ROLE_NAMES}" = "${EXPECTED_ENVIAR_READ_ROLE_NAMES}" ] || \
-  fail "ENVIAR_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${CORREO_LECTURA_READ_ROLE_NAMES}" = "${EXPECTED_CORREO_LECTURA_READ_ROLE_NAMES}" ] || \
   fail "CORREO_LECTURA_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${CORREO_EJECUTOR_READ_ROLE_NAMES}" = "${EXPECTED_CORREO_EJECUTOR_READ_ROLE_NAMES}" ] || \
@@ -451,22 +419,10 @@ role_allowed_users() {
   if printf '%s\n' "${JARVIS_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
     printf '%s\n' "${JARVIS_SA_USERNAME}"
   fi
-  # SC-2005: same rule for the Hermes secretaria service accounts
-  # (granted by the INFRA-494 devops process) and the atlassian-mcp-probe
-  # service account (SC-1834). Held by username constants, never resolved.
-  if printf '%s\n' "${SECRETARIA_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
-    printf '%s\n' "${SECRETARIA_SA_USERNAMES}" | tr ',' '\n'
-  fi
-  if printf '%s\n' "${SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
-    printf '%s\n' "${SECRETARIA_SKIRMSHOP_SA_USERNAME}"
-  fi
+  # SC-2005/SC-7662: the atlassian-mcp-probe service account (SC-1834).
+  # Held by username constant, never resolved.
   if printf '%s\n' "${PROBE_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
     printf '%s\n' "${PROBE_SA_USERNAME}"
-  fi
-  # INFRA-676: same rule for the hermes-enviar service account (granted by
-  # hermes-enviar-client.sh, wave 24) on agentgateway-read:workspace.
-  if printf '%s\n' "${ENVIAR_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
-    printf '%s\n' "${ENVIAR_SA_USERNAME}"
   fi
   # DGX-1218: same rule for the two case-agent service accounts (granted by
   # correo-agente-client.sh, wave 24).
@@ -522,13 +478,12 @@ assert_role_exclusivity() {
   # Bounded role-member endpoints (same idiom as the SRE reconciler): at most
   # the allowed holders (service accounts; since SC-3805 also the two reviewed
   # humans of agentgateway-read:social), never a group. The bound is the
-  # widest reviewed holder set plus one — since INFRA-1189 that is ten
+  # widest reviewed holder set plus one — since SC-7662 that is four
   # service accounts on agentgateway-read:workspace (agentgateway-mcp,
-  # jarvis-echo, hermes-enviar, correo-agente-lectura, the five
-  # hermes-secretaria profiles and the smoke fixture), so max=11 is what makes
-  # an extra, unauthorized holder visible (social: seven service accounts plus
-  # the two reviewed humans, nine).
-  users="$(kget "roles/${role}/users" -q first=0 -q max=11 \
+  # jarvis-echo, correo-agente-lectura and the smoke fixture), so max=5 is
+  # what makes an extra, unauthorized holder visible (social: three service
+  # accounts plus the two reviewed humans, five).
+  users="$(kget "roles/${role}/users" -q first=0 -q max=5 \
     --fields username --format csv --noquotes | nonempty_lines)"
   groups="$(kget "roles/${role}/groups" -q first=0 -q max=9 \
     --fields path --format csv --noquotes | nonempty_lines)"

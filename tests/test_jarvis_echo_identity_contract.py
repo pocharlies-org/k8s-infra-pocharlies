@@ -13,7 +13,7 @@ LIB = BASE / "scripts" / "keycloak-reconcile-lib.sh"
 REVIEWED_ROLE = "agentgateway-read:workspace"
 
 # The stateful kcadm stand-in (fake state, call journal, minted-token semantics measured
-# live in INFRA-44) is shared with the hermes-enviar test: tests/kcadm_fake.py.
+# live in INFRA-44) is shared with the correo-agente test: tests/kcadm_fake.py.
 _run = functools.partial(run_reconciler, SCRIPT, "jarvis-echo")
 
 

@@ -19,7 +19,7 @@ INFRA-1248 verificó que su TTS/STT son locales e impuso la condición
 vinculante C1 (con banco cargado ningún modelo fuera del clúster corre el
 turno, k8s-nova-pocharlies#40), que vive en Nova y no es comprobable aquí. El
 esqueleto del contrato es el compartido de los scoped-clients
-(tests/keycloak_scoped_client_testlib.py, el mismo que usan hermes-enviar y
+(tests/keycloak_scoped_client_testlib.py, el mismo que usa
 correo-agente); aquí solo la política propia: la tabla de roles sin escritura
 y los catálogos.
 """

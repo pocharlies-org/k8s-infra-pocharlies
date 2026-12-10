@@ -24,7 +24,7 @@ metadata:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     # After the read-grants hook (wave 20) that owns the two roles and reviews
-    # this holder; same wave as hermes-enviar, jarvis-echo and the correo
+    # this holder; same wave as jarvis-echo and the correo
     # clients, which reconcile other clients and share no state with this one.
     argocd.argoproj.io/sync-wave: "24"
 spec:

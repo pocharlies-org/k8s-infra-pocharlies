@@ -118,7 +118,7 @@ KCADM_TMP_FILES="${CLIENT_CONFIG}"
 # reviewed roles — stays here.
 . "$(dirname "$0")/keycloak-reconcile-lib.sh"
 # The reconcile flow (client, scope, grants, flag, exact token, rollback) is
-# shared with the other dedicated scoped clients (hermes-enviar, correo-agente).
+# shared with the other dedicated scoped clients (correo-agente).
 . "$(dirname "$0")/keycloak-scoped-client-lib.sh"
 
 # Space-separated reviewed set, already sorted, so its comma form is the shape

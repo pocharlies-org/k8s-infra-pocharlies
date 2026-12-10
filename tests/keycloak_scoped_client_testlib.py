@@ -1,5 +1,5 @@
 """Shared contract skeleton for the dedicated scoped-client hooks
-(keycloak-scoped-client-lib.sh reconcilers: hermes-enviar, correo-agente,
+(keycloak-scoped-client-lib.sh reconcilers: correo-agente,
 hindsight-reader).
 
 The reconcilers share one flow, so their contract tests share one skeleton:

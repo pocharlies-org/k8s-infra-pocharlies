@@ -23,14 +23,6 @@ MCP_SA = "service-account-agentgateway-mcp"
 OPENCLAW_SA = "service-account-openclaw-readonly-agentgateway"
 CHAT_SA = "service-account-chat-agentgateway"
 JARVIS_SA = "service-account-jarvis-echo"
-ENVIAR_SA = "service-account-hermes-enviar"
-SECRETARIA_SAS = [
-    "service-account-hermes-secretaria",
-    "service-account-hermes-secretaria-casa",
-    "service-account-hermes-secretaria-dani",
-    "service-account-hermes-secretaria-leila",
-]
-SECRETARIA_SKIRMSHOP_SA = "service-account-hermes-secretaria-skirmshop"
 PROBE_SA = "service-account-atlassian-mcp-probe"
 CORREO_LECTURA_SA = "service-account-correo-agente-lectura"
 ANALISIS_SA = "service-account-analisis"
@@ -75,9 +67,6 @@ class RoleCatalogParityTest(unittest.TestCase):
         openclaw = shell_list(READ_GRANTS, "EXPECTED_OPENCLAW_READ_ROLE_NAMES")
         chat = shell_list(READ_GRANTS, "EXPECTED_CHAT_READ_ROLE_NAMES")
         jarvis = shell_list(READ_GRANTS, "EXPECTED_JARVIS_READ_ROLE_NAMES")
-        enviar = shell_list(READ_GRANTS, "EXPECTED_ENVIAR_READ_ROLE_NAMES")
-        secretaria = shell_list(READ_GRANTS, "EXPECTED_SECRETARIA_READ_ROLE_NAMES")
-        secretaria_skirmshop = shell_list(READ_GRANTS, "EXPECTED_SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES")
         probe = shell_list(READ_GRANTS, "EXPECTED_PROBE_READ_ROLE_NAMES")
         correo_lectura = shell_list(READ_GRANTS, "EXPECTED_CORREO_LECTURA_READ_ROLE_NAMES")
         correo_ejecutor = shell_list(READ_GRANTS, "EXPECTED_CORREO_EJECUTOR_READ_ROLE_NAMES")
@@ -96,7 +85,6 @@ class RoleCatalogParityTest(unittest.TestCase):
         self.assertTrue(set(openclaw) <= set(reads))
         self.assertTrue(set(chat) <= set(reads))
         self.assertTrue(set(jarvis) <= set(reads))
-        self.assertTrue(set(enviar) <= set(reads))
         self.assertTrue(set(nova_tienda) <= set(reads))
         self.assertTrue(set(nova_claude_personal) <= set(reads))
         self.assertTrue(set(nova_atlassian) <= set(reads))
@@ -113,14 +101,8 @@ class RoleCatalogParityTest(unittest.TestCase):
                 | ({OPENCLAW_SA} if role in openclaw else set())
                 | ({CHAT_SA} if role in chat else set())
                 | ({JARVIS_SA} if role in jarvis else set())
-                # INFRA-676: same rule for the hermes-enviar grantee
-                # (EXPECTED_ENVIAR_READ_ROLE_NAMES), the grant owned by
-                # hermes-enviar-client.sh.
-                | ({ENVIAR_SA} if role in enviar else set())
-                # SC-2005: reviewed holders granted outside this reconciler
-                # (INFRA-494 secretarias, SC-1834 probe).
-                | (set(SECRETARIA_SAS) if role in secretaria else set())
-                | ({SECRETARIA_SKIRMSHOP_SA} if role in secretaria_skirmshop else set())
+                # SC-2005/SC-7662: reviewed holders granted outside this
+                # reconciler (SC-1834 probe; the secretarias retired).
                 | ({PROBE_SA} if role in probe else set())
                 # DGX-1218: the two case-agent grantees, grants owned by
                 # correo-agente-client.sh.
@@ -167,12 +149,9 @@ class RoleCatalogParityTest(unittest.TestCase):
         self.assertEqual(len(shell_list(READ_GRANTS, "EXPECTED_OPENCLAW_READ_ROLE_NAMES")), 6)  # SC-5827: - offers
         self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_CHAT_READ_ROLE_NAMES"), ["agentgateway-read:studio"])
         self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_JARVIS_READ_ROLE_NAMES"), ["agentgateway-read:workspace"])
-        self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_ENVIAR_READ_ROLE_NAMES"), ["agentgateway-read:workspace"])
         self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_PHOTOS_HUMAN_READ_ROLE_NAMES"), ["agentgateway-read:photos"])
         self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_SMOKE_OPERATOR_READ_ROLE_NAMES"),
                          ["agentgateway-read:social", "agentgateway-read:workspace"])
-        self.assertEqual(len(shell_list(READ_GRANTS, "EXPECTED_SECRETARIA_READ_ROLE_NAMES")), 3)  # SC-5492: - brain
-        self.assertEqual(len(shell_list(READ_GRANTS, "EXPECTED_SECRETARIA_SKIRMSHOP_READ_ROLE_NAMES")), 8)  # SC-5492: - brain
         self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_PROBE_READ_ROLE_NAMES"), ["agentgateway-read:atlassian"])
         # INFRA-1245 (verdict INFRA-1248): one reviewed role per Nova holder.
         self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_NOVA_TIENDA_READ_ROLE_NAMES"), ["agentgateway-read:hindsight-tienda"])
@@ -184,7 +163,7 @@ class RoleCatalogParityTest(unittest.TestCase):
             len([pair for pair in shell_list(DOMAIN_ROLES, "EXPECTED_ALLOWED_SERVICE_ACCOUNTS")
                  if pair.endswith(("hermes-secretaria", "hermes-secretaria-casa",
                                     "hermes-secretaria-dani", "hermes-secretaria-leila"))]),
-            8)
+            0)  # SC-7662: the secretaria holders retired
 
     def test_chat_extra_holders_parity_with_domain_roles(self):
         # SC-2029: the chat hook's exclusivity guard tolerates, on
@@ -193,7 +172,7 @@ class RoleCatalogParityTest(unittest.TestCase):
         # source of truth, no silent drift between the two guards.
         # INFRA-676: "its own" roles means the ones the chat hook guards
         # (its ROLE_NAMES). A holder of a role the chat hook never inspects
-        # (workspace-envio, held by hermes-enviar) is not its business, and
+        # (workspace-envio, inert since SC-7662) is not its business, and
         # copying that pair there would be dead config.
         chat = SCRIPTS / "chat-agentgateway-client.sh"
         extra = set(shell_list(chat, "EXPECTED_REVIEWED_EXTRA_HOLDERS"))
@@ -209,8 +188,6 @@ class RoleCatalogParityTest(unittest.TestCase):
             if pair.partition("=")[0] not in chat_roles
         }
         self.assertEqual({
-            "agentgateway-write:workspace-envio=service-account-hermes-enviar",
-            "agentgateway-write:workspace-borrador=service-account-hermes-secretaria-skirmshop",
             "agentgateway-write:correo-ejecutor=service-account-correo-ejecutor",
             # INFRA-1224/INFRA-1234: the literal /nova route role, held by the
             # shared session-plane SA (grant and client scope ride

@@ -138,12 +138,10 @@ INFRA-249: no allowlist entry, so its gated tool stays denied). The hook fails i
 or held by any user other than the reviewed service accounts in its
 immutable `ALLOWED_SERVICE_ACCOUNTS` map: the six chat pairs (`:media`,
 `:social`, `:workspace`, `:gsc`, `:synapse` and `:hermes`, all of them
-`=service-account-chat-agentgateway`), the eight pairs of the four general
-Hermes secretaria profiles on `:social` and `:workspace` (SC-2005), and, since
-INFRA-676, `:workspace-envio=service-account-hermes-enviar` and
-`:workspace-borrador=service-account-hermes-secretaria-skirmshop` (drafts plus
-`gmail_mark_read` since DGX-1478, granted by the secretaria identity process after the `:workspace`
-narrowing propagated). Every other domain role stays unassigned
+`=service-account-chat-agentgateway`). The Hermes secretaria pairs (SC-2005)
+and the hermes-enviar / secretaria-skirmshop pairs of INFRA-676 were retired
+in SC-7662 (10-12-2026), so `:workspace-envio` and `:workspace-borrador` are
+inert roles today. Every other domain role stays unassigned
 until a dedicated client and a new map entry are reviewed together; the global
 `agentgateway-mcp` client is never granted these roles by this hook.
 
@@ -184,7 +182,11 @@ the human holder set of `agentgateway-write` beyond Daniel; `security`
 dictaminates before the merge (temporary, no groups, no Atlassian binding,
 retirable). The PR may open in parallel; the merge waits for its SEGURO.
 
-## Hermes `enviar` identity (`hermes-enviar`)
+## Hermes `enviar` identity (`hermes-enviar`) — retired (SC-7662, 10-12-2026)
+
+Retired with the Hermes profiles: the client, its PostSync and its 1Password
+item were revoked by security; `workspace-envio` stays as an inert role. The
+text below is the history of the identity.
 
 `hermes-enviar-client.yaml` (PostSync, wave 24) reconciles the confidential
 client of the Hermes `enviar` plugin: service account only, no redirect URI,
@@ -201,7 +203,7 @@ the two clients of the Postia case agent (DGX-1218): `correo-agente-lectura`
 with only the six `agentgateway-read:<route>` roles of its profiles and no
 `agentgateway-write*`, and `correo-ejecutor` with
 `agentgateway-write:correo-ejecutor` (held by nobody else) and
-`agentgateway-read:shopify-admin`. Same hardening as `hermes-enviar`; the
+`agentgateway-read:shopify-admin`. Same hardening as the retired `hermes-enviar` (SC-7662); the
 secrets are seeded into 1Password after the sync (`RUNBOOK.md` section 19).
 
 ## Chat identity (`chat-agentgateway`)
