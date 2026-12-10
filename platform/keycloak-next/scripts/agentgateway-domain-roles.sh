@@ -19,25 +19,13 @@ EXPECTED_ROLE_NAMES="agentgateway-write:synapse,agentgateway-write:media,agentga
 # that single grant. Any other user, any group and any other service account
 # still fails the reconcile.
 #
-# SC-2005 (2026-10-07): the allowlist widens to the four general Hermes
-# secretaria service accounts (INFRA-494, epic INFRA-479: per-profile
-# secretaria identities that write social and workspace through
-# AgentGateway; the grants are owned by the devops creation process in
-# k8s-openclaw-qwen36-pocharlies, never by this hook). Same rule as the
-# chat pairs above: this hook only tolerates the reviewed holders.
-#
-# INFRA-676 (2026-10-07, P4b of INFRA-480): two new domain roles for the
-# Gmail draft/send split of k8s-agentgateway-pocharlies#186.
-# agentgateway-write:workspace-envio (gmail_send, gmail_forward,
-# gmail_send_draft, gmail_delete_draft) is held by exactly one service
-# account, the dedicated client hermes-enviar of the Hermes `enviar` plugin
-# (hermes-enviar-client.sh, sync-wave 24). agentgateway-write:workspace-borrador
-# (gmail_create_draft, gmail_update_draft) has exactly one reviewed holder,
-# the secretaria-skirmshop profile. The pair was added in a SEPARATE change
-# (INFRA-676, after k8s-agentgateway-pocharlies#186 propagated) because security
-# (INFRA-640, condition 2) only allows it once the narrowing of :workspace has
-# reached the gateway; the grant itself is made by the devops identity process in
-# k8s-openclaw-qwen36-pocharlies, never by this hook.
+# SC-2005 (2026-10-07) widened the allowlist to the Hermes secretaria service
+# accounts and INFRA-676 (2026-10-07) added the Gmail draft/send pair
+# (workspace-envio held by hermes-enviar, workspace-borrador held by
+# secretaria-skirmshop). All those holders were retired on 10-12-2026 in
+# SC-7662 with the Hermes secretaria profiles and the enviar plugin: the two
+# Gmail roles stay declared and created as INERT roles (no reviewed holder);
+# re-granting either needs its own security review.
 # DGX-1218 (PR-2 de DGX-1209): agentgateway-write:correo-ejecutor, el rol
 # acotado del ejecutor de casos de Postia (order_shipping_line_replace,
 # order_returnable_lines_get, return_create y labels_pickup_create,
@@ -73,8 +61,8 @@ EXPECTED_ROLE_NAMES="agentgateway-write:synapse,agentgateway-write:media,agentga
 REVOKE_SERVICE_ACCOUNTS="${REVOKE_SERVICE_ACCOUNTS:-agentgateway-write:alphalink=service-account-agentgateway-mcp}"
 EXPECTED_REVOKE_SERVICE_ACCOUNTS="agentgateway-write:alphalink=service-account-agentgateway-mcp"
 
-ALLOWED_SERVICE_ACCOUNTS="${ALLOWED_SERVICE_ACCOUNTS:-agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:social=service-account-hermes-secretaria,agentgateway-write:social=service-account-hermes-secretaria-casa,agentgateway-write:social=service-account-hermes-secretaria-dani,agentgateway-write:social=service-account-hermes-secretaria-leila,agentgateway-write:workspace=service-account-hermes-secretaria,agentgateway-write:workspace=service-account-hermes-secretaria-casa,agentgateway-write:workspace=service-account-hermes-secretaria-dani,agentgateway-write:workspace=service-account-hermes-secretaria-leila,agentgateway-write:workspace-envio=service-account-hermes-enviar,agentgateway-write:workspace-borrador=service-account-hermes-secretaria-skirmshop,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian}"
-EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:social=service-account-hermes-secretaria,agentgateway-write:social=service-account-hermes-secretaria-casa,agentgateway-write:social=service-account-hermes-secretaria-dani,agentgateway-write:social=service-account-hermes-secretaria-leila,agentgateway-write:workspace=service-account-hermes-secretaria,agentgateway-write:workspace=service-account-hermes-secretaria-casa,agentgateway-write:workspace=service-account-hermes-secretaria-dani,agentgateway-write:workspace=service-account-hermes-secretaria-leila,agentgateway-write:workspace-envio=service-account-hermes-enviar,agentgateway-write:workspace-borrador=service-account-hermes-secretaria-skirmshop,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"
+ALLOWED_SERVICE_ACCOUNTS="${ALLOWED_SERVICE_ACCOUNTS:-agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian}"
+EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"
 
 . "${0%/*}/kc-admin-common.sh"
 

@@ -233,11 +233,11 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
         self.assertIn('CLIENT_SECRET="${CHAT_AGENTGATEWAY_CLIENT_SECRET:-}"', script)
         self.assertIn("unsupported immutable client", script)
         self.assertIn("ROLE_NAMES is immutable", script)
-        # SC-2029: the reviewed extra holders of write:social/:workspace (the
-        # four general Hermes secretarias of INFRA-494) are an immutable
-        # constant here, in parity with the domain-roles allowlist.
+        # SC-2029/SC-7662: the reviewed extra holders of write:social/:
+        # workspace are an immutable constant here, in parity with the
+        # domain-roles allowlist (empty since the secretarias retired).
         self.assertIn("REVIEWED_EXTRA_HOLDERS is immutable", script)
-        self.assertIn('EXPECTED_REVIEWED_EXTRA_HOLDERS="agentgateway-write:social=service-account-hermes-secretaria,agentgateway-write:social=service-account-hermes-secretaria-casa,agentgateway-write:social=service-account-hermes-secretaria-dani,agentgateway-write:social=service-account-hermes-secretaria-leila,agentgateway-write:workspace=service-account-hermes-secretaria,agentgateway-write:workspace=service-account-hermes-secretaria-casa,agentgateway-write:workspace=service-account-hermes-secretaria-dani,agentgateway-write:workspace=service-account-hermes-secretaria-leila"', script)
+        self.assertIn('EXPECTED_REVIEWED_EXTRA_HOLDERS=""', script)
         self.assertIn("serviceAccountsEnabled=true", script)
         self.assertIn("standardFlowEnabled=false", script)
         self.assertIn("directAccessGrantsEnabled=false", script)
@@ -314,18 +314,11 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
         self.assertIn("agentgateway-write:media has an unauthorized user", result.stderr)
         self.assertFalse(any(c.startswith("add-roles") for c in calls))
 
-    def test_ensure_tolerates_the_reviewed_secretaria_holders(self):
-        # SC-2029: the four general Hermes secretaria service accounts
-        # (INFRA-494, epic INFRA-479) are reviewed extra holders of
-        # write:social and write:workspace. Their grants are owned by the
-        # devops identity process in k8s-openclaw-qwen36-pocharlies and by
-        # the holder matrix of agentgateway-domain-roles.sh (SC-2005); they
-        # must not abort the chat hook and must not be re-granted here.
-        humans = [
-            {"username": "service-account-hermes-secretaria" + suffix,
-             "roles": ["agentgateway-write:social", "agentgateway-write:workspace"]}
-            for suffix in ("", "-casa", "-dani", "-leila")
-        ]
+    def test_ensure_succeeds_after_the_secretaria_holders_retired(self):
+        # SC-7662 (10-12-2026): the four Hermes secretaria extra holders of
+        # write:social/:workspace were retired with the Hermes profiles, so
+        # the reviewed extra set is empty and a clean state reconciles.
+        humans = []
         result, calls, _ = _run("ensure", _state(client=_existing_client(), humans=humans))
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertFalse(any(c.startswith("add-roles") for c in calls))
@@ -391,15 +384,10 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
             self.assertIn(role, state["roles"])
         self.assertEqual({}, state["clients"])
 
-    def test_rollback_tolerates_the_reviewed_secretaria_holders(self):
-        # SC-2029: deleting the chat client removes only its own service
-        # account; the reviewed extra holders of write:social/:workspace
-        # (INFRA-494 secretarias) stay and must not fail the rollback.
-        humans = [
-            {"username": "service-account-hermes-secretaria" + suffix,
-             "roles": ["agentgateway-write:social", "agentgateway-write:workspace"]}
-            for suffix in ("", "-casa", "-dani", "-leila")
-        ]
+    def test_rollback_succeeds_after_the_secretaria_holders_retired(self):
+        # SC-7662: the reviewed extra set is empty; rollback deletes only the
+        # chat client and its own service account.
+        humans = []
         result, _, state = _run("rollback", _state(client=_existing_client(), humans=humans),
                                 {"CHAT_AGENTGATEWAY_CLIENT_SECRET": ""})
         self.assertEqual(0, result.returncode, result.stderr)
@@ -456,8 +444,8 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
     def test_domain_roles_hook_allowlists_exactly_this_service_account(self):
         script = (BASE / "scripts" / "agentgateway-domain-roles.sh").read_text()
         job = (BASE / "agentgateway-domain-roles-job.yaml").read_text()
-        self.assertIn('EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:social=service-account-hermes-secretaria,agentgateway-write:social=service-account-hermes-secretaria-casa,agentgateway-write:social=service-account-hermes-secretaria-dani,agentgateway-write:social=service-account-hermes-secretaria-leila,agentgateway-write:workspace=service-account-hermes-secretaria,agentgateway-write:workspace=service-account-hermes-secretaria-casa,agentgateway-write:workspace=service-account-hermes-secretaria-dani,agentgateway-write:workspace=service-account-hermes-secretaria-leila,agentgateway-write:workspace-envio=service-account-hermes-enviar,agentgateway-write:workspace-borrador=service-account-hermes-secretaria-skirmshop,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"', script)
-        self.assertIn("value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:social=service-account-hermes-secretaria,agentgateway-write:social=service-account-hermes-secretaria-casa,agentgateway-write:social=service-account-hermes-secretaria-dani,agentgateway-write:social=service-account-hermes-secretaria-leila,agentgateway-write:workspace=service-account-hermes-secretaria,agentgateway-write:workspace=service-account-hermes-secretaria-casa,agentgateway-write:workspace=service-account-hermes-secretaria-dani,agentgateway-write:workspace=service-account-hermes-secretaria-leila,agentgateway-write:workspace-envio=service-account-hermes-enviar,agentgateway-write:workspace-borrador=service-account-hermes-secretaria-skirmshop,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian", job)
+        self.assertIn('EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"', script)
+        self.assertIn("value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian", job)
 
     def test_kustomization_excludes_manual_rollback(self):
         kustomization = (BASE / "kustomization.yaml").read_text()

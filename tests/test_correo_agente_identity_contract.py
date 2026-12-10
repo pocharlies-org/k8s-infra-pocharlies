@@ -158,7 +158,7 @@ class CorreoAgenteCatalogContractTest(unittest.TestCase):
         self.assertIn("CORREO_EJECUTOR_READ_ROLE_NAMES is immutable", script)
         # Ten reviewed holders of agentgateway-read:workspace since INFRA-1189:
         # the bound must exceed them.
-        self.assertIn("-q max=11", script)
+        self.assertIn("-q max=5", script)
 
 
 if __name__ == "__main__":

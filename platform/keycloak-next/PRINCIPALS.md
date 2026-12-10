@@ -29,14 +29,13 @@ plus the five service accounts of the Hermes secretaria profiles
 and `qa-sso-test` (INFRA-561), all created outside this repo and
 adopted here without being recreated.
 
-INFRA-676 (P4b of INFRA-480) adds the 31st, `service-account-hermes-enviar`,
-the client of the Hermes `enviar` plugin — the only identity that sends or
-deletes Gmail drafts through AgentGateway. Unlike the entries above it is NOT
-adopted: its PostSync (`hermes-enviar-client.yaml`) creates it in the same sync
-that ships this entry, so until the PostSync hooks of that sync finish the
-catalog names a principal (and two roles) the realm does not have yet, and the
-`keycloak-role-drift` runs that fall in that window report it. It clears on the
-first run after the hooks, with no action.
+SC-7662 (10-12-2026) retired the six Hermes principals — the five
+`service-account-hermes-secretaria*` profiles (INFRA-494) and
+`service-account-hermes-enviar` (INFRA-676) — with the Hermes secretaria
+profiles and the `enviar` plugin (SC-7652): their Keycloak clients were revoked
+by security and their 1Password items archived; the realm no longer holds
+them. `agentgateway-write:workspace-envio` and `:workspace-borrador` remain
+declared as inert roles.
 
 SC-2522 adopts the 33rd, `dom.greco@alphalinkcrossfit.com`: a human user the
 realm gained on 2026-10-16 at 12:36 UTC through the admin API (self-registration
@@ -210,12 +209,6 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
 | `service-account-company-metrics-agentgateway` | sa | DevOps | activo | Consumidor MCP de las métricas de la compañía; porta company-metrics-read. |
 | `service-account-correo-agente-lectura` | sa | DevOps | activo | Identidad de lectura del agente de casos de Postia ante AgentGateway: los agentgateway-read:<ruta> de sus perfiles (picqer, shopify, shopify-admin, skirmshop-plugins, workspace) y ningún agentgateway-write*. (DGX-1218) |
 | `service-account-correo-ejecutor` | sa | DevOps | activo | Ejecutor de las acciones aprobadas de los casos de Postia: agentgateway-write:correo-ejecutor (order_shipping_line_replace, order_returnable_lines_get, return_create, labels_pickup_create) y agentgateway-read:shopify-admin para pasar la puerta de la ruta. Nunca el agentgateway-write pelado ni otro dominio. (DGX-1218) |
-| `service-account-hermes-enviar` | sa | DevOps | activo | Identidad MCP del plugin enviar de Hermes ante AgentGateway: el único que envía o borra borradores de Gmail (agentgateway-write:workspace-envio) por /workspace, más agentgateway-read:workspace para llegar a la ruta; nunca agentgateway-write ni otro dominio (INFRA-676). |
-| `service-account-hermes-secretaria` | sa | DevOps | activo | Identidad MCP del perfil general de las secretarias de Hermes ante AgentGateway: lee social/workspace y escribe en social, workspace y compania, con su propio sub (sustituye al sub compartido operator-machines). |
-| `service-account-hermes-secretaria-casa` | sa | DevOps | activo | Identidad MCP del perfil de casa de las secretarias de Hermes ante AgentGateway: lee social/workspace y escribe en social, workspace y compania, con su propio sub (sustituye al sub compartido operator-machines). |
-| `service-account-hermes-secretaria-dani` | sa | DevOps | activo | Identidad MCP del perfil de Dani de las secretarias de Hermes ante AgentGateway: lee social/workspace y escribe en social y workspace, con su propio sub (sustituye al sub compartido operator-machines). |
-| `service-account-hermes-secretaria-leila` | sa | DevOps | activo | Identidad MCP del perfil de Leila de las secretarias de Hermes ante AgentGateway: lee social/workspace y escribe en social y workspace, con su propio sub (sustituye al sub compartido operator-machines). |
-| `service-account-hermes-secretaria-skirmshop` | sa | DevOps | activo | Identidad MCP del perfil secretaria-skirmshop de Hermes ante AgentGateway: lectura de negocio (picqer, shopify, shopify-admin solo product_stock_status por su lista fina de Hermes —DGX-854—, skirmshop-plugins, workspace) y, como única escritura, redactar borradores de Gmail (agentgateway-write:workspace-borrador, INFRA-676); nunca enviar. |
 | `service-account-jarvis-echo` | sa | DevOps | activo | Identidad M2M de la skill de Alexa jarvis-alexa: lectura del calendario de la Agenda del Echo Show por AgentGateway /workspace con agentgateway-read:workspace; sin ningún write (INFRA-477). |
 | `service-account-keycloak-rbac-auditor` | sa | DevOps | activo | Auditor de solo lectura del realm para el CronJob keycloak-role-drift (view-realm, view-users, query-users, query-groups de realm-management; sin view-clients ni manage-*). |
 | `service-account-nova-atlassian` | sa | DevOps | activo | Identidad de Nova (el agente de voz, ns nova) ante AgentGateway: sus lecturas de Jira/Confluence por /atlassian (jira_get_issue, jira_search, confluence_search, confluence_get_page) y, desde INFRA-1493, sus tres escrituras de Jira (jira_add_comment, jira_edit_comment, jira_create_issue) con el rol acotado agentgateway-write:atlassian-nova (veredicto INFRA-1396 enmendado por INFRA-1493; enmienda a C2 de INFRA-1248). Exactamente agentgateway-read:atlassian y agentgateway-write:atlassian-nova, nunca el write pelado (abriría las 40 escrituras de la ruta). Creada por su PostSync (hindsight-reader-clients.yaml), nunca a mano. |
@@ -665,118 +658,6 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "realm_roles": [
         "agentgateway-read:shopify-admin",
         "agentgateway-write:correo-ejecutor",
-        "default-roles-edani"
-      ],
-      "status": "activo"
-    },
-    {
-      "username": "service-account-hermes-enviar",
-      "type": "sa",
-      "client": "hermes-enviar",
-      "owner": "DevOps",
-      "source": "INFRA-676 (P4b de INFRA-480, historia hermana de INFRA-642); veredicto de security INFRA-640 (a): client confidencial con solo estos dos roles; k8s-agentgateway-pocharlies#186 (reglas del gateway); creado por platform/keycloak-next/hermes-enviar-client.yaml, nunca a mano; el secreto en 1Password `hermes-kc-enviar` vía ExternalSecret hermes-kc-secretarias (k8s-openclaw-qwen36-pocharlies); el binding por sub en k8s-agentgateway-pocharlies backends/workspace/identity-bindings.yaml es INFRA-677",
-      "purpose": "Identidad MCP del plugin enviar de Hermes ante AgentGateway: el único que envía o borra borradores de Gmail por /workspace con agentgateway-write:workspace-envio (gmail_send, gmail_forward, gmail_send_draft, gmail_delete_draft), más agentgateway-read:workspace para llegar a la ruta. Nunca el agentgateway-write pelado ni otro dominio.",
-      "realm_roles": [
-        "agentgateway-read:workspace",
-        "agentgateway-write:workspace-envio",
-        "default-roles-edani"
-      ],
-      "status": "activo"
-    },
-    {
-      "username": "service-account-hermes-secretaria",
-      "type": "sa",
-      "client": "hermes-secretaria",
-      "owner": "DevOps",
-      "source": "INFRA-494 (épica INFRA-479): client client_credentials del perfil hermes-secretaria de Hermes, creado por devops el 04-10; el secreto en 1Password `hermes-kc-secretaria` vía ExternalSecret hermes-kc-secretarias (k8s-openclaw-qwen36-pocharlies); bindings por sub en k8s-agentgateway-pocharlies backends/workspace/identity-bindings.yaml",
-      "purpose": "Identidad MCP del perfil general de las secretarias de Hermes ante AgentGateway: lee social/workspace y escribe en social, workspace y compania, con su propio sub (sustituye al sub compartido operator-machines).",
-      "realm_roles": [
-        "agentgateway-read:hindsight-personal",
-        "agentgateway-read:skills",
-        "agentgateway-read:social",
-        "agentgateway-read:workspace",
-        "agentgateway-write:browser-navegacion",
-        "agentgateway-write:compania",
-        "agentgateway-write:social",
-        "agentgateway-write:workspace",
-        "default-roles-edani"
-      ],
-      "status": "activo"
-    },
-    {
-      "username": "service-account-hermes-secretaria-casa",
-      "type": "sa",
-      "client": "hermes-secretaria-casa",
-      "owner": "DevOps",
-      "source": "INFRA-494 (épica INFRA-479): client client_credentials del perfil hermes-secretaria-casa de Hermes, creado por devops el 04-10; el secreto en 1Password `hermes-kc-secretaria-casa` vía ExternalSecret hermes-kc-secretarias (k8s-openclaw-qwen36-pocharlies); bindings por sub en k8s-agentgateway-pocharlies backends/workspace/identity-bindings.yaml",
-      "purpose": "Identidad MCP del perfil de casa de las secretarias de Hermes ante AgentGateway: lee social/workspace y escribe en social, workspace y compania, con su propio sub (sustituye al sub compartido operator-machines).",
-      "realm_roles": [
-        "agentgateway-read:hindsight-personal",
-        "agentgateway-read:skills",
-        "agentgateway-read:social",
-        "agentgateway-read:workspace",
-        "agentgateway-write:browser-navegacion",
-        "agentgateway-write:compania",
-        "agentgateway-write:social",
-        "agentgateway-write:workspace",
-        "default-roles-edani"
-      ],
-      "status": "activo"
-    },
-    {
-      "username": "service-account-hermes-secretaria-dani",
-      "type": "sa",
-      "client": "hermes-secretaria-dani",
-      "owner": "DevOps",
-      "source": "INFRA-494 (épica INFRA-479): client client_credentials del perfil hermes-secretaria-dani de Hermes, creado por devops el 04-10; el secreto en 1Password `hermes-kc-secretaria-dani` vía ExternalSecret hermes-kc-secretarias (k8s-openclaw-qwen36-pocharlies); bindings por sub en k8s-agentgateway-pocharlies backends/workspace/identity-bindings.yaml",
-      "purpose": "Identidad MCP del perfil de Dani de las secretarias de Hermes ante AgentGateway: lee social/workspace y escribe en social y workspace, con su propio sub (sustituye al sub compartido operator-machines).",
-      "realm_roles": [
-        "agentgateway-read:skills",
-        "agentgateway-read:social",
-        "agentgateway-read:workspace",
-        "agentgateway-write:browser-navegacion",
-        "agentgateway-write:social",
-        "agentgateway-write:workspace",
-        "default-roles-edani"
-      ],
-      "status": "activo"
-    },
-    {
-      "username": "service-account-hermes-secretaria-leila",
-      "type": "sa",
-      "client": "hermes-secretaria-leila",
-      "owner": "DevOps",
-      "source": "INFRA-494 (épica INFRA-479): client client_credentials del perfil hermes-secretaria-leila de Hermes, creado por devops el 04-10; el secreto en 1Password `hermes-kc-secretaria-leila` vía ExternalSecret hermes-kc-secretarias (k8s-openclaw-qwen36-pocharlies); bindings por sub en k8s-agentgateway-pocharlies backends/workspace/identity-bindings.yaml",
-      "purpose": "Identidad MCP del perfil de Leila de las secretarias de Hermes ante AgentGateway: lee social/workspace y escribe en social y workspace, con su propio sub (sustituye al sub compartido operator-machines).",
-      "realm_roles": [
-        "agentgateway-read:hindsight-leila",
-        "agentgateway-read:skills",
-        "agentgateway-read:social",
-        "agentgateway-read:workspace",
-        "agentgateway-write:browser-navegacion",
-        "agentgateway-write:social",
-        "agentgateway-write:workspace",
-        "default-roles-edani"
-      ],
-      "status": "activo"
-    },
-    {
-      "username": "service-account-hermes-secretaria-skirmshop",
-      "type": "sa",
-      "client": "hermes-secretaria-skirmshop",
-      "owner": "DevOps",
-      "source": "INFRA-494 (épica INFRA-479): client client_credentials del perfil hermes-secretaria-skirmshop de Hermes, creado por devops el 04-10; el secreto en 1Password `hermes-kc-secretaria-skirmshop` vía ExternalSecret hermes-kc-secretarias (k8s-openclaw-qwen36-pocharlies); bindings por sub en k8s-agentgateway-pocharlies backends/workspace/identity-bindings.yaml",
-      "purpose": "Identidad MCP del perfil secretaria-skirmshop de Hermes ante AgentGateway: lectura de negocio (picqer, shopify, shopify-admin solo product_stock_status por su lista fina de Hermes —DGX-854—, skirmshop-plugins, workspace) y, desde el 07-11-2026 (SC-4304 fase 1, veredicto de security), la memoria de la tienda en solo lectura (hindsight-tienda: la secretaria de info@ la lee en vez de la instancia skirmshop del Brain) y, como única escritura, redactar borradores de Gmail (agentgateway-write:workspace-borrador, INFRA-676); nunca enviar.",
-      "realm_roles": [
-        "agentgateway-read:hindsight-shopify-contenido",
-        "agentgateway-read:hindsight-tienda",
-        "agentgateway-read:picqer",
-        "agentgateway-read:shopify",
-        "agentgateway-read:shopify-admin",
-        "agentgateway-read:skills",
-        "agentgateway-read:skirmshop-plugins",
-        "agentgateway-read:workspace",
-        "agentgateway-write:workspace-borrador",
         "default-roles-edani"
       ],
       "status": "activo"

@@ -7,7 +7,8 @@
 #   - correo-ejecutor: agentgateway-write:correo-ejecutor (the per-tool CEL
 #     rules of k8s-agentgateway-pocharlies#221) and agentgateway-read:shopify-admin;
 #     never the bare agentgateway-write.
-# Same hardening as hermes-enviar-client.yaml: GitOps-declared, service account
+# Same hardening as the retired hermes-enviar-client.yaml (SC-7662):
+# GitOps-declared, service account
 # only, fullScopeAllowed=false, audience mcp.lan.e-dani.com, exact token
 # verified. No ExternalSecret here: Keycloak generates each secret and a devops
 # step after the sync copies it to 1Password (RUNBOOK section 19).
@@ -23,12 +24,13 @@ metadata:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     # After the domain-roles (19) and read-grants (20) hooks that own the
-    # roles; same wave as hermes-enviar and jarvis-echo, which reconcile other
+    # roles; same wave as jarvis-echo, which reconciles other
     # clients and share no state with this one.
     argocd.argoproj.io/sync-wave: "24"
 spec:
   backoffLimit: 1
-  # Same 1800 s budget as hermes-enviar; the read identity maps six roles,
+  # Same 1800 s budget as the retired hermes-enviar client; the read identity
+  # maps six roles,
   # the measured heavy case of the chat client (701 s).
   activeDeadlineSeconds: 1800
   ttlSecondsAfterFinished: 3600
@@ -102,12 +104,13 @@ metadata:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
     # After the domain-roles (19) and read-grants (20) hooks that own the
-    # roles; same wave as hermes-enviar and jarvis-echo, which reconcile other
+    # roles; same wave as jarvis-echo, which reconciles other
     # clients and share no state with this one.
     argocd.argoproj.io/sync-wave: "24"
 spec:
   backoffLimit: 1
-  # Same 1800 s budget as hermes-enviar; the read identity maps six roles,
+  # Same 1800 s budget as the retired hermes-enviar client; the read identity
+  # maps six roles,
   # the measured heavy case of the chat client (701 s).
   activeDeadlineSeconds: 1800
   ttlSecondsAfterFinished: 3600

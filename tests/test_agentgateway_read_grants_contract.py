@@ -35,10 +35,6 @@ CHAT_SHARED_ROLES = ["agentgateway-read:studio"]
 # jarvis-echo-client.sh; this hook only widens the allowlist).
 JARVIS_SA = "service-account-jarvis-echo"
 JARVIS_SHARED_ROLES = ["agentgateway-read:workspace"]
-# INFRA-676 (2026-10-07): service-account-hermes-enviar is a reviewed holder of
-# the same shared route role (granted by hermes-enviar-client.sh; this hook
-# only widens the allowlist).
-ENVIAR_SA = "service-account-hermes-enviar"
 # SC-3805 (2026-10-31): the two human holders of the shared route role
 # agentgateway-read:social (Daniel and Leila), granted by admin API in the
 # SC-705/SC-1144 P1 prerequisite C4 session; this hook only widens the
@@ -444,12 +440,6 @@ class AgentgatewayReadGrantsContractTest(unittest.TestCase):
         # INFRA-477: the jarvis holder allowlist is its own reviewed constant.
         self.assertIn("JARVIS_READ_ROLE_NAMES is immutable", script)
         self.assertIn("service-account-jarvis-echo", script)
-        # INFRA-676: so is the hermes-enviar holder allowlist; DGX-1218 adds the
-        # two case-agent holders and INFRA-1189 the smoke fixture, and the user
-        # listing is bounded by the widest reviewed set (ten, on
-        # agentgateway-read:workspace) plus one.
-        self.assertIn("ENVIAR_READ_ROLE_NAMES is immutable", script)
-        self.assertIn("service-account-hermes-enviar", script)
         # INFRA-1245 (verdict INFRA-1248): the three Nova holder allowlists are
         # their own reviewed constants, one reviewed role per reviewed SA.
         self.assertIn("NOVA_TIENDA_READ_ROLE_NAMES is immutable", script)
@@ -458,7 +448,9 @@ class AgentgatewayReadGrantsContractTest(unittest.TestCase):
         self.assertIn("service-account-nova-hindsight-claude-personal", script)
         self.assertIn("NOVA_ATLASSIAN_READ_ROLE_NAMES is immutable", script)
         self.assertIn("service-account-nova-atlassian", script)
-        self.assertIn('kget "roles/${role}/users" -q first=0 -q max=11', script)
+        # SC-7662: with hermes-enviar and the secretarias retired, the widest
+        # reviewed holder set is four on agentgateway-read:workspace.
+        self.assertIn('kget "roles/${role}/users" -q first=0 -q max=5', script)
         self.assertNotIn('kget "roles/${role}/users" -q first=0 -q max=9', script)
         self.assertIn("group role-mapping is forbidden (SC-44 C6)", script)
         # INFRA-45: fullScopeAllowed=false is part of the owned matrix.
@@ -644,32 +636,6 @@ class AgentgatewayReadGrantsContractTest(unittest.TestCase):
         result, _, _ = self.run_reconciler(mode="audit", seed=seed, expect_ok=False)
         self.assertNotEqual(0, result.returncode)
         self.assertIn("mapped to an unauthorized user service-account-jarvis-echo", result.stderr)
-
-    def test_enviar_holder_on_the_workspace_role_passes(self):
-        # INFRA-676: service-account-hermes-enviar is a reviewed holder of
-        # agentgateway-read:workspace (granted by hermes-enviar-client.sh).
-        # The exclusivity assertion must accept it, next to the jarvis holder,
-        # without this hook ever resolving the hermes-enviar client.
-        def seed(state):
-            seed_full_state(state)
-            with (state / "users").open("a") as handle:
-                handle.write(f"agentgateway-read:workspace|{ENVIAR_SA}\n")
-                handle.write(f"agentgateway-read:workspace|{JARVIS_SA}\n")
-
-        result, _, _ = self.run_reconciler(mode="audit", seed=seed)
-        self.assertIn('"tokens_verified":true', result.stdout)
-
-    def test_enviar_holder_on_any_other_read_role_fails_closed(self):
-        # The allowlist entry is EXACTLY agentgateway-read:workspace: the same
-        # service account on any other read route is drift or an attack.
-        def seed(state):
-            seed_full_state(state)
-            with (state / "users").open("a") as handle:
-                handle.write(f"agentgateway-read:picqer|{ENVIAR_SA}\n")
-
-        result, _, _ = self.run_reconciler(mode="audit", seed=seed, expect_ok=False)
-        self.assertNotEqual(0, result.returncode)
-        self.assertIn("mapped to an unauthorized user service-account-hermes-enviar", result.stderr)
 
     def test_human_holders_on_the_social_role_pass(self):
         # SC-3805: me@e-dani.com and lays84.mv@gmail.com are reviewed holders

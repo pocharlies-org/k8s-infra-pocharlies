@@ -37,17 +37,13 @@ CLIENT_ID="${CLIENT_ID:-chat-agentgateway}"
 # Space-separated and ORDER-INSENSITIVE for the guard below; keep it sorted.
 ROLE_NAMES="${ROLE_NAMES:-agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace}"
 EXPECTED_ROLE_NAMES="agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace"
-# SC-2029 (2026-10-07): the four general Hermes secretaria service accounts
-# (INFRA-494, epic INFRA-479: per-profile secretaria identities that write
-# social and workspace through AgentGateway) are reviewed EXTRA holders of
-# agentgateway-write:social and agentgateway-write:workspace. Their grants
-# are created by the devops identity process in k8s-openclaw-qwen36-pocharlies
-# and their holder matrix is owned by agentgateway-domain-roles.sh (widened
-# by SC-2005); this hook tolerates exactly these pairs and nothing else.
-# tests/test_keycloak_rbac_parity_contract.py keeps this list equal to the
-# non-chat pairs of that allowlist — one source of truth.
-REVIEWED_EXTRA_HOLDERS="${REVIEWED_EXTRA_HOLDERS:-agentgateway-write:social=service-account-hermes-secretaria,agentgateway-write:social=service-account-hermes-secretaria-casa,agentgateway-write:social=service-account-hermes-secretaria-dani,agentgateway-write:social=service-account-hermes-secretaria-leila,agentgateway-write:workspace=service-account-hermes-secretaria,agentgateway-write:workspace=service-account-hermes-secretaria-casa,agentgateway-write:workspace=service-account-hermes-secretaria-dani,agentgateway-write:workspace=service-account-hermes-secretaria-leila}"
-EXPECTED_REVIEWED_EXTRA_HOLDERS="agentgateway-write:social=service-account-hermes-secretaria,agentgateway-write:social=service-account-hermes-secretaria-casa,agentgateway-write:social=service-account-hermes-secretaria-dani,agentgateway-write:social=service-account-hermes-secretaria-leila,agentgateway-write:workspace=service-account-hermes-secretaria,agentgateway-write:workspace=service-account-hermes-secretaria-casa,agentgateway-write:workspace=service-account-hermes-secretaria-dani,agentgateway-write:workspace=service-account-hermes-secretaria-leila"
+# SC-2029 (2026-10-07): reviewed EXTRA holders of agentgateway-write:social
+# and agentgateway-write:workspace — the four Hermes secretaria service
+# accounts — were retired on 10-12-2026 in SC-7662 with the Hermes profiles:
+# the set is empty. tests/test_keycloak_rbac_parity_contract.py keeps this
+# list equal to the non-chat pairs of the domain-roles allowlist.
+REVIEWED_EXTRA_HOLDERS="${REVIEWED_EXTRA_HOLDERS:-}"
+EXPECTED_REVIEWED_EXTRA_HOLDERS=""
 AGENTGATEWAY_AUDIENCE="${AGENTGATEWAY_AUDIENCE:-mcp.lan.e-dani.com}"
 FORBIDDEN_REALM_ROLE="${FORBIDDEN_REALM_ROLE:-agentgateway-write}"
 RECONCILE_CONTRACT_VERSION="${RECONCILE_CONTRACT_VERSION:-2}"

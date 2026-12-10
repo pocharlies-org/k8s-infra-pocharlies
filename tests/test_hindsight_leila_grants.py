@@ -23,11 +23,10 @@ class Fake:
     def __init__(self):
         self.calls = []
         self.role = None
-        self.users = {uid: {'id': uid, 'username': name, 'enabled': True} for uid, name in (module.HUMAN, module.HERMES)}
+        self.users = {uid: {'id': uid, 'username': name, 'enabled': True} for uid, name in (module.HUMAN,)}
         self.grants = {uid: [] for uid in self.users}
-        self.clients = {'hermes': {'id': 'hermes', 'clientId': 'hermes-secretaria-leila',
-                                  'enabled': True, 'serviceAccountsEnabled': True, 'fullScopeAllowed': True}}
-        self.scopes = {'hermes': [{'name': 'agentgateway-read:workspace'}]}
+        self.clients = {}
+        self.scopes = {}
         self.mappers = []
         self.groups = []
         self.extra_holders = []
@@ -50,8 +49,6 @@ class Fake:
         if bits[0] == 'clients':
             if len(bits) == 2:
                 return copy.deepcopy(self.clients[bits[1]])
-            if bits[2] == 'service-account-user':
-                return self.users[module.HERMES[0]]
             if bits[2] == 'scope-mappings':
                 return copy.deepcopy(self.scopes.get(bits[1], []))
             if bits[2] == 'protocol-mappers':
@@ -84,7 +81,7 @@ class Fake:
 
 
 class LeilaGrantsTest(unittest.TestCase):
-    def test_only_two_pinned_holders_exact_oauth_scope_and_no_rotation(self):
+    def test_only_one_pinned_holder_exact_oauth_scope_and_no_rotation(self):
         fake = Fake()
         module.reconcile(fake)
         module.reconcile(fake)
@@ -92,8 +89,6 @@ class LeilaGrantsTest(unittest.TestCase):
         self.assertEqual([module.REDIRECT], fake.clients['oauth']['redirectUris'])
         self.assertFalse(fake.clients['oauth']['fullScopeAllowed'])
         self.assertEqual('S256', fake.clients['oauth']['attributes']['pkce.code.challenge.method'])
-        self.assertTrue(fake.clients['hermes']['fullScopeAllowed'])
-        self.assertIn({'name': 'agentgateway-read:workspace'}, fake.scopes['hermes'])
         self.assertEqual(module.AUDIENCE, fake.mappers[0]['config']['included.custom.audience'])
         for uid in fake.grants:
             self.assertEqual([module.ROLE], [r['name'] for r in fake.grants[uid]])
@@ -103,17 +98,15 @@ class LeilaGrantsTest(unittest.TestCase):
         self.assertFalse(any(method == 'DELETE' for method, _, _ in fake.calls))
 
     def test_identity_mismatch_stops_before_any_write(self):
-        for change in ('username', 'enabled', 'sa_human', 'hermes_sub'):
+        for change in ('username', 'enabled', 'sa_human'):
             with self.subTest(change=change):
                 fake = Fake()
                 if change == 'username':
                     fake.users[module.HUMAN[0]]['username'] = 'not-leila'
                 elif change == 'enabled':
                     fake.users[module.HUMAN[0]]['enabled'] = False
-                elif change == 'sa_human':
-                    fake.users[module.HUMAN[0]]['serviceAccountClientId'] = 'shared'
                 else:
-                    fake.users[module.HERMES[0]]['id'] = 'wrong-sub'
+                    fake.users[module.HUMAN[0]]['serviceAccountClientId'] = 'shared'
                 with self.assertRaises(ValueError):
                     module.reconcile(fake)
                 self.assertEqual([], fake.calls)
@@ -138,11 +131,12 @@ class LeilaGrantsTest(unittest.TestCase):
 
     def test_catalog_and_hook_declare_the_same_pinned_grants(self):
         roles = kc_rbac.load_role_catalog(BASE / 'ROLES.yaml')
-        self.assertEqual(sorted([module.HUMAN[1], module.HERMES[1]]), sorted(roles[module.ROLE]['grantees']))
-        self.assertEqual(['service-account-agentgateway-mcp', 'service-account-hermes-secretaria-skirmshop'],
+        self.assertEqual([module.HUMAN[1]], sorted(roles[module.ROLE]['grantees']))
+        # SC-7662: secretaria-skirmshop retired; only the shared plane holds it.
+        self.assertEqual(['service-account-agentgateway-mcp'],
                          roles['agentgateway-read:hindsight-shopify-contenido']['grantees'])
         principals = kc_rbac.load_json_block(BASE / 'PRINCIPALS.md')['principals']
-        for uid, name in (module.HUMAN, module.HERMES):
+        for uid, name in (module.HUMAN,):
             self.assertIn(module.ROLE, next(p for p in principals if p['username'] == name)['realm_roles'])
         manifest = (BASE / 'hindsight-leila-grants.yaml').read_text()
         self.assertIn('secretName: keycloak-automation', manifest)
@@ -151,38 +145,6 @@ class LeilaGrantsTest(unittest.TestCase):
         self.assertIn('automountServiceAccountToken: false', manifest)
         self.assertIn('readOnlyRootFilesystem: true', manifest)
         self.assertIn('hindsight-leila-grants.yaml', (BASE / 'kustomization.yaml').read_text())
-
-
-class ShopifyGrantsTest(unittest.TestCase):
-    def test_existing_dedicated_reader_gets_only_editorial_role(self):
-        from unittest.mock import Mock
-        admin = Mock(realm='edani')
-        mappings = {'users/' + module.SHOPIFY_SUB + '/role-mappings/realm': [],
-                    'clients/shopify/scope-mappings/realm': []}
-        role = {'id': 'editorial', 'name': module.SHOPIFY_ROLE, 'composite': False}
-
-        def get(path, params=None):
-            if path == 'clients':
-                return [{'id': 'shopify', 'clientId': 'hermes-secretaria-skirmshop',
-                         'enabled': True, 'serviceAccountsEnabled': True}]
-            if path.endswith('/service-account-user'):
-                return {'id': module.SHOPIFY_SUB, 'username': 'service-account-hermes-secretaria-skirmshop', 'enabled': True}
-            if path in mappings:
-                return list(mappings[path])
-            if path.endswith('/groups'):
-                return []
-            if path.endswith('/users'):
-                return [{'username': 'service-account-agentgateway-mcp'}]
-            return role
-
-        admin.get.side_effect = get
-        admin.write.side_effect = lambda method, path, body: mappings[path].extend(body)
-        module.reconcile_shopify(admin)
-        module.reconcile_shopify(admin)
-        self.assertEqual(2, admin.write.call_count)
-        self.assertNotIn('personal', str(admin.write.call_args_list))
-        for values in mappings.values():
-            self.assertEqual([module.SHOPIFY_ROLE], [r['name'] for r in values])
 
 
 if __name__ == '__main__':

@@ -118,7 +118,7 @@ class SmokeOperatorCatalogContractTest(unittest.TestCase):
         # Ten reviewed service accounts hold agentgateway-read:workspace now
         # (the smoke fixture is the tenth), so the exclusivity bound must be
         # one above them.
-        self.assertIn("-q max=11", script)
+        self.assertIn("-q max=5", script)
 
 
 if __name__ == "__main__":

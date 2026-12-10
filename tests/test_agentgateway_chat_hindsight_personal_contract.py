@@ -12,7 +12,8 @@ Three pieces, one frontier:
   agentgateway-read:hindsight-personal, never creates the role, no secret.
 * agentgateway-hindsight-personal-grants.sh — owns the COMPLETE direct holder
   set of the role: the two humans pinned by subject (OWU-80 discipline), the
-  reviewed service accounts (the two Hermes secretarias, from SC-4304 S6
+  reviewed service accounts (from SC-4304 S6 — the two Hermes secretarias
+  of that ruling retired in SC-7662 —
   of 05-11-2026 the whatsappmcp message-search principal, from
   INFRA-1245/INFRA-1248 of 10-11-2026 Nova's voice-agent identity, from SC-5237
   the synapse brain-summary reader and, from SC-6113 of 20-11-2026 (decision of
@@ -21,7 +22,7 @@ Three pieces, one frontier:
   bypass of SC-4051 is what this closes), no group mappings, and revoke of the
   manual scope mapping in the chat-agentgateway client. Rollback removes only
   the two human grants.
-* the catalog declarations (ROLES.yaml grantees == the eight holders,
+* the catalog declarations (ROLES.yaml grantees == the six holders,
   PRINCIPALS.md realm_roles in parity, ROUTE-ROLES.md row for the new route),
   which the keycloak-role-drift sweep checks against the live realm and the
   SC-4414 guard checks against the grant surface.
@@ -47,8 +48,6 @@ LEILA_ID = "66ec6f4f-5f2c-44f6-a3db-0dccba6e1748"
 HOLDERS = {
     "me@e-dani.com",
     "lays84.mv@gmail.com",
-    "service-account-hermes-secretaria",
-    "service-account-hermes-secretaria-casa",
     "service-account-socialmedia-hindsight",
     "service-account-nova-hindsight-personal",
     "service-account-synapse-hindsight-personal",
@@ -166,7 +165,6 @@ class HindsightPersonalGrantsContractTest(unittest.TestCase):
         self.assertIn("is disabled: refusing to grant", script)
         # reviewed SA holders: asserted and re-granted, never revoked
         self.assertIn(
-            'REVIEWED_SERVICE_ACCOUNTS="service-account-hermes-secretaria,service-account-hermes-secretaria-casa,'
             'service-account-socialmedia-hindsight,service-account-nova-hindsight-personal,'
             'service-account-synapse-hindsight-personal,service-account-agentgateway-mcp"',
             script,
@@ -198,8 +196,8 @@ class HindsightPersonalGrantsContractTest(unittest.TestCase):
         # Behavior regression (PostSync failure of 2026-11-04): a username that
         # is a prefix of others must still resolve to ONE user. The fake kcadm
         # below reproduces Keycloak's search: without exact=true a username
-        # query returns every user whose name CONTAINS it (5 for
-        # service-account-hermes-secretaria), with exact=true only the exact
+        # query returns every user whose name CONTAINS it (2 for
+        # service-account-agentgateway-mcp), with exact=true only the exact
         # match. A script that drops exact=true fails this audit run.
         import os
         import stat
@@ -215,8 +213,6 @@ case "$line" in
   *"roles/$ROLE/users -q first=0"*)
     printf 'e51253a7-c137-4c6c-9fb9-af9cecd3b147,me@e-dani.com\\n'
     printf '66ec6f4f-5f2c-44f6-a3db-0dccba6e1748,lays84.mv@gmail.com\\n'
-    printf 'id-secretaria,service-account-hermes-secretaria\\n'
-    printf 'id-casa,service-account-hermes-secretaria-casa\\n'
     printf 'id-social,service-account-socialmedia-hindsight\\n'
     printf 'id-nova,service-account-nova-hindsight-personal\\n'
     printf 'id-synapse,service-account-synapse-hindsight-personal\\n'
@@ -225,8 +221,6 @@ case "$line" in
   *"roles/$ROLE --fields id"*) echo role-uuid; exit 0 ;;
   *"users/e51253a7-c137-4c6c-9fb9-af9cecd3b147/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
   *"users/66ec6f4f-5f2c-44f6-a3db-0dccba6e1748/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
-  *"users/id-secretaria/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
-  *"users/id-casa/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
   *"users/id-social/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
   *"users/id-nova/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
   *"users/id-synapse/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
@@ -240,11 +234,10 @@ case "$line" in
   *"users/66ec6f4f-5f2c-44f6-a3db-0dccba6e1748 --fields enabled"*) echo true; exit 0 ;;
   *"users/66ec6f4f-5f2c-44f6-a3db-0dccba6e1748 --fields serviceAccountClientId"*) exit 0 ;;
   *"users/66ec6f4f-5f2c-44f6-a3db-0dccba6e1748 --fields id"*) echo 66ec6f4f-5f2c-44f6-a3db-0dccba6e1748; exit 0 ;;
-  *"get users -q username=service-account-hermes-secretaria-casa"*) echo id-casa; exit 0 ;;
-  *"get users -q username=service-account-hermes-secretaria"*)
+  *"get users -q username=service-account-agentgateway-mcp"*)
     case "$line" in
-      *exact=true*) echo id-secretaria ;;
-      *) printf 'id-secretaria\\nid-casa\\nid-studio\\nid-hogar\\nid-jarvis\\n' ;;
+      *exact=true*) echo id-mcp ;;
+      *) printf 'id-mcp\nid-mcp-legacy\n' ;;
     esac
     exit 0 ;;
   *"get users -q username=service-account-socialmedia-hindsight"*) echo id-social; exit 0 ;;
