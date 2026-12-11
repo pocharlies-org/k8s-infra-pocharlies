@@ -7,7 +7,8 @@ test_dgx_lan_sso_secretaria_escrituras_contract.py, con PyYAML en su job) y el b
 no lo instala —, los dos bordes propios del grupo:
 
 * `allowed_groups` del proxy = exactamente admins + operators + dashboard-viewers (la puerta de login);
-* el grupo no aparece en ningún otro manifiesto (no puede acabar habilitando nada más).
+* el grupo no aparece en ningún otro manifiesto salvo la declaración de membresía de INFRA-1741
+  (agent-jake-user-job.yaml: un principal de lectura, no un permiso) — no puede acabar habilitando nada más.
 """
 import pathlib
 import re
@@ -29,11 +30,18 @@ class DashboardViewers(unittest.TestCase):
         self.assertEqual(_allowed_groups(),
                          '[ "/edani-admins", "/edani-operators", "/dashboard-viewers" ]')
 
+    # INFRA-1741: el Job de fixtures declara en este grupo la membresía de
+    # agent-jake@e-dani.com (la identidad de lectura del Chrome compartido de
+    # los agentes, hallazgo SC-7760) — un principal, no un permiso. La guarda
+    # sigue prohibiendo el grupo en cualquier otro manifiesto.
+    PERMITIDOS = {PROXY, "platform/keycloak-next/agent-jake-user-job.yaml"}
+
     def test_el_grupo_no_habilita_nada_fuera_del_proxy(self):
-        """Drift: /dashboard-viewers solo puede vivir en el cfg del proxy. Que aparezca en cualquier
+        """Drift: /dashboard-viewers solo puede vivir en el cfg del proxy (y en
+        la declaración de membresía de INFRA-1741). Que aparezca en cualquier
         otro manifiesto (middlewares, whitelists, chains) significaría que alguien le dio un permiso más."""
         for path in sorted((ROOT / "networking").rglob("*.yaml")) + sorted((ROOT / "platform").rglob("*.yaml")):
-            if path.relative_to(ROOT).as_posix() == PROXY:
+            if path.relative_to(ROOT).as_posix() in self.PERMITIDOS:
                 continue
             with self.subTest(path.relative_to(ROOT).as_posix()):
                 self.assertNotIn("/dashboard-viewers", path.read_text(encoding="utf-8"),

@@ -322,6 +322,11 @@ _SKIRMBOOKS_GROUPS_CASE = """\
           groups)
             if [ -f "$state/group-missing" ]; then exit 0; fi
             printf 'skirmbooks-users-gid,%s\\n' "$FAKE_GROUP"
+            # INFRA-1741: hooks that deny a group resolve its id from the same
+            # list; the line appears only when FAKE_FORBIDDEN_GROUP is set.
+            if [ -n "${FAKE_FORBIDDEN_GROUP:-}" ]; then
+              printf 'operator-gid,%s\\n' "$FAKE_FORBIDDEN_GROUP"
+            fi
             ;;
 """
 
@@ -446,8 +451,21 @@ _SKIRMBOOKS_UPDATE_CASE = """\
         endpoint="$1"
         case "$endpoint" in
           users/*/groups/*)
+            # INFRA-1741: the same DELETE serves the denied-group removal; the
+            # gid picks which path leaves user-groups, and the forbidden-*
+            # fixtures fail the removal the way membership-* fail the grant.
+            name="$FAKE_GROUP"
+            [ "${endpoint##*/}" = "operator-gid" ] && name="$FAKE_FORBIDDEN_GROUP"
+            if [ "$name" = "$FAKE_FORBIDDEN_GROUP" ]; then
+              if [ -f "$state/forbidden-removal-fail" ]; then
+                printf 'HTTP/1.1 500 Internal Server Error\\n'
+                printf 'Error: removal refused\\n'
+                exit 1
+              fi
+              if [ -f "$state/forbidden-removal-silent-noop" ]; then exit 0; fi
+            fi
             if [ -f "$state/user-groups" ]; then
-              grep -Fxv "$FAKE_GROUP" "$state/user-groups" > "$state/user-groups.tmp" || true
+              grep -Fxv "$name" "$state/user-groups" > "$state/user-groups.tmp" || true
               mv "$state/user-groups.tmp" "$state/user-groups"
             fi
             ;;
@@ -608,24 +626,30 @@ WRITE_ROLE_FAKE_KCADM = WRITE_ROLE_FAKE_KCADM.replace(
 
 
 class GroupFixtureContractMixin:
-    """Contract shared by the two GROUP-membership fixture hooks:
+    """Contract shared by the GROUP-membership fixture hooks:
     skirmbooks-qa-fixture-user.sh (SKIRM-494, qa@e-dani.com in
-    /skirmbooks-users) and qa-admin-fixture-user.sh (SC-7504,
-    qa-admin@e-dani.com in /edani-admins). They differ only in the fact
-    granted, so the flows they run are the same code (fixture-user-common.sh +
-    group-fixture-user-common.sh) and so is the proof: one body here, never a
-    second copy (the org duplicados guard forbids the copy, same reason the
-    hook bodies were extracted).
+    /skirmbooks-users), qa-admin-fixture-user.sh (SC-7504, qa-admin@e-dani.com
+    in /edani-admins) and agent-jake-user.sh (INFRA-1741, agent-jake@e-dani.com
+    in /dashboard-viewers and never in /company-operator). They differ only in
+    the fact granted (and, for the third, denied), so the flows they run are
+    the same code (fixture-user-common.sh + group-fixture-user-common.sh) and
+    so is the proof: one body here, never a second copy (the org duplicados
+    guard forbids the copy, same reason the hook bodies were extracted).
 
     The class sets: SCRIPT, JOB, CM_NAME, ES_NAME, ITEM, USERNAME, GROUP,
     FIRST_NAME, LAST_NAME, GROUP_OWNER_PHRASE (the owner named in the failure
     when the group is gone) and PASSWORD (a sentinel that must never surface).
+    A hook that also denies a group sets FORBIDDEN_GROUP: the forbidden-* tests
+    below then run, and the fake resolves the denied group to the harness
+    constant "operator-gid".
     The fake kcadm is the shared group-fixture dispatch above, parameterized by
     FAKE_USERNAME/FAKE_GROUP; its group id is the harness constant
     "skirmbooks-users-gid".
     """
 
     GID_PATH = "update users/fixture-user-id/groups/skirmbooks-users-gid"
+    FORBIDDEN_GID_PATH = "delete users/fixture-user-id/groups/operator-gid"
+    FORBIDDEN_GROUP = ""
 
     def complete(self):
         return {"user-exists": "1", "user-groups": self.GROUP + "\n",
@@ -634,7 +658,8 @@ class GroupFixtureContractMixin:
 
     def run_reconciler(self, mode="ensure", fixtures=None, extra_env=None):
         env = {"FIXTURE_PASSWORD": self.PASSWORD, "FAKE_USERNAME": self.USERNAME,
-               "FAKE_PASSWORD": self.PASSWORD, "FAKE_GROUP": self.GROUP}
+               "FAKE_PASSWORD": self.PASSWORD, "FAKE_GROUP": self.GROUP,
+               "FAKE_FORBIDDEN_GROUP": self.FORBIDDEN_GROUP}
         env.update(extra_env or {})
         return run_hook(self.SCRIPT, SKIRMBOOKS_QA_FAKE_KCADM, mode=mode,
                         fixtures=fixtures, extra_env=env)
@@ -780,6 +805,74 @@ class GroupFixtureContractMixin:
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn('"present":false', result.stdout)
         self.assertNotIn("create", journal)
+
+    # --- the optional denied group (INFRA-1741) ----------------------------
+
+    def skip_unless_forbidden(self):
+        if not self.FORBIDDEN_GROUP:
+            self.skipTest("this fixture grants one group and denies none")
+
+    def test_ensure_removes_the_user_from_the_forbidden_group(self):
+        self.skip_unless_forbidden()
+        fixtures = self.complete()
+        fixtures["user-groups"] = self.GROUP + "\n" + self.FORBIDDEN_GROUP + "\n"
+        result, journal, state = self.run_reconciler("ensure", fixtures=fixtures)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"changed":true', result.stdout)
+        self.assertIn(self.FORBIDDEN_GID_PATH, journal)
+        self.assertNotIn(self.FORBIDDEN_GROUP, state.get("user-groups", ""))
+        # The removal write is followed by a re-read (SC-1215 post-assertion).
+        self.assertGreater(
+            journal.rindex("get users/fixture-user-id/groups"),
+            journal.index(self.FORBIDDEN_GID_PATH),
+        )
+
+    def test_ensure_surfaces_server_reply_on_forbidden_removal_failure(self):
+        self.skip_unless_forbidden()
+        fixtures = self.complete()
+        fixtures["user-groups"] = self.FORBIDDEN_GROUP + "\n"
+        fixtures["forbidden-removal-fail"] = "1"
+        result, _, _ = self.run_reconciler("ensure", fixtures=fixtures)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("server replied", result.stderr)
+
+    def test_ensure_post_assertion_fails_when_the_forbidden_removal_silently_noops(self):
+        # SC-1215: a 0-exit DELETE that left the membership in place must be
+        # caught by the post-read, not reported as removed.
+        self.skip_unless_forbidden()
+        fixtures = self.complete()
+        fixtures["user-groups"] = self.FORBIDDEN_GROUP + "\n"
+        fixtures["forbidden-removal-silent-noop"] = "1"
+        result, _, state = self.run_reconciler("ensure", fixtures=fixtures)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("post-ensure assertion failed", result.stderr)
+        self.assertIn(self.FORBIDDEN_GROUP, state.get("user-groups", ""))
+
+    def test_audit_fails_when_the_user_is_in_the_forbidden_group(self):
+        self.skip_unless_forbidden()
+        fixtures = self.complete()
+        fixtures["user-groups"] = self.GROUP + "\n" + self.FORBIDDEN_GROUP + "\n"
+        result, _, _ = self.run_reconciler("audit", fixtures=fixtures)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("is still a member of " + self.FORBIDDEN_GROUP, result.stderr)
+
+    def test_rollback_never_readds_the_forbidden_group(self):
+        # Undoing the deny half on rollback would itself grant operator:
+        # rollback removes the granted membership and disables, nothing else.
+        self.skip_unless_forbidden()
+        fixtures = self.complete()
+        fixtures["user-groups"] = self.GROUP + "\n"
+        result, journal, _ = self.run_reconciler("rollback", fixtures=fixtures)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertNotIn("update users/fixture-user-id/groups/operator-gid", journal)
+
+    def test_environment_cannot_point_the_forbidden_group(self):
+        self.skip_unless_forbidden()
+        result, journal, _ = self.run_reconciler(
+            "ensure", extra_env={"FORBIDDEN_GROUP": "/edani-admins"})
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("is immutable for this reconciler", result.stderr)
+        self.assertNotIn("create users", journal)
 
     # --- static: the hook, its Job and its declarations -------------------
 
