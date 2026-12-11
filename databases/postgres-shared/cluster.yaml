@@ -130,6 +130,19 @@ spec:
       number: 1
       dataDurability: preferred
 
+  # INFRA-1732 (2026-12-11): con la sonda de readiness por defecto (pg_isready) una réplica que se
+  # recupera del archivo de WAL cuenta como sana, y `preferred` la mantiene en synchronous_standby_names
+  # mientras no hace streaming. Medido el 11-12-2026: nvme-1 volvió a las 11:49:36, quedó Ready a las
+  # 11:57:26 reproduciendo 3,3 GB de WAL desde el archivo, y el exporter CNPG lo contaba como réplica
+  # sincrona (observed 1, expected 1) aunque no hiciera streaming; los COMMIT de toda la base quedaron
+  # bloqueados (114-116 backends en SyncRep) hasta que alcanzó el streaming hacia las 12:11.
+  # Con `streaming` la réplica solo cuenta como sana cuando replica desde su origen, así que `preferred`
+  # la saca del quórum mientras se recupera. Sin maximumLag a propósito: uno ajustado hace parpadear la
+  # réplica y puede atascar el failover (documentación de CNPG, «Preferred Data Durability»).
+  probes:
+    readiness:
+      type: streaming
+
   # INFRA-942 (2026-10-22): longhorn -> local-path-retain. Las réplicas de Longhorn
   # se morían y con ellas el volumen del cluster (postgres-shared-4 no pudo hacer
   # pg_rewind: WAL perdido), y todo el I/O de Hindsight (IO.DataFileRead) pasaba por
