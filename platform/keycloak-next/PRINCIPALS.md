@@ -139,6 +139,20 @@ NOT adopted: its PostSync (`hindsight-reader-clients.yaml`,
 `scripts/hindsight-reader-client.sh`) creates it in the same sync that ships
 this entry, and `keycloak-role-drift` reports it until the hook finishes.
 
+INFRA-1741 (11-12-2026, hallazgo de security SC-7760) adds the 44th entry of
+the block, `agent-jake@e-dani.com`: the identity of the agents' shared Chrome
+on dgx.e-dani.com. Until today that browser signed in as `me@e-dani.com` with
+`puede_operar: true` (measured 11-12-2026), so every agent driving it wrote
+panel commands under the operator's own identity. The new principal holds the
+group `/dashboard-viewers` and nothing else — oauth2-proxy admits it to READ
+the panel (oauth2-proxy.yaml, allowed_groups) and the panel's write guards
+(`/edani-admins`, `/company-operator`) refuse it — with no realm role beyond
+the default, and its PostSync (`agent-jake-user-job.yaml`) removes it from
+`/company-operator` if it ever entered that group. Like `hermes-enviar` it is
+NOT adopted: the hook creates it in the same sync that ships this entry, and
+`keycloak-role-drift` reports it until the hook finishes. The 1Password item
+`keycloak-next-agent-jake` is security's, written before the merge.
+
 ## Rules
 
 - **One entry per live principal, and no entry without one.** A new user or
@@ -180,6 +194,7 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
 
 | principal | type | owner | status | purpose |
 |---|---|---|---|---|
+| `agent-jake@e-dani.com` | humano | sre/IT | activo | Identidad del Chrome compartido de los agentes en dgx.e-dani.com (INFRA-1741, hallazgo SC-7760): hasta hoy ese navegador entraba como me@e-dani.com (operador, puede_operar true). Grupo /dashboard-viewers y nada más — lee el panel, no escribe mandos; sin roles directos, y el hook lo quita de /company-operator si estuviera. Alta, contraseña y membresía por GitOps (agent-jake-user-job.yaml + ítem 1Password keycloak-next-agent-jake, lo escribe security). |
 | `correo@e-dani.com` | humano | Dani (operador) | activo | Cuenta de correo de la org Claude Team E-dani («E-dani Correo»); su login a claude.ai pasa por el SSO de este realm. Sin roles propios. |
 | `daniel.ibanez@alphalinkcrossfit.com` | humano | Dani (operador) | activo | Cuenta Google de Dani (Alphalink). SSO del realm y usuario de las sesiones de Claude nacidas del chat (OWU-27). |
 | `daniel.ibanez@cloudblue.com` | humano | Dani (operador) (origen-desconocido) | activo | Cuenta Google de trabajo de Dani (CloudBlue); SSO del realm, sin roles propios. |
@@ -229,6 +244,18 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
   "realm": "edani",
   "measured": "2026-10-27",
   "principals": [
+    {
+      "username": "agent-jake@e-dani.com",
+      "type": "humano",
+      "client": null,
+      "owner": "sre/IT",
+      "source": "INFRA-1741 (hallazgo de security SC-7760): identidad propia del navegador compartido de los agentes, alta por GitOps",
+      "purpose": "Identidad del Chrome compartido de los agentes para LEER el panel DGX sin poder escribir mandos: grupo /dashboard-viewers y ningún otro (el hook lo quita de /company-operator si estuviera); sin roles de realm más allá del default. Alta, contraseña y membresía por GitOps (agent-jake-user-job.yaml; contraseña en el ítem 1Password keycloak-next-agent-jake, lo escribe security).",
+      "realm_roles": [
+        "default-roles-edani"
+      ],
+      "status": "activo"
+    },
     {
       "username": "correo@e-dani.com",
       "type": "humano",
