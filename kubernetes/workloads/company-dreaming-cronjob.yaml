@@ -104,6 +104,11 @@ spec:
                   value: "/home/dibanez/.npm-global/bin:/home/dibanez/.local/bin:/usr/local/bin:/usr/bin:/bin"
                 - name: LANG
                   value: C.UTF-8
+                # SC-7738: con el router lento el intento de 600 s desbordaba la ventana
+                # de 6 h (DeadlineExceeded). 150 s hace fallar rápido → la guarda de 3 lotes
+                # salta → la pasada cierra en ~1 h con informe «Parcial».
+                - name: DREAMING_CLASIF_TIMEOUT_S
+                  value: "150"
               command: ["/usr/bin/python3"]
               args:
                 - /home/dibanez/.local/libexec/x86-host-runtime/company-dreaming.py
