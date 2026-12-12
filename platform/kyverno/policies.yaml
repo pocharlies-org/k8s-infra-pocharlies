@@ -299,18 +299,27 @@ spec:
 # refreshPolicy in git wins (that is the opt-out); generator-based
 # ExternalSecrets are left alone. How a rotated value reaches the cluster: see
 # platform/external-secrets/cluster-secret-store-onepassword.yaml.
+# Both 1Password stores (INFRA-511): Kyverno does not fix the order between this
+# policy and externalsecret-onepassword-to-connect, so an ExternalSecret gets
+# OnChange whether it is seen before or after the move to onepassword-connect;
+# the change detector forces both.
+# The rule that also patched EXISTING ExternalSecrets on every policy update
+# was removed in INFRA-512: applying the policy on 03-10 made it rewrite all
+# 214 ExternalSecrets at once and burned the daily 1Password quota.
+# Admission-only is the contract; tests/test_onepassword_onchange_policy_contract.py guards it.
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
   name: externalsecret-onepassword-onchange
   annotations:
-    # After the ClusterRoles below: Kyverno refuses a mutate-existing policy
-    # until its background controller already holds the RBAC to patch targets.
+    # After the ClusterRole below: the admission controller needs read RBAC on
+    # ExternalSecrets before the mutating webhook is registered.
     argocd.argoproj.io/sync-wave: "1"
     policies.kyverno.io/title: ExternalSecret OnChange On The 1Password Store
     policies.kyverno.io/description: >
       Sets refreshPolicy OnChange on ExternalSecrets that read the onepassword
-      ClusterSecretStore and do not choose a refreshPolicy themselves.
+      or onepassword-connect ClusterSecretStore and do not choose a
+      refreshPolicy themselves.
 spec:
   admission: true
   background: true
@@ -333,8 +342,8 @@ spec:
       preconditions:
         all:
           - key: "{{ request.object.spec.secretStoreRef.name || '' }}"
-            operator: Equals
-            value: onepassword
+            operator: AnyIn
+            value: [onepassword, onepassword-connect]
           - key: "{{ request.object.spec.refreshPolicy || '' }}"
             operator: Equals
             value: ""
@@ -346,46 +355,243 @@ spec:
         patchStrategicMerge:
           spec:
             refreshPolicy: OnChange
-    # Same patch for the ExternalSecrets that already exist when the policy lands.
-    - name: onchange-existing
+---
+# POLICY 7 (INFRA-511): ExternalSecrets written for the onepasswordSDK store
+# are admitted as ExternalSecrets of the 1Password Connect store.
+#
+# The `onepassword` store spends the account's daily quota (1,000 requests
+# for every service account together) and one full re-read of the cluster
+# costs about that much; `onepassword-connect` reads from an in-cluster copy
+# of the same vault and costs nothing (see
+# platform/external-secrets/cluster-secret-store-onepassword-connect.yaml).
+# The two providers spell a reference differently:
+#   onepassword          key: <item>/<field>
+#   onepassword-connect  key: <item>   property: <field>
+# and those ExternalSecrets live in ~30 repositories. Until each repository
+# is rewritten to the Connect form, this policy does the rewrite at
+# admission: it splits every `<item>/<field>` key and points the
+# ExternalSecret at onepassword-connect. `dataFrom.extract.key: <item>` means
+# the same in both and is left alone (Connect adds an empty `notesPlain` key
+# to an extract; 28 of them on 04-10, all empty).
+#
+# ArgoCD ignores the rewritten fields (argocd/values.yaml in
+# k8s-gitops-pocharlies), so apps do not go OutOfSync. The price: a commit
+# that ONLY changes a remoteRef key or the store name of an ExternalSecret
+# still on the old form does not mark its app OutOfSync; rewrite that
+# ExternalSecret to the Connect form instead.
+#
+# failurePolicy Ignore on purpose: if Kyverno is down, the ExternalSecret is
+# admitted as written and keeps working against the onepassword store.
+# PushSecrets are not touched: the Connect provider does not implement
+# SecretExists, which updatePolicy IfNotExists needs.
+#
+# Existing ExternalSecrets are moved by touching them (any annotation change
+# is an UPDATE that passes through this webhook); there is no mutate-existing
+# rule, so the move can be done and checked in batches.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: externalsecret-onepassword-to-connect
+  annotations:
+    # Before the ExternalSecrets of this app (wave 0): with the old store out
+    # of quota they never turn healthy, and a later wave would never apply.
+    argocd.argoproj.io/sync-wave: "-1"
+    policies.kyverno.io/title: ExternalSecret From The 1Password SDK Store To Connect
+    policies.kyverno.io/description: >
+      Rewrites ExternalSecrets of the onepassword ClusterSecretStore
+      (key item/field) as ExternalSecrets of onepassword-connect
+      (key item, property field).
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  validationFailureAction: Audit
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: split-item-field
       match:
         any:
           - resources:
               kinds: [external-secrets.io/v1/ExternalSecret]
+              operations: [CREATE, UPDATE]
       preconditions:
         all:
           - key: "{{ request.object.spec.secretStoreRef.name || '' }}"
             operator: Equals
             value: onepassword
-          - key: "{{ request.object.spec.refreshPolicy || '' }}"
+          - key: "{{ request.object.spec.secretStoreRef.kind || '' }}"
             operator: Equals
-            value: ""
-          - key: "{{ length(request.object.spec.dataFrom[?sourceRef.generatorRef] || `[]`) }}"
-            operator: Equals
-            value: 0
+            value: ClusterSecretStore
       skipBackgroundRequests: true
       mutate:
-        mutateExistingOnPolicyUpdate: true
-        targets:
-          - apiVersion: external-secrets.io/v1
-            kind: ExternalSecret
-            namespace: "{{ request.object.metadata.namespace }}"
-            name: "{{ request.object.metadata.name }}"
+        foreach:
+          - list: "request.object.spec.data || `[]`"
+            preconditions:
+              all:
+                - key: "{{ length(split(element.remoteRef.key, '/')) }}"
+                  operator: Equals
+                  value: 2
+                - key: "{{ element.remoteRef.property || '' }}"
+                  operator: Equals
+                  value: ""
+            patchesJson6902: |-
+              - op: replace
+                path: /spec/data/{{elementIndex}}/remoteRef/key
+                value: "{{ split(element.remoteRef.key, '/')[0] }}"
+              - op: add
+                path: /spec/data/{{elementIndex}}/remoteRef/property
+                value: "{{ split(element.remoteRef.key, '/')[1] }}"
+    - name: switch-store
+      match:
+        any:
+          - resources:
+              kinds: [external-secrets.io/v1/ExternalSecret]
+              operations: [CREATE, UPDATE]
+      preconditions:
+        all:
+          - key: "{{ request.object.spec.secretStoreRef.name || '' }}"
+            operator: Equals
+            value: onepassword
+          - key: "{{ request.object.spec.secretStoreRef.kind || '' }}"
+            operator: Equals
+            value: ClusterSecretStore
+      skipBackgroundRequests: true
+      mutate:
         patchStrategicMerge:
           spec:
-            refreshPolicy: OnChange
+            secretStoreRef:
+              name: onepassword-connect
 ---
-# POLICY 6 needs the background controller to patch ExternalSecrets.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+# POLICY 8 (DGX-626, epic DGX-619 P5b): the Alibaba Token Plan credentials are
+# read in ONE namespace, `litellm`.
+#
+# The plan is a shared quota with two accounts (1Password items
+# `alibaba-model-studio` and `alibaba-model-studio-2`). Every consumer reaches
+# it through the plan-gateway (ns litellm), which draws the account by weight
+# and keeps the ledger. A key read anywhere else is a service that uses the
+# plan "a piñón" and bypasses that split (DGX-619). The CI guard of DGX-625
+# stops it in the repositories it is wired to; this policy closes the same door
+# in the cluster, for any ExternalSecret of any repository.
+#
+# What it denies, outside ns litellm: an ExternalSecret that reads an item
+# whose name starts with `alibaba-model-studio` (case-insensitive), spelled
+#   data[].remoteRef.key                   `alibaba-model-studio/password`
+#                                           (onepassword form, rewritten to the
+#                                           Connect form by POLICY 7 before this
+#                                           one validates; both spellings start
+#                                           with the item name) or
+#                                           `alibaba-model-studio` + property
+#   dataFrom[].extract.key                 the whole item
+#   dataFrom[].find.name.regexp            a regexp that matches either item
+#                                           (tested against the two item names)
+#                                           or that spells the prefix out
+# The `litellm` namespace is excluded, so `litellm/litellm-alibaba` and
+# `litellm/litellm-alibaba-2` keep working.
+#
+# What it does NOT see: a Secret created by hand (`kubectl create secret`, as
+# `galan-chat-alibaba` was) or a Secret from another provider. It closes
+# ExternalSecrets, not raw Secrets.
+#
+# failurePolicy Ignore on purpose, like POLICY 6 and 7: if Kyverno is down the
+# ExternalSecret is admitted instead of every ExternalSecret update of the
+# cluster failing with it. Admission only (background: false): nothing existing
+# is re-evaluated or rewritten, and the reports controller never scans it.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
 metadata:
-  name: kyverno:background-controller:externalsecrets
-  labels:
-    rbac.kyverno.io/aggregate-to-background-controller: "true"
-rules:
-  - apiGroups: [external-secrets.io]
-    resources: [externalsecrets]
-    verbs: [get, list, watch, update, patch]
+  name: externalsecret-alibaba-plan-only-litellm
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: Alibaba Token Plan ExternalSecrets Only In Namespace litellm
+    policies.kyverno.io/category: Secrets
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: ExternalSecret
+    policies.kyverno.io/description: >
+      Denies ExternalSecrets outside the litellm namespace that read the
+      1Password items alibaba-model-studio* (Alibaba Token Plan keys), in the
+      onepassword (item/field) and onepassword-connect (item + property)
+      spellings and through dataFrom extract or find. Epic DGX-619.
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  validationFailureAction: Enforce
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: deny-alibaba-plan-data-key
+      match:
+        any:
+          - resources:
+              kinds: [external-secrets.io/v1/ExternalSecret]
+              operations: [CREATE, UPDATE]
+      exclude:
+        any:
+          - resources:
+              namespaces: [litellm]
+      skipBackgroundRequests: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          DGX-619: the Alibaba Token Plan keys (1Password items
+          alibaba-model-studio*) may only be read in namespace litellm.
+          Call the plan-gateway (service plan-gateway.litellm) instead of
+          keeping a key of your own.
+        deny:
+          conditions:
+            any:
+              - key: "{{ length((request.object.spec.data || `[]`)[?starts_with(to_lower(remoteRef.key || ''), 'alibaba-model-studio')]) }}"
+                operator: GreaterThan
+                value: 0
+    - name: deny-alibaba-plan-datafrom-extract
+      match:
+        any:
+          - resources:
+              kinds: [external-secrets.io/v1/ExternalSecret]
+              operations: [CREATE, UPDATE]
+      exclude:
+        any:
+          - resources:
+              namespaces: [litellm]
+      skipBackgroundRequests: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          DGX-619: the Alibaba Token Plan keys (1Password items
+          alibaba-model-studio*) may only be read in namespace litellm.
+          Call the plan-gateway (service plan-gateway.litellm) instead of
+          keeping a key of your own.
+        deny:
+          conditions:
+            any:
+              - key: "{{ length((request.object.spec.dataFrom || `[]`)[?starts_with(to_lower(extract.key || ''), 'alibaba-model-studio')]) }}"
+                operator: GreaterThan
+                value: 0
+    - name: deny-alibaba-plan-datafrom-find
+      match:
+        any:
+          - resources:
+              kinds: [external-secrets.io/v1/ExternalSecret]
+              operations: [CREATE, UPDATE]
+      exclude:
+        any:
+          - resources:
+              namespaces: [litellm]
+      skipBackgroundRequests: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          DGX-619: the Alibaba Token Plan keys (1Password items
+          alibaba-model-studio*) may only be read in namespace litellm.
+          Call the plan-gateway (service plan-gateway.litellm) instead of
+          keeping a key of your own.
+        deny:
+          conditions:
+            any:
+              - key: "{{ length((request.object.spec.dataFrom || `[]`)[?find.name.regexp && (regex_match(find.name.regexp, 'alibaba-model-studio') || regex_match(find.name.regexp, 'alibaba-model-studio-2') || contains(to_lower(find.name.regexp), 'alibaba-model-studio'))]) }}"
+                operator: GreaterThan
+                value: 0
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -398,3 +604,700 @@ rules:
   - apiGroups: [external-secrets.io]
     resources: [externalsecrets]
     verbs: [get, list, watch]
+---
+# POLICY 9 (SC-2708): la imagen t2v de Aurora al espejo corregido de la casa.
+#
+# El chart aurora-oss 1.2.16 hardcodea en templates/t2v-transformers-deployment.yaml
+# la imagen cr.weaviate.io/semitechnologies/transformers-inference:sentence-transformers-all-MiniLM-L6-v2
+# (tag mutable, sin override por values). El build del 23-09 de ese tag trae el
+# modelo en 0600 root (comprobado en el digest 75359f8b: ls -l sobre
+# /app/models/model/model.safetensors) y el despliegue corre como uid 1000: el
+# vectorizer no puede abrirlo y el pod cae en bucle, arrastrando a weaviate
+# (espera el /.well-known/ready de t2v) y al CronJob brain-kb-sync
+# (incidente Keep DEPL-15370, 2026-10-27).
+#
+# INFRA-1010 (2026-10-27): el destino original era ghcr.io/pocharlies-org,
+# pero los paquetes puente se crearon PRIVADOS (el token anónimo de ghcr los
+# niega) y la API REST de visibilidad ya no existe — solo UI. Harbor `homelab`
+# es privado y el nodo no tiene credenciales para él (harbor-runtime-pull no
+# cubre el ns aurora). El espejo vive por tanto en harbor.e-dani.com/library,
+# el proyecto PÚBLICO de Harbor (pull anónimo verificado: token de servicio +
+# manifest 200), mismo patrón que library/vllm-qwen38-rank1.
+#
+# Esta regla reescribe la imagen en admisión a ese espejo. El espejo es el
+# mismo contenido más una capa de permisos (Dockerfile y README en
+# images/aurora/bridge/transformers/ de k8s-observability-pocharlies). El
+# Deployment conserva la imagen del chart, así que ArgoCD sigue Synced.
+#
+# Se retira cuando el chart permita fijar la imagen o semitechnologies publique
+# un build legible por uid 1000.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: aurora-t2v-image-mirror
+  annotations:
+    policies.kyverno.io/title: Aurora t2v image to the corrected house mirror
+    policies.kyverno.io/description: >
+      The upstream aurora chart hardcodes a transformers-inference image whose
+      model files are mode 0600 root, unreadable by the pod's uid 1000. This
+      policy swaps that image for the house mirror in the public Harbor project
+      (harbor.e-dani.com/library), which carries the same content with readable
+      model files.
+spec:
+  admission: true
+  background: true
+  emitWarning: false
+  # Mismo patrón que externalsecret-onepassword-onchange (INFRA-481): los
+  # defaults que inyecta el webhook, declarados aquí tal como los escribe.
+  validationFailureAction: Audit
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: t2v-image-to-house-mirror
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [aurora]
+              operations: [CREATE]
+      preconditions:
+        all:
+          - key: "{{ request.object.spec.containers[0].image || '' }}"
+            operator: Equals
+            value: cr.weaviate.io/semitechnologies/transformers-inference:sentence-transformers-all-MiniLM-L6-v2
+      skipBackgroundRequests: true
+      mutate:
+        patchesJson6902: |-
+          - path: /spec/containers/0/image
+            op: replace
+            value: harbor.e-dani.com/library/transformers-inference:sentence-transformers-all-MiniLM-L6-v2-r1
+---
+# POLICY 10 (INFRA-965): el data dir de Postgres de Harbor no vuelve a 2770 al
+# re-montarse el volumen.
+#
+# El chart harbor 1.19.0 (templates/database/database-ss.yaml) hardcodea en el pod
+# `securityContext: {runAsUser: 999, fsGroup: 999}` y añade el init
+# `data-permissions-ensurer` (`chmod -R 700 /var/lib/postgresql/data/pgdata`), que
+# solo corre al CREAR el pod. Con fsGroup, kubelet hace un chown+chmod recursivo
+# del volumen cada vez que lo monta y deja los directorios en 2770 (g+w + setgid,
+# gid 999). Postgres exige 0700 u 0750 y con 2770 se niega a arrancar.
+#
+# Medido el 28-10-2026 sobre el PVC database-data-harbor-database-0 (pod
+# harbor-database-0, ks5-cp-2): ctime de data, pgdata y pgdata/pg15 =
+# 2026-10-28T06:26:57Z con el pod de 2026-10-22T06:03Z sin recrearse, modo 2770
+# los tres y `root:postgres` en la raíz: la firma exacta del SetVolumeOwnership de
+# kubelet. Ese mismo pase tumbó Harbor el 21-10: el liveness (timeout de 1 s con
+# ks5-cp-1 al 98 % de CPU) mató el contenedor y en el reinicio Postgres encontró
+# el data dir en 2770 y no volvió a subir hasta recrear el pod (22-10 06:03).
+# Mientras el pod no se recrea el init container no vuelve a correr, así que
+# cualquier reinicio del contenedor repetía la caída: ningún push a
+# harbor.e-dani.com estaba a salvo de un reinicio.
+#
+# `fsGroupChangePolicy: OnRootMismatch` hace que kubelet solo compruebe la raíz del
+# volumen: si ya es del gid 999 y tiene permiso de grupo, NO repite el pase
+# recursivo. La raíz queda como está y pg15 conserva 0700 en re-montes y en
+# reinicios del contenedor. En un volumen restaurado (raíz con otro gid) sí se
+# aplica el pase completo, y ahí lo deja bien el init container.
+#
+# Se muta el POD, no el StatefulSet (patrón de aurora-t2v-image-mirror, POLICY 9):
+# el manifiesto que renderiza el chart no cambia y ArgoCD sigue Synced, sin
+# ignoreDifferences. El pod del StatefulSet es siempre `harbor-database-0`
+# (1 réplica, Recreate).
+#
+# Coste: los pods creados antes de esta política no traen el campo; el pod vivo se
+# recreó a mano al activarla. Se retira si el chart expone fsGroupChangePolicy por
+# values.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: harbor-db-fsgroup-onrootmismatch
+  annotations:
+    policies.kyverno.io/title: Harbor Postgres data dir keeps 0700 across remounts
+    policies.kyverno.io/description: >
+      The harbor chart hardcodes fsGroup 999 on the database pod, so kubelet
+      re-applies a recursive chown/chmod every time it mounts the volume and
+      leaves the Postgres data directory at 2770, which Postgres refuses to start
+      with. This policy sets fsGroupChangePolicy: OnRootMismatch on the pod, so
+      kubelet only checks the volume root and leaves the data directory alone.
+spec:
+  admission: true
+  background: true
+  emitWarning: false
+  # Mismo patrón que externalsecret-onepassword-onchange (INFRA-481) y
+  # aurora-t2v-image-mirror (POLICY 9): solo admisión, failurePolicy Ignore.
+  validationFailureAction: Audit
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: fsgroup-onrootmismatch-at-admission
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [harbor]
+              operations: [CREATE]
+      preconditions:
+        all:
+          - key: "{{ request.object.metadata.name || '' }}"
+            operator: Equals
+            value: harbor-database-0
+      skipBackgroundRequests: true
+      mutate:
+        patchStrategicMerge:
+          spec:
+            securityContext:
+              fsGroupChangePolicy: OnRootMismatch
+---
+# POLICY: spark-gpu-queue-only (DGX-1665, Dani 17-11-2026)
+# GPU on the NVIDIA Sparks (nvidia-dgx, gx10-ec3d, dgx3) only through the queue: no GPU
+# pod or workload is created by hand. Origin: a bare `kubectl apply` pod
+# (llm/omnivoice-train, sleep infinity) held dgx3's GPU after its run, the arbiter
+# aborted ComfyUI's lease (late_gpu_blocker) and the whole creative window ran nothing.
+# A pod "uses the GPU" if it asks for nvidia.com/gpu, runs with runtimeClassName nvidia
+# or sets NVIDIA_VISIBLE_DEVICES to a device (GB10 unified memory: the last two are
+# enough without the resource). It "targets a Spark" if it tolerates dedicated=llm
+# (the taint every Spark carries) or names a Spark in spec.nodeName.
+# One pod is not made by a controller: gpu-operator's validator DaemonSet (init
+# cuda-validation) creates gpu-operator/nvidia-cuda-validator-* itself with its own SA
+# after every node boot; only that SA, that namespace and that label pass (DGX-1672).
+# Keep the DaemonSet list in step with TRUSTED_GPU_SYSTEM_DAEMONSETS (dgx-infra
+# services/dashboard/gpu_arbiter.py) and the resident list with compute_mode.py.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: spark-gpu-queue-only
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: GPU On The Sparks Only Through The Queue
+    # The Pod rule judges pods by their creator; autogen would apply it to Deployments too.
+    pod-policies.kyverno.io/autogen-controllers: none
+    policies.kyverno.io/category: GPU
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod, Deployment, StatefulSet, DaemonSet, Job, CronJob
+    policies.kyverno.io/description: >
+      Denies hand-made GPU loads on the Sparks. GPU pods there must be created by a
+      Kubernetes controller for a queue lane (gpu.dgx-infra/role on-demand|resident,
+      pool gb10), a GPU system DaemonSet or a listed LLM resident (sole exception:
+      gpu-operator's nvidia-cuda-validator pod, by its validator SA); GPU workloads must
+      be created by ArgoCD or the dashboard queue; GPU Jobs must end on their own
+      (activeDeadlineSeconds and ttlSecondsAfterFinished). DGX-1665.
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  validationFailureAction: Enforce
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    # DGX-2066 C12: la excepcion de `app: qwen4-tanda2` (abajo) es el Job PreSync que construye el derivado NVFP4 de la
+    # tanda 2 (llm/qwen4-tanda2-nvfp4) antes de que ArgoCD aplique el Deployment. No es carga de GPU: no pide
+    # `nvidia.com/gpu`, no lanza ningun kernel y monta el modelo en device meta. Se ve como GPU solo porque necesita
+    # `runtimeClassName: nvidia` + `NVIDIA_VISIBLE_DEVICES=all` para que vLLM active la plataforma CUDA (sin `libcuda` no se
+    # importa `vllm._C` y `create_engine_config()` muere con `Device string must not be empty`). Su RAM lleva requests ==
+    # limits para que un desbordamiento mate su propio OOM, no al servidor. Estrecha a proposito: namespace llm, dueno
+    # `Job` (el job-controller de kube-system, nunca una mano) y esa etiqueta de app exacta; nada mas.
+    - name: spark-gpu-pods-only-from-controllers
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      context:
+        - name: podspec
+          variable:
+            jmesPath: request.object.spec
+        - name: spark
+          variable:
+            jmesPath: >-
+              length(podspec.tolerations[?(key=='dedicated' && (value=='llm' || operator=='Exists')) || (key==null && operator=='Exists')] || `[]`) > `0`
+              || contains(['nvidia-dgx','gx10-ec3d','dgx3'], podspec.nodeName || '')
+        - name: gpu
+          variable:
+            jmesPath: >-
+              length([podspec.containers, podspec.initContainers || `[]`][] | [?resources.limits."nvidia.com/gpu" || resources.requests."nvidia.com/gpu"]) > `0`
+              || podspec.runtimeClassName == 'nvidia'
+              || length([podspec.containers, podspec.initContainers || `[]`][][].env[] | [?name=='NVIDIA_VISIBLE_DEVICES' && !contains(['void','none',''], value || '')]) > `0`
+        - name: allowed
+          variable:
+            jmesPath: >-
+              (
+                (request.userInfo.username == 'system:kube-controller-manager' || starts_with(request.userInfo.username, 'system:serviceaccount:kube-system:'))
+                && request.object.metadata.ownerReferences[0].kind != null
+                && (
+                  (request.object.metadata.ownerReferences[0].kind == 'DaemonSet' && contains(['gpu-operator','monitoring'], request.namespace))
+                  || (contains(['on-demand','resident'], request.object.metadata.labels."gpu.dgx-infra/role" || '') && request.object.metadata.labels."gpu.dgx-infra/pool" == 'gb10')
+                  || (request.namespace == 'llm' && contains(['qwen38-flash-next-head','qwen38-flash-next-worker','qwen38-flash-next-worker-dgx3','qwen4-35b-a3b'], request.object.metadata.labels.app || ''))
+                  || (request.namespace == 'llm' && request.object.metadata.ownerReferences[0].kind == 'Job' && request.object.metadata.labels.app == 'qwen4-tanda2')
+                  || (request.namespace == 'ai-lab' && contains(['qwen38-lab','qwen4-lab'], request.object.metadata.labels.app || ''))
+                )
+              )
+              || (request.namespace == 'gpu-operator' && request.userInfo.username == 'system:serviceaccount:gpu-operator:nvidia-operator-validator' && request.object.metadata.labels.app == 'nvidia-cuda-validator')
+      preconditions:
+        all:
+          - key: "{{ spark }}"
+            operator: Equals
+            value: true
+          - key: "{{ gpu }}"
+            operator: Equals
+            value: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          DGX-1665: GPU on the Sparks only through the queue. A GPU pod there must
+          come from a queue lane, a GPU system DaemonSet or a listed LLM resident,
+          created by its controller; a pod applied by hand is refused. Launch the
+          work through the dashboard queue (gpu_arbiter), e.g. POST
+          /api/train/voz for an OmniVoice voice training.
+        deny:
+          conditions:
+            all:
+              - key: "{{ allowed }}"
+                operator: Equals
+                value: false
+    - name: spark-gpu-workloads-only-from-gitops-or-queue
+      match:
+        any:
+          - resources:
+              kinds: [Deployment, StatefulSet, DaemonSet, Job, CronJob]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      context:
+        - name: podspec
+          variable:
+            jmesPath: request.object.spec.template.spec || request.object.spec.jobTemplate.spec.template.spec
+        - name: spark
+          variable:
+            jmesPath: >-
+              length(podspec.tolerations[?(key=='dedicated' && (value=='llm' || operator=='Exists')) || (key==null && operator=='Exists')] || `[]`) > `0`
+              || contains(['nvidia-dgx','gx10-ec3d','dgx3'], podspec.nodeName || '')
+        - name: gpu
+          variable:
+            jmesPath: >-
+              length([podspec.containers, podspec.initContainers || `[]`][] | [?resources.limits."nvidia.com/gpu" || resources.requests."nvidia.com/gpu"]) > `0`
+              || podspec.runtimeClassName == 'nvidia'
+              || length([podspec.containers, podspec.initContainers || `[]`][][].env[] | [?name=='NVIDIA_VISIBLE_DEVICES' && !contains(['void','none',''], value || '')]) > `0`
+        - name: allowed
+          variable:
+            jmesPath: >-
+              contains(['system:serviceaccount:argocd:argocd-application-controller','system:serviceaccount:control-nexus:dgx-dashboard','system:kube-controller-manager'], request.userInfo.username)
+              || starts_with(request.userInfo.username, 'system:serviceaccount:kube-system:')
+              || starts_with(request.userInfo.username, 'system:serviceaccount:gpu-operator:')
+      preconditions:
+        all:
+          - key: "{{ spark }}"
+            operator: Equals
+            value: true
+          - key: "{{ gpu }}"
+            operator: Equals
+            value: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          DGX-1665: GPU workloads on the Sparks are created only by ArgoCD (a GitOps
+          lane) or the dashboard queue, never by hand. Add a lane by PR or launch the
+          work through the queue.
+        deny:
+          conditions:
+            all:
+              - key: "{{ allowed }}"
+                operator: Equals
+                value: false
+    - name: spark-gpu-jobs-must-end
+      match:
+        any:
+          - resources:
+              kinds: [Job]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      context:
+        - name: podspec
+          variable:
+            jmesPath: request.object.spec.template.spec
+        - name: spark
+          variable:
+            jmesPath: >-
+              length(podspec.tolerations[?(key=='dedicated' && (value=='llm' || operator=='Exists')) || (key==null && operator=='Exists')] || `[]`) > `0`
+              || contains(['nvidia-dgx','gx10-ec3d','dgx3'], podspec.nodeName || '')
+        - name: gpu
+          variable:
+            jmesPath: >-
+              length([podspec.containers, podspec.initContainers || `[]`][] | [?resources.limits."nvidia.com/gpu" || resources.requests."nvidia.com/gpu"]) > `0`
+              || podspec.runtimeClassName == 'nvidia'
+              || length([podspec.containers, podspec.initContainers || `[]`][][].env[] | [?name=='NVIDIA_VISIBLE_DEVICES' && !contains(['void','none',''], value || '')]) > `0`
+        - name: ends
+          variable:
+            jmesPath: >-
+              request.object.spec.activeDeadlineSeconds != null && request.object.spec.activeDeadlineSeconds <= `21600`
+              && request.object.spec.ttlSecondsAfterFinished != null && request.object.spec.ttlSecondsAfterFinished <= `86400`
+      preconditions:
+        all:
+          - key: "{{ spark }}"
+            operator: Equals
+            value: true
+          - key: "{{ gpu }}"
+            operator: Equals
+            value: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          DGX-1665: a GPU Job on the Sparks must end on its own: set
+          activeDeadlineSeconds (at most 21600) and ttlSecondsAfterFinished (at most
+          86400).
+        deny:
+          conditions:
+            all:
+              - key: "{{ ends }}"
+                operator: Equals
+                value: false
+---
+# POLICY: rtx-gpu-tenants-only (SC-7014, 01-12-2026)
+# The RTX 3080 Ti of `ubuntu` (11.6 GiB usable) is shared by time-slicing with NO memory
+# isolation: whoever gets onto it can take the whole card. Origin: SC-6997, an in-process
+# Parakeet of control-nexus/speech-to-speech took the fifth slot, filled the card and
+# hindsight-decision died of CUDA OOM for hours. Only the tenants in `tenants` get a GPU
+# on ubuntu, each with its memory budget next to it: a new load enters by PR to that list
+# with its measured peak, and only if the sum still fits.
+# "Uses the GPU" is the test of spark-gpu-queue-only (nvidia.com/gpu, runtimeClassName
+# nvidia, or NVIDIA_VISIBLE_DEVICES set to a device: the last two reach the card without
+# a slot, as nova-avatar and video-lipsync do). "Can land on ubuntu": spec.nodeName or the
+# hostname nodeSelector is ubuntu, the gpu.dgx-infra/pool nodeSelector is rtx, a required
+# nodeAffinity term names ubuntu (hostname In ubuntu, gpu.dgx-infra/pool In rtx, or the
+# matchFields metadata.name In ubuntu the DaemonSet controller writes; SC-7055), or there
+# is no host pin and no toleration of dedicated=llm (the Sparks' taint), which leaves
+# ubuntu as the only GPU node. Same creator rule and gpu-operator exceptions as
+# spark-gpu-queue-only (DGX-1672).
+# The time-slicing stays at 5 slots on purpose: the fifth is the RollingUpdate headroom
+# of the two bge (maxSurge 1, maxUnavailable 0), and a slot count cannot stop the pods
+# that reach the card without one.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: rtx-gpu-tenants-only
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: GPU On The x86 RTX Only For Its Listed Tenants
+    # The Pod rule judges pods by their creator; autogen would apply it to Deployments too.
+    pod-policies.kyverno.io/autogen-controllers: none
+    policies.kyverno.io/category: GPU
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >
+      Denies GPU pods that can land on ubuntu's RTX 3080 Ti (time-sliced, no memory
+      isolation) unless they are a listed tenant created by its controller; the list
+      carries each tenant's memory budget (sole exceptions: the gpu-operator and
+      monitoring DaemonSets and gpu-operator's nvidia-cuda-validator pod). SC-7014.
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  validationFailureAction: Enforce
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: rtx-gpu-pods-only-for-listed-tenants
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      context:
+        - name: podspec
+          variable:
+            jmesPath: request.object.spec
+        - name: gpu
+          variable:
+            jmesPath: >-
+              length([podspec.containers, podspec.initContainers || `[]`][] | [?resources.limits."nvidia.com/gpu" || resources.requests."nvidia.com/gpu"]) > `0`
+              || podspec.runtimeClassName == 'nvidia'
+              || length([podspec.containers, podspec.initContainers || `[]`][][].env[] | [?name=='NVIDIA_VISIBLE_DEVICES' && !contains(['void','none',''], value || '')]) > `0`
+        - name: target
+          variable:
+            jmesPath: >-
+              podspec.nodeName || podspec.nodeSelector."kubernetes.io/hostname" || ''
+        - name: affinity
+          variable:
+            jmesPath: >-
+              podspec.affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms || `[]`
+        - name: rtx
+          variable:
+            jmesPath: >-
+              target == 'ubuntu'
+              || podspec.nodeSelector."gpu.dgx-infra/pool" == 'rtx'
+              || length(affinity[].matchExpressions[?operator=='In' && ((key=='kubernetes.io/hostname' && contains(values || `[]`, 'ubuntu')) || (key=='gpu.dgx-infra/pool' && contains(values || `[]`, 'rtx')))][]) > `0`
+              || length(affinity[].matchFields[?key=='metadata.name' && operator=='In' && contains(values || `[]`, 'ubuntu')][]) > `0`
+              || (target == '' && length(podspec.tolerations[?(key=='dedicated' && (value=='llm' || operator=='Exists')) || (key==null && operator=='Exists')] || `[]`) == `0`)
+        - name: tenants
+          variable:
+            # <namespace>/<app label>: peak GiB on the card. The four that hold a slot
+            # reach ~11.5 of 11.6 GiB together at peak: there is no room for a fifth.
+            value:
+              - hindsight/hindsight-decision  # 5: 1.75 at rest, 5 at peak (SC-5995)
+              - llm/bge-m3-embedding          # 2.5 measured (mem-cost-gib 3)
+              - llm/bge-reranker              # 1.5 measured (mem-cost-gib 3)
+              - llm/stt-parakeet              # 2.4 peak (compute_mode.py memory_gib 3)
+              # No slot: runtimeClassName nvidia, eviction-policy for the dashboard's
+              # gpu_arbiter; 0 MiB on the card on 01-12, budget = their mem-cost-gib, which
+              # does not fit on top of the four at peak.
+              - nova/nova-avatar              # 3 (exclusive-only)
+              - llm/video-lipsync             # 4 (exclusive-only)
+              - frigate/frigate               # 2 (coexist; 0 replicas on 01-12)
+        - name: allowed
+          variable:
+            jmesPath: >-
+              (
+                (request.userInfo.username == 'system:kube-controller-manager' || starts_with(request.userInfo.username, 'system:serviceaccount:kube-system:'))
+                && request.object.metadata.ownerReferences[0].kind != null
+                && (
+                  (request.object.metadata.ownerReferences[0].kind == 'DaemonSet' && contains(['gpu-operator','monitoring'], request.namespace))
+                  || contains(tenants, join('/', [request.namespace, request.object.metadata.labels.app || request.object.metadata.labels."app.kubernetes.io/name" || '']))
+                )
+              )
+              || (request.namespace == 'gpu-operator' && request.userInfo.username == 'system:serviceaccount:gpu-operator:nvidia-operator-validator' && request.object.metadata.labels.app == 'nvidia-cuda-validator')
+      preconditions:
+        all:
+          - key: "{{ gpu }}"
+            operator: Equals
+            value: true
+          - key: "{{ rtx }}"
+            operator: Equals
+            value: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          SC-7014: the RTX 3080 Ti of ubuntu has no memory isolation (time-slicing), so a
+          GPU pod there must be one of its listed tenants, created by its controller. A new
+          GPU load on ubuntu enters by PR to the `tenants` list of rtx-gpu-tenants-only
+          (k8s-infra-pocharlies platform/kyverno/policies.yaml) with its measured peak, and
+          only if the sum still fits in 11.6 GiB.
+        deny:
+          conditions:
+            all:
+              - key: "{{ allowed }}"
+                operator: Equals
+                value: false
+---
+# POLICY: job-ttl-default (SC-5907, SC-5806 «todo por eventos»)
+# Every Job admitted without spec.ttlSecondsAfterFinished gets 86400: the Job and its pods
+# go 24 h after they finish, through the kube-controller-manager's ttl-after-finished
+# controller. This replaces the kube-system/sauvage-pod-reaper CronJob and its
+# cluster-wide ClusterRole (pods get,list,delete). Failed pods of ReplicaSets, the
+# other thing the reaper swept, go through the PodGC (terminated-pod-gc-threshold=200,
+# ansible/roles/k3s_control_plane).
+# - A ttl the owner set (0 included) is never touched: the +() anchor only adds.
+# - Jobs that ArgoCD tracks (annotation argocd.argoproj.io/tracking-id) are left alone
+#   unless they are hooks: a synced Job deleted by its TTL is "Missing" to ArgoCD,
+#   and selfHeal would create and RUN it again every day (libreplay db-migrate/seed,
+#   restore-drill, llm qwen38fn-tp3-* on 17-11). Hooks are ArgoCD's to delete anyway.
+# - On a Spark GPU Job without ttl, the 86400 also satisfies the ttl half of
+#   spark-gpu-jobs-must-end (Kyverno validates the mutated object);
+#   activeDeadlineSeconds is still required there.
+# - failurePolicy Ignore: this rule adds no blocking path. (Job CREATE is already
+#   behind mutate/validate.kyverno.svc-fail through the Pod policies' autogen, so a
+#   Kyverno outage stops Jobs with or without this policy; security on #558.)
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: job-ttl-default
+  annotations:
+    policies.kyverno.io/title: Jobs Clean Up After Themselves
+    policies.kyverno.io/description: >
+      Sets ttlSecondsAfterFinished 86400 on Jobs created without one, except
+      ArgoCD-tracked Jobs that are not hooks, so finished Jobs and their pods are
+      deleted by Kubernetes 24 h after they end.
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  # Mismo patrón que externalsecret-onepassword-onchange (INFRA-481): solo admisión,
+  # failurePolicy Ignore, los defaults del webhook declarados tal cual.
+  validationFailureAction: Audit
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: ttl-at-admission
+      match:
+        any:
+          - resources:
+              kinds: [Job]
+              operations: [CREATE]
+      preconditions:
+        any:
+          - key: "{{ request.object.metadata.annotations.\"argocd.argoproj.io/tracking-id\" || '' }}"
+            operator: Equals
+            value: ""
+          - key: "{{ request.object.metadata.annotations.\"argocd.argoproj.io/hook\" || request.object.metadata.annotations.\"helm.sh/hook\" || '' }}"
+            operator: NotEquals
+            value: ""
+      skipBackgroundRequests: true
+      mutate:
+        patchStrategicMerge:
+          spec:
+            +(ttlSecondsAfterFinished): 86400
+---
+# POLICY: arc-runner-ttl (INFRA-1488, Dani 20-11-2026: «todo runner con timeout, que no
+# queden zombis»). Every EphemeralRunner of every ARC scale set (any namespace, present
+# or future) is born with cleanup.kyverno.io/ttl, so Kyverno's cleanup controller deletes
+# it 12 h after creation whatever state it is stuck in (Failed, pod in Init or Pending,
+# runner hung after its job). Deleting the EphemeralRunner is ARC's own scale-down path:
+# its finalizers deregister the runner from GitHub and remove the pod, and the
+# EphemeralRunnerSet creates a fresh one if the pool still needs it.
+# - Armed per object at admission, no cron sweep (SC-5617 «todo por eventos»).
+# - 12 h: GitHub already ends any job at 6 h (default timeout-minutes 360), so a runner
+#   still alive at 12 h is a zombie or a warm runner idle half a day; recycling the
+#   latter is harmless. shortcut: the clock starts at creation, not at job start, so a
+#   job that lands on a runner idle ~12 h can be cut; upgrade to arming the TTL on the
+#   workflow_job in_progress event if that ever shows up in CI.
+# - Add-only (+()): a TTL set by hand on a runner wins.
+# - failurePolicy Ignore: a Kyverno outage never blocks ARC from creating runners.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: arc-runner-ttl
+  annotations:
+    policies.kyverno.io/title: ARC Runners Expire
+    policies.kyverno.io/description: >
+      Labels every ARC EphemeralRunner with cleanup.kyverno.io/ttl 12h at creation, so
+      Kyverno's cleanup controller deletes any runner still around 12 h later.
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  validationFailureAction: Audit
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: ttl-at-admission
+      match:
+        any:
+          - resources:
+              kinds: [actions.github.com/v1alpha1/EphemeralRunner]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      mutate:
+        patchStrategicMerge:
+          metadata:
+            labels:
+              +(cleanup.kyverno.io/ttl): 12h
+---
+# The cleanup controller only expires kinds it can list, watch and delete (INFRA-1488).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kyverno:cleanup-controller:arc-runners
+  labels:
+    rbac.kyverno.io/aggregate-to-cleanup-controller: "true"
+rules:
+  - apiGroups: [actions.github.com]
+    resources: [ephemeralrunners]
+    verbs: [get, list, watch, delete]
+---
+# Read-only for the reports controller, which watches every kind a policy matches.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kyverno:reports-controller:arc-runners
+  labels:
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
+  - apiGroups: [actions.github.com]
+    resources: [ephemeralrunners]
+    verbs: [get, list, watch]
+---
+# POLICY 13: guard del plano de control (SC-6096, mitigacion SC-6094)
+# ks5-cp-1/2/3 llevan node-role.kubernetes.io/control-plane:NoSchedule (registro:
+# kubernetes/node-labels/labels-job.yaml, aplicado a mano). Antes de SC-6096 estos nodos no
+# tenian taint alguno y cualquier carga aterrizaba en el plano de control; ks5-cp-3 se
+# saturaba con el Postgres compartido y el almacen de metricas encima. Esta mutacion añade
+# la toleracion SOLO a la allowlist, declarada por el propio pod:
+#   - nodeSelector workload=core  -> clase plataforma de la casa (ArgoCD, CNPG, rabbitmq,
+#     valkey, nats, harbor, keycloak, loki, vmalert... ~90 cargas que ya viven en el pool ks5)
+#   - nodeSelector node-pool=ks5-nvme -> anclados al pool NVMe (postgres compartido,
+#     vmsingle-rca)
+#   - pods de DaemonSet -> deben correr en todos los nodos (longhorn, velero node-agent,
+#     alloy, node-exporter; traefik-edge y coredns-local ya la traen)
+#   - namespace longhorn-system -> instance/share-managers, creados por el operador, no por DS
+# Todo lo demas (despliegues de negocio, pods ad-hoc, runners efimeros de CI — SC-6076) no
+# puede programarse aqui y aterriza en atlantic/ubuntu/sauvage.
+# failurePolicy Ignore (patron de la casa): si Kyverno cae, un pod de la allowlist se queda
+# sin toleracion y queda Pending (visible, un borrado lo recrea) en lugar de bloquear toda
+# creacion de pods del cluster.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: control-plane-toleration-allowlist
+  annotations:
+    policies.kyverno.io/title: Toleracion del plano de control solo para la allowlist
+    policies.kyverno.io/description: >
+      Los nodos ks5-cp-* llevan taint node-role.kubernetes.io/control-plane:NoSchedule.
+      La toleracion se añade en admision solo a pods que declaran vivir aqui (nodeSelector
+      workload=core o node-pool=ks5-nvme), a pods de DaemonSet y a pods de longhorn-system.
+      Ningun otro pod puede programarse en ks5-cp-1/2/3.
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  validationFailureAction: Audit
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    # SC-6196: dos reglas con patchesJson6902 en lugar de patchStrategicMerge. El merge
+    # estrategico de Kyverno REEMPLAZABA la lista de toleraciones (no tiene clave de merge) y
+    # dejo Pending al dgx-gpu-mem-exporter en dgx3: el pod perdia su dedicated=llm y no
+    # cabia en ningun nodo (DEPL-20166). Ahora la toleracion del plano de control se ANADE a
+    # las que el pod ya declara. Son dos reglas porque json6902 no puede anadir bajo
+    # /spec/tolerations/- si el campo todavia no existe.
+    - name: add-control-plane-toleration
+      match: &cp-toleration-match
+        any:
+          - resources:
+              kinds: [Pod]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      # preconditions (no conditions): patron de job-ttl-default, y verificado con la CLI
+      # (tests/kyverno/cp-toleration/run-offline.sh) — las `conditions` nuevas no se
+      # evaluaban en la regla mutate.
+      preconditions:
+        all:
+          - key: "{{ length(request.object.spec.tolerations || `[]`) }}"
+            operator: GreaterThan
+            value: 0
+        any: &cp-toleration-allowlist
+          - key: "{{ request.object.spec.nodeSelector.workload || '' }}"
+            operator: Equals
+            value: "core"
+          - key: "{{ request.object.spec.nodeSelector.\"node-pool\" || '' }}"
+            operator: Equals
+            value: "ks5-nvme"
+          - key: "{{ length((request.object.metadata.ownerReferences || `[]`)[?kind=='DaemonSet']) }}"
+            operator: GreaterThan
+            value: 0
+          - key: "{{ request.namespace }}"
+            operator: Equals
+            value: "longhorn-system"
+      mutate:
+        patchesJson6902: |-
+          - path: /spec/tolerations/-
+            op: add
+            value:
+              key: node-role.kubernetes.io/control-plane
+              operator: Exists
+              effect: NoSchedule
+    - name: add-control-plane-toleration-when-absent
+      match: *cp-toleration-match
+      skipBackgroundRequests: true
+      preconditions:
+        all:
+          - key: "{{ length(request.object.spec.tolerations || `[]`) }}"
+            operator: Equals
+            value: 0
+        any: *cp-toleration-allowlist
+      mutate:
+        patchesJson6902: |-
+          - path: /spec/tolerations
+            op: add
+            value:
+              - key: node-role.kubernetes.io/control-plane
+                operator: Exists
+                effect: NoSchedule

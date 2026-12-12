@@ -9,10 +9,13 @@ resources:
   - oauth2-proxy-skirmshop.yaml
   - oauth2-proxy-openclaw-readonly.yaml
   - oauth2-proxy-chat.yaml
+  - oauth2-proxy-hindsight.yaml
+  - oauth2-proxy-nova-login.yaml  # INFRA-1750: noVNC del login de Nova, solo /edani-admins
   - oauth2-proxy-skirmbooks.yaml
   - skirmbooks-sso.yaml
   - oauth2-proxy-messages.yaml
   - dgx-messages-client.yaml
+  - oauth2-proxy-social-audience.yaml
   - routing.yaml
   - agentgateway-write-role-job.yaml
   - openclaw-readonly-clients.yaml
@@ -22,26 +25,63 @@ resources:
   - agentgateway-read-grants-job.yaml
   - agentgateway-social-mcp-client.yaml
   - agentgateway-chat-mcp-client.yaml
+  - agentgateway-chat-hindsight-mcp-client.yaml
   - jarvis-echo-client.yaml
+  - correo-agente-clients.yaml
+  - hindsight-reader-clients.yaml
+  - hindsight-leila-grants.yaml
+  - agentgateway-smoke-operator-client.yaml
   - agentgateway-mcp-token-ttl-job.yaml
   - admin-keycloack-impersonation-grant-job.yaml
   - agentgateway-write-grant-daniel-job.yaml
+  - photos-confirm-delete-grant-daniel-job.yaml
+  - agentgateway-hindsight-personal-grants-job.yaml
+  - agentgateway-write-fixture-user-job.yaml
+  - agentgateway-dani-login-client-job.yaml
   - agentgateway-token-smoke-job.yaml
   - keycloak-rbac-auditor-client.yaml
+  # OWU-116 (S1 de OWU-95): clientes de la app nativa + fixture qa-owu95.
+  - openwebui-ios-client.yaml
+  # INFRA-1180: client publico photos-app (app nativa photos-ios, INFRA-403) +
+  # el grant humano agentgateway-read:photos que su token exige.
+  - photos-app-client.yaml
+  # INFRA-1522: grant humano agentgateway-read:photos a qa-sso-test (segundo
+  # usuario de la app photos-ios; sin photos-confirm-delete: QA solo propone).
+  - photos-read-grant-qa-job.yaml
+  # SKIRM-494: fixture humano de QA para la web de Skirmbooks (qa@e-dani.com
+  # en /skirmbooks-users; contraseña desde el item 1Password keycloak-next-qa).
+  - skirmbooks-qa-fixture-user-job.yaml
+  # SC-7504 (DGX-1950): fixture humano de QA para la guarda ESCRITURA_CLUSTER
+  # (qa-admin@e-dani.com en /edani-admins; contraseña desde el item 1Password
+  # keycloak-next-qa-admin).
+  - qa-admin-fixture-user-job.yaml
+  # INFRA-1741 (hallazgo SC-7760): identidad del Chrome compartido de los
+  # agentes (agent-jake@e-dani.com solo en el grupo de lectura del panel, nunca
+  # en el de escritura; contrasena desde el item 1Password
+  # keycloak-next-agent-jake, lo escribe security).
+  - agent-jake-user-job.yaml
   - keycloak-role-drift-cron.yaml
 configMapGenerator:
+  - name: keycloak-hindsight-leila-grants
+    files:
+      - hindsight-leila-grants.py=scripts/hindsight-leila-grants.py
+      - kc_rbac.py=scripts/kc_rbac.py
   - name: keycloak-agentgateway-write-role
     files:
       - agentgateway-write-role.sh=scripts/agentgateway-write-role.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
   - name: keycloak-openclaw-readonly-clients
     files:
       - openclaw-readonly-clients.sh=scripts/openclaw-readonly-clients.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
   - name: keycloak-synapse-sre-client
     files:
       - synapse-sre-client.sh=scripts/synapse-sre-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
   - name: keycloak-agentgateway-domain-roles
     files:
       - agentgateway-domain-roles.sh=scripts/agentgateway-domain-roles.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
       # INFRA-477: shared pure helpers; the entrypoint sources it with
       # `. "$(dirname "$0")/keycloak-reconcile-lib.sh"` from this volume.
       - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
@@ -51,75 +91,243 @@ configMapGenerator:
   - name: keycloak-chat-agentgateway-client
     files:
       - chat-agentgateway-client.sh=scripts/chat-agentgateway-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
       - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
   - name: keycloak-agentgateway-read-grants
     files:
       - agentgateway-read-grants.sh=scripts/agentgateway-read-grants.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
     options:
       labels:
         app.kubernetes.io/component: agentgateway-read-grants
   - name: keycloak-agentgateway-social-mcp-client
     files:
       - agentgateway-social-mcp-client.sh=scripts/agentgateway-social-mcp-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
     options:
       labels:
         app.kubernetes.io/component: agentgateway-social-mcp-client
   - name: keycloak-agentgateway-chat-mcp-client
     files:
       - agentgateway-chat-mcp-client.sh=scripts/agentgateway-chat-mcp-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
       - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
     options:
       labels:
         app.kubernetes.io/component: agentgateway-chat-mcp-client
+  - name: keycloak-agentgateway-chat-hindsight-mcp-client
+    files:
+      - agentgateway-chat-hindsight-mcp-client.sh=scripts/agentgateway-chat-hindsight-mcp-client.sh
+      - agentgateway-chat-mcp-client.sh=scripts/agentgateway-chat-mcp-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agentgateway-chat-hindsight-mcp-client
+  - name: keycloak-agentgateway-hindsight-personal-grants
+    files:
+      - agentgateway-hindsight-personal-grants.sh=scripts/agentgateway-hindsight-personal-grants.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agentgateway-hindsight-personal-grants
   - name: keycloak-jarvis-echo-client
     files:
       - jarvis-echo-client.sh=scripts/jarvis-echo-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
       - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
     options:
       labels:
         app.kubernetes.io/component: jarvis-echo-client
+  - name: keycloak-correo-agente-client
+    files:
+      - correo-agente-client.sh=scripts/correo-agente-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+      - keycloak-scoped-client-lib.sh=scripts/keycloak-scoped-client-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: correo-agente-client
+  - name: keycloak-hindsight-reader-client
+    files:
+      - hindsight-reader-client.sh=scripts/hindsight-reader-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+      - keycloak-scoped-client-lib.sh=scripts/keycloak-scoped-client-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: hindsight-reader-client
+  - name: keycloak-agentgateway-smoke-operator-client
+    files:
+      - agentgateway-smoke-operator-client.sh=scripts/agentgateway-smoke-operator-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+      - keycloak-scoped-client-lib.sh=scripts/keycloak-scoped-client-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agentgateway-smoke-operator-client
   - name: keycloak-agentgateway-mcp-token-ttl
     files:
       - agentgateway-mcp-token-ttl.sh=scripts/agentgateway-mcp-token-ttl.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
     options:
       labels:
         app.kubernetes.io/component: agentgateway-mcp-token-ttl
   - name: keycloak-admin-keycloack-impersonation-grant
     files:
       - admin-keycloack-impersonation-grant.sh=scripts/admin-keycloack-impersonation-grant.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
     options:
       labels:
         app.kubernetes.io/component: admin-keycloack-impersonation-grant
   - name: keycloak-agentgateway-write-grant-daniel
     files:
       - agentgateway-write-grant-daniel.sh=scripts/agentgateway-write-grant-daniel.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - human-role-grant-daniel-lib.sh=scripts/human-role-grant-daniel-lib.sh
     options:
       labels:
         app.kubernetes.io/component: agentgateway-write-grant-daniel
+  - name: keycloak-photos-confirm-delete-grant-daniel
+    files:
+      - photos-confirm-delete-grant-daniel.sh=scripts/photos-confirm-delete-grant-daniel.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - human-role-grant-daniel-lib.sh=scripts/human-role-grant-daniel-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: photos-confirm-delete-grant-daniel
+  - name: keycloak-agentgateway-write-fixture-user
+    files:
+      - agentgateway-write-fixture-user.sh=scripts/agentgateway-write-fixture-user.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      # SKIRM-494: la maquinaria de fixtures se comparte con
+      # skirmbooks-qa-fixture-user.sh (extracted verbatim, duplicados CI).
+      - fixture-user-common.sh=scripts/fixture-user-common.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agentgateway-write-fixture-user
+  - name: keycloak-agentgateway-dani-login-client
+    files:
+      - agentgateway-dani-login-client.sh=scripts/agentgateway-dani-login-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agentgateway-dani-login-client
   - name: keycloak-agentgateway-token-smoke
     files:
       - agentgateway-token-smoke.sh=scripts/agentgateway-token-smoke.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
     options:
       labels:
         app.kubernetes.io/component: agentgateway-token-smoke
   - name: keycloak-skirmbooks-sso
     files:
       - skirmbooks-sso.sh=scripts/skirmbooks-sso.sh
+      - sso-app-common.sh=scripts/sso-app-common.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
     options:
       labels:
         app.kubernetes.io/component: skirmbooks-sso
   - name: keycloak-dgx-messages-client
     files:
       - dgx-messages-client.sh=scripts/dgx-messages-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
     options:
       labels:
         app.kubernetes.io/component: dgx-messages-client
+  # DGX-2013: patron dgx-messages-client, pero solo el mapper de audiencia del
+  # cliente compartido oauth2-proxy (el cliente no se crea ni se borra aqui).
+  - name: keycloak-oauth2-proxy-social-audience
+    files:
+      - oauth2-proxy-social-audience.sh=scripts/oauth2-proxy-social-audience.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: oauth2-proxy-social-audience
   - name: keycloak-rbac-auditor-client
     files:
       - keycloak-rbac-auditor-client.sh=scripts/keycloak-rbac-auditor-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
     options:
       labels:
         app.kubernetes.io/component: keycloak-rbac-auditor-client
+  # OWU-116: patron dgx-messages-client. DGX-2013: resolve_client_exact subio a
+  # keycloak-reconcile-lib.sh (`openwebui-ios` es prefijo de `openwebui-ios-owui`
+  # y el filtro -q del servidor es de subcadena; mismo caso con `oauth2-proxy`).
+  - name: keycloak-openwebui-ios-client
+    files:
+      - openwebui-ios-client.sh=scripts/openwebui-ios-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: openwebui-ios-client
+  # INFRA-1180: patron openwebui-ios-client sobre las librerias de la casa
+  # (kc-admin-common.sh + keycloak-reconcile-lib.sh: resolucion de client,
+  # mapper de audience y scope de roles, no copias locales). Sin ExternalSecret:
+  # el client es PUBLICO, no tiene secreto que sembrar.
+  - name: keycloak-photos-app-client
+    files:
+      - photos-app-client.sh=scripts/photos-app-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: photos-app-client
+  # INFRA-1522: grant simple (solo kc-admin-common.sh + la lib de grants
+  # humanos): concede agentgateway-read:photos a qa-sso-test, sin crear el rol
+  # (lo posee la matriz de lectura, wave 20).
+  - name: keycloak-photos-read-grant-qa
+    files:
+      - photos-read-grant-qa.sh=scripts/photos-read-grant-qa.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - human-role-grant-daniel-lib.sh=scripts/human-role-grant-daniel-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: photos-read-grant-qa
+  # SKIRM-494: patron agentgateway-write-fixture-user (solo kc-admin-common.sh):
+  # crea el fixture qa@e-dani.com, re-aplica la contrasena y concede la
+  # membresia /skirmbooks-users (el grupo lo posee skirmbooks-sso, wave 21).
+  - name: keycloak-skirmbooks-qa-fixture-user
+    files:
+      - skirmbooks-qa-fixture-user.sh=scripts/skirmbooks-qa-fixture-user.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - fixture-user-common.sh=scripts/fixture-user-common.sh
+      # SC-7504: la maquinaria de membresia de grupo se comparte con
+      # qa-admin-fixture-user.sh (extracted verbatim, duplicados CI).
+      - group-fixture-user-common.sh=scripts/group-fixture-user-common.sh
+    options:
+      labels:
+        app.kubernetes.io/component: skirmbooks-qa-fixture-user
+  # SC-7504: patron skirmbooks-qa-fixture-user (mismas dos librerias
+  # compartidas): crea el fixture qa-admin@e-dani.com, re-aplica la contrasena
+  # y concede la membresia /edani-admins (grupo ya existente en el realm: lo
+  # referencian los allowed_groups de los oauth2-proxy, nadie lo crea aqui).
+  - name: keycloak-qa-admin-fixture-user
+    files:
+      - qa-admin-fixture-user.sh=scripts/qa-admin-fixture-user.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - fixture-user-common.sh=scripts/fixture-user-common.sh
+      - group-fixture-user-common.sh=scripts/group-fixture-user-common.sh
+    options:
+      labels:
+        app.kubernetes.io/component: qa-admin-fixture-user
+  # INFRA-1741: patron qa-admin-fixture-user (mismas librerias compartidas) mas
+  # la extension opcional FORBIDDEN_GROUP de group-fixture-user-common.sh: crea
+  # agent-jake@e-dani.com, re-aplica la contrasena, concede el grupo de lectura
+  # del panel y quita el de escritura (ambos ya existen en el realm; ninguno se
+  # crea aqui).
+  - name: keycloak-agent-jake-user
+    files:
+      - agent-jake-user.sh=scripts/agent-jake-user.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - fixture-user-common.sh=scripts/fixture-user-common.sh
+      - group-fixture-user-common.sh=scripts/group-fixture-user-common.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agent-jake-user
   - name: keycloak-role-drift
     files:
       - keycloak-role-drift.sh=scripts/keycloak-role-drift.sh

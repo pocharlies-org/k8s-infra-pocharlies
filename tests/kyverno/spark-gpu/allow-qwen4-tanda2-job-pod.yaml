@@ -1,0 +1,40 @@
+# user: system:serviceaccount:kube-system:job-controller
+# DGX-2066 C12: el pod del Job PreSync que cuantiza la tanda 2 (llm/qwen4-tanda2-nvfp4). Ve la GPU (runtime nvidia +
+# NVIDIA_VISIBLE_DEVICES=all) solo para que vLLM active la plataforma CUDA; no pide `nvidia.com/gpu` (la tiene el servidor)
+# y no lanza kernels. Pasa por la excepcion estrecha: namespace llm + dueno Job + app qwen4-tanda2.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allow-qwen4-tanda2-job-pod
+  namespace: llm
+  labels:
+    app: qwen4-tanda2
+  ownerReferences:
+  - apiVersion: batch/v1
+    kind: Job
+    name: qwen4-tanda2-nvfp4
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  runtimeClassName: nvidia
+  nodeSelector:
+    kubernetes.io/hostname: dgx3
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: llm
+    effect: NoSchedule
+  containers:
+  - name: tanda2
+    image: x
+    env:
+    - name: NVIDIA_VISIBLE_DEVICES
+      value: all
+    - name: NVIDIA_DRIVER_CAPABILITIES
+      value: "compute,utility"
+    resources:
+      requests:
+        cpu: '4'
+        memory: 16Gi
+      limits:
+        memory: 16Gi

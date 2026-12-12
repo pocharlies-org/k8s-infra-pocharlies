@@ -1,0 +1,21 @@
+# user: system:serviceaccount:kube-system:job-controller
+apiVersion: v1
+kind: Pod
+metadata:
+  name: deny-unpinned-pod
+  namespace: default
+  labels:
+    app: batch-gpu
+  ownerReferences:
+  - apiVersion: batch/v1
+    kind: Job
+    name: deny-unpinned-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  containers:
+  - name: c
+    image: x
+    resources:
+      limits:
+        nvidia.com/gpu: '1'

@@ -1,0 +1,28 @@
+# user: system:serviceaccount:kube-system:replicaset-controller
+# DGX-2131: the qwen38 TP=1 of dgx3 is back as the server of the llm mode of the dgx3 axis (DGX-2066 had retired it).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allow-dgx3-worker-pod
+  namespace: llm
+  labels:
+    app: qwen38-flash-next-worker-dgx3
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: ReplicaSet
+    name: allow-dgx3-worker-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  runtimeClassName: nvidia
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: llm
+    effect: NoSchedule
+  containers:
+  - name: c
+    image: x
+    resources:
+      limits:
+        nvidia.com/gpu: '1'
