@@ -61,7 +61,13 @@ ESCRITURAS = [("POST", p) for p in ("/api/activity/power", "/api/llm/uncensored"
                                      # DGX-2031: el panel abre la sesión de Orca desde el navegador (el Watch
                                      # de Dani); el backend la protege con ESCRITURA_CLUSTER (JWT /edani-admins)
                                      # — sin sso-chain no hay Bearer y el guarda siempre daría 403.
-                                     "/api/orca/sesion")]  # DGX-1054: el mando LLM|creative de dgx3
+                                     "/api/orca/sesion",
+                                     # DGX-1950 P1.1: «Ejecutar ahora» de /crontab y «Reiniciar» de
+                                     # /connectors (dgx-infra #2498) crean Jobs / reinician deployments con
+                                     # kubectl y el backend las protege con ESCRITURA_CLUSTER (JWT
+                                     # /edani-admins) — sin sso-chain por casa no llega el Bearer y el
+                                     # guarda siempre daba 403 «sin el grupo /edani-admins» (qa, 08-12).
+                                     "/api/cron/run", "/api/connectors/restart/telegram-sync")]
 # Los POST del quiosco van en la lista de abiertos por casa (no estaban en la 350 pre-DGX-1314).
 SECRETARIA = [
     ("GET", "/despacho-secretaria"),
