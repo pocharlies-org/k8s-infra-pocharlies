@@ -43,6 +43,8 @@ ESCRITURAS = [("POST", p) for p in (
     "/api/orca/sesion",  # DGX-2031: la sesión de Orca desde el navegador (ESCRITURA_CLUSTER), en los dos hosts
     "/api/litellm/background-consumers/aurora-rca/block",
     "/api/litellm/background-consumers/aurora-rca/unblock",
+    # DGX-1950 P1.1: cron/run y connectors/restart (ESCRITURA_CLUSTER), en los dos hosts.
+    "/api/cron/run", "/api/connectors/restart/telegram-sync",
 )]
 # Máquina a máquina con HMAC propio: debe seguir cayendo en el bypass en los dos hosts.
 MAQUINA = [

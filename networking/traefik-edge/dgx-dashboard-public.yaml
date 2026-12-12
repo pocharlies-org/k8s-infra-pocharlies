@@ -240,8 +240,9 @@ spec:
     # DGX-821: TODO POST /api/cluster/* (refresh y docker incluidos) va por SSO: el backend
     # exige en todas esas rutas la prueba de borde y el grupo /edani-admins (guarda_cluster).
     # DGX-2031: /api/orca/sesion (POST) entra también — ESCRITURA_CLUSTER (JWT /edani-admins), como /api/compute/mode.
+    # DGX-1950: cron/run y connectors/restart (ESCRITURA_CLUSTER, dgx-infra #2498) tras sso-chain también por casa.
     - kind: Rule
-      match: Host(`dgx.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && ((PathPrefix(`/api/cluster/`) || Path(`/api/compute/mode`) || Path(`/api/orca/sesion`) || Path(`/api/kiosco/vista`) || Path(`/api/kiosco/escritorio`) || Path(`/api/llm/dgx3/mode`) || Path(`/api/activity/power`) || Path(`/api/llm/uncensored`) || PathRegexp(`^/api/litellm/background-consumers/[^/]+/(block|unblock)$`)) && Method(`POST`))
+      match: Host(`dgx.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && ((PathPrefix(`/api/cluster/`) || Path(`/api/cron/run`) || PathPrefix(`/api/connectors/restart`) || Path(`/api/compute/mode`) || Path(`/api/orca/sesion`) || Path(`/api/kiosco/vista`) || Path(`/api/kiosco/escritorio`) || Path(`/api/llm/dgx3/mode`) || Path(`/api/activity/power`) || Path(`/api/llm/uncensored`) || PathRegexp(`^/api/litellm/background-consumers/[^/]+/(block|unblock)$`)) && Method(`POST`))
       priority: 350
       middlewares:
         - name: dgx-strip-identity-headers
