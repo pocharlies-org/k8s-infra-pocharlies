@@ -10,6 +10,7 @@ resources:
   - oauth2-proxy-openclaw-readonly.yaml
   - oauth2-proxy-chat.yaml
   - oauth2-proxy-hindsight.yaml
+  - oauth2-proxy-nova-login.yaml  # INFRA-1750: noVNC del login de Nova, solo /edani-admins
   - oauth2-proxy-skirmbooks.yaml
   - skirmbooks-sso.yaml
   - oauth2-proxy-messages.yaml
