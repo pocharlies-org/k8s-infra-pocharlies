@@ -1,3 +1,5 @@
+# INFRA-1761: NO relanzar el Job completo hasta cerrar INFRA-1761: las lineas de arriba
+# declaran topology y taints que hoy no estan en vivo y romperian la celda de LiteLLM.
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -22,6 +24,34 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: node-labeler
+subjects:
+  - kind: ServiceAccount
+    name: node-labeler
+    namespace: kube-system
+---
+# INFRA-1754: el Job saca del scheduling de Longhorn a los nodos de casa antes
+# de etiquetar zonas. Minimo imprescindible: leer y parchear el Node de Longhorn
+# (CRD nodes.longhorn.io, namespace longhorn-system). No toca volumenes ni
+# replicas: solo spec.allowScheduling.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: node-labeler-longhorn
+  namespace: longhorn-system
+rules:
+  - apiGroups: ["longhorn.io"]
+    resources: ["nodes"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: node-labeler-longhorn
+  namespace: longhorn-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: node-labeler-longhorn
 subjects:
   - kind: ServiceAccount
     name: node-labeler
@@ -82,3 +112,37 @@ spec:
               # computo nuevo se etiqueta aqui; sin etiqueta cae en el warning
               # (ruido visible, nunca silencio).
               kubectl label node nvidia-dgx gx10-ec3d dgx3 atlantic ubuntu node-role.kubernetes.io/compute=true --overwrite
+
+              # INFRA-1754: Longhorn es el almacenamiento de OVH; casa no aloja
+              # replicas. Todo nodo Longhorn de casa pasa a allowScheduling=false
+              # ANTES de etiquetar zonas: sin nodo programable en casa, ni el
+              # replica-auto-balance best-effort ni el replica-zone-soft-anti-affinity
+              # tienen donde poner una replica en casa, y ninguna copia cruza la WAN.
+              # spec.allowScheduling=false no desaloja las replicas ya puestas
+              # (doc Longhorn: la eviccion es el campo aparte evictionRequested):
+              # las 3 replicas de ubuntu se quedan donde estan.
+              for node in ubuntu nvidia-dgx gx10-ec3d dgx3; do
+                if kubectl get nodes.longhorn.io "$node" -n longhorn-system >/dev/null 2>&1; then
+                  kubectl patch nodes.longhorn.io "$node" -n longhorn-system --type=merge -p '{"spec":{"allowScheduling":false}}'
+                  if [ "$(kubectl get nodes.longhorn.io "$node" -n longhorn-system -o jsonpath='{.spec.allowScheduling}')" != "false" ]; then
+                    echo "INFRA-1754: allowScheduling sigue sin ser false en $node"
+                    exit 1
+                  fi
+                fi
+              done
+
+              # INFRA-1754: zonas para el trafficDistribution PreferSameZone de
+              # LiteLLM (INFRA-1746). CoreDNS (addon de k3s, no declarado aqui)
+              # reparte por zona con ScheduleAnyway: ver la PR antes de relanzar
+              # el addon.
+              for node in ubuntu nvidia-dgx gx10-ec3d dgx3; do
+                kubectl label node "$node" topology.kubernetes.io/zone=casa --overwrite
+              done
+              for node in ks5-cp-1 ks5-cp-2 ks5-cp-3 atlantic sauvage; do
+                kubectl label node "$node" topology.kubernetes.io/zone=ovh --overwrite
+              done
+              # todo nodo de casa (topology=lan) no listado arriba: garagepi-oficina
+              # hoy y cualquier nodo de casa nuevo manana.
+              for node in $(kubectl get nodes -l topology=lan -o jsonpath='{.items[*].metadata.name}'); do
+                kubectl label node "$node" topology.kubernetes.io/zone=casa --overwrite
+              done
