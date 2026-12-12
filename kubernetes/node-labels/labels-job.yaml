@@ -82,13 +82,3 @@ spec:
               # computo nuevo se etiqueta aqui; sin etiqueta cae en el warning
               # (ruido visible, nunca silencio).
               kubectl label node nvidia-dgx gx10-ec3d dgx3 atlantic ubuntu node-role.kubernetes.io/compute=true --overwrite
-
-              # INFRA-1746: la zona por sitio fisico, con la etiqueta bien conocida de
-              # Kubernetes. Es la que lee el controlador de EndpointSlice para los
-              # Service con trafficDistribution: PreferSameZone (las dos celdas de
-              # LiteLLM, casa y OVH). La `topology=lan|ovh` de arriba es propia y no la
-              # sustituye. garagepi-almacen y garagepi-oficina quedan fuera: el
-              # inventario del repo no dice su sitio (vivos con topology=lan, como los
-              # de casa) — confirmar el sitio y anadirlos cuando se sepa.
-              kubectl label node ubuntu nvidia-dgx gx10-ec3d dgx3 topology.kubernetes.io/zone=casa --overwrite
-              kubectl label node ks5-cp-1 ks5-cp-2 ks5-cp-3 sauvage atlantic topology.kubernetes.io/zone=ovh --overwrite
