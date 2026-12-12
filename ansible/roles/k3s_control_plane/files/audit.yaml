@@ -1,0 +1,7 @@
+# INFRA-1735: apiserver audit policy (k3s hardening guide starter policy).
+# Metadata for every request, no exceptions: who, when and from where,
+# without bodies. Do not raise any rule above Metadata.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+rules:
+  - level: Metadata
