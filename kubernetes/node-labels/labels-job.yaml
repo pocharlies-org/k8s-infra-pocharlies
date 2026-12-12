@@ -1,3 +1,5 @@
+# INFRA-1761: NO relanzar el Job completo hasta cerrar INFRA-1761: las lineas de arriba
+# declaran topology y taints que hoy no estan en vivo y romperian la celda de LiteLLM.
 ---
 apiVersion: v1
 kind: ServiceAccount
