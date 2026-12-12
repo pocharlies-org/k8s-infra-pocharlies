@@ -1,7 +1,7 @@
 # Proxy SSO DEDICADO para nova-login.lan.e-dani.com: el noVNC del pod de login de Nova (INFRA-1750), donde Dani acaba a
 # mano un login de Google que Google le deja a él (tocar Sí en el móvil, un captcha).
 #
-# Por qué no vale `sso-chain`: admite /edani-admins, /edani-operators y /dashboard-viewers, y ese escritorio es un
+# Por qué no vale `sso-chain`: admite también a operators y a los lectores del dashboard, y ese escritorio es un
 # Chrome con la cuenta de Google de Dani. Aquí solo entra /edani-admins (security, INFRA-1750 §2). Mismo patrón que
 # oauth2-proxy-hindsight: instancia, cookie host-only y grupos propios, con el cliente Keycloak `oauth2-proxy` y
 # `https://nova-login.lan.e-dani.com/oauth2/callback` en sus redirectUris (lo añade security). La IngressRoute vive en
