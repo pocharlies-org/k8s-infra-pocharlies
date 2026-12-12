@@ -19,7 +19,7 @@ comprobación **posterior** por nodo.
 ## Techo de disco y preflight (C5)
 
 `k3s_audit_log_maxsize=100` MiB × (`k3s_audit_log_maxbackup=10` + fichero
-vivo) = **1100 MiB** de máximo + **1024 MiB** de margen = **2224 MiB**
+vivo) = **1100 MiB** de máximo + **1024 MiB** de margen = **2124 MiB**
 (`k3s_audit_required_mb`). El rol mide `df -Pm --output=avail` sobre
 `/var/lib/rancher/k3s/server/logs` y **falla el nodo** si el espacio libre no
 cabe con holgura. ks5-cp-3 ya venía apurado (INFRA-1729): si el preflight lo
