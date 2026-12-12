@@ -161,7 +161,7 @@ class TestRoleSettingsWaitLoop(unittest.TestCase):
         cm = next(d for d in self.docs if d["kind"] == "ConfigMap")
         sql = cm["data"]["setup.sql"]
         self.assertIn("ALTER ROLE keep SET idle_in_transaction_session_timeout = '5min';", sql)
-        self.assertEqual(sql.count("SET idle_session_timeout = '15min';"), 30)
+        self.assertEqual(sql.count("SET idle_session_timeout = '15min';"), 31)
         self.assertIn("ALTER ROLE skirmshop RESET idle_session_timeout;", sql)
         self.assertIn("ALTER ROLE skirmbooks_ui_app RESET idle_session_timeout;", sql)
         self.assertIn("ALTER ROLE hindsight CONNECTION LIMIT 100;", sql)
@@ -188,13 +188,13 @@ class TestRoleSettingsWaitLoop(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 # Excluidos a propósito (comentario de cabecera de role-settings.yaml): ni
-# ALTER ni terminate. synapse_adapter y 9 de los gestoria_*_app sostienen LISTEN
-# sin supervisor (los cuatro de INFRA-1733 ya lo llevan y están cubiertos);
+# ALTER ni terminate. 5 de los gestoria_*_app sostienen LISTEN sin supervisor
+# (los cuatro de INFRA-1733 y synapse_adapter ya lo llevan y están cubiertos);
 # synapse_migration/synapse_owner son exclusión permanente por
 # pg_advisory_lock; postgres y streaming_replica nunca; brain_openwebui_ro y
 # synapse_app sin prueba B.
 EXCLUIDOS = {
-    "synapse_adapter", "synapse_migration", "synapse_owner", "postgres",
+    "synapse_migration", "synapse_owner", "postgres",
     "streaming_replica", "brain_openwebui_ro", "synapse_app",
 }
 

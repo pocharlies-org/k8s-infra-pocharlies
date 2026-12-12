@@ -82,7 +82,7 @@
 #     último Job `Complete 1/1`. Nada que el timeout pueda alcanzar.
 #
 # Excluidos a propósito (ni ALTER ni terminate):
-#   - synapse_adapter y los roles gestoria_*_app (9 de 13) — cada servicio
+#   - los roles gestoria_*_app (5 de 13) — cada servicio
 #     sostiene un LISTEN `tenants_changed` de TenantRegistry (synapse-shared
 #     tenant_registry.py), que no tenía supervisor de reapertura (a diferencia
 #     de HandlerConfigCache, que sí lo tiene). Medido el 25-11: terminada la
@@ -93,9 +93,10 @@
 #     del consumidor, no aquí. INFRA-1733: el supervisor ya existe (synapse#532,
 #     sdk 0.8.1) y los cuatro gestoria_*_app medidos con la imagen
 #     `infra1733-20261212` (accounting, banking, invoicing, notifications)
-#     entran arriba; los otros 9 esperan su prueba B. synapse_adapter sigue
-#     fuera hasta que su imagen (pin de k8s-synapse-pocharlies) lleve el sdk
-#     0.8.1 y esté sincronizada.
+#     entran arriba, y synapse_adapter con el pin v0.1.3 del plugin
+#     (k8s-synapse-pocharlies#491, sdk 0.8.1): terminada su LISTEN el 12-12
+#     03:54Z, otra nueva a los ~40 s y 0 reinicios. Los otros 5 gestoria_*_app
+#     esperan su prueba B.
 #   - whatsappmcp — el job brain-windows termina el proceso al perder su LISTEN
 #     (brain-windows.ts:669, `process.exit(1)`); medido: terminada la LISTEN el
 #     pod se reinició (3→4). Con el rol cubierto sería un reinicio cada ≤15 min.
@@ -196,6 +197,10 @@ data:
     -- infra1733-20261212, que ya lleva el supervisor de reapertura del LISTEN
     -- `tenants_changed` (synapse#532, sdk 0.8.1; verificado instalado en el
     -- pod skirmbooks-accounting-derived). Prueba B medida el 12-12.
+    -- synapse_adapter, igual: plugin whatsapp v0.1.3 (digest 86c22f6e, sdk
+    -- 0.8.1) en el pod synapse-adapter-whatsapp; su LISTEN murió el 12-12
+    -- 03:54Z y volvió a los ~40 s, 0 reinicios.
+    ALTER ROLE synapse_adapter SET idle_session_timeout = '15min';
     ALTER ROLE gestoria_accounting_app SET idle_session_timeout = '15min';
     ALTER ROLE gestoria_banking_app SET idle_session_timeout = '15min';
     ALTER ROLE gestoria_invoicing_app SET idle_session_timeout = '15min';
@@ -249,7 +254,7 @@ data:
         'company_crm', 'company', 'catalogo', 'analisis', 'opencode_archive',
         'synapse_sre_m2m', 'synapse_sre_reporter', 'synapse_agent_m2m',
         'synapse_dispatcher', 'synapse_admin',
-        'synapse_outbox_gc',
+        'synapse_outbox_gc', 'synapse_adapter',
         'gestoria_accounting_app', 'gestoria_banking_app',
         'gestoria_invoicing_app', 'gestoria_notifications_app']);
 ---
