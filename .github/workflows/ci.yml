@@ -181,3 +181,17 @@ jobs:
         run: |
           bash -n scripts/valkey/activate-shared-valkey-acl.sh
           python3 -m unittest tests/test_shared_valkey_acl_contract.py
+
+  # INFRA-1736: la ClusterPolicy company-control-solo-panel es la puerta de la
+  # ventana de reinicio de Orca; su contrato se valida aqui, no en produccion.
+  company-control-policy-contract:
+    runs-on: arc-k8s
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install YAML parser
+        run: python3 -m pip install --user --disable-pip-version-check PyYAML==6.0.2
+      - name: Validate the company-control write boundary
+        run: python3 -m unittest tests/test_company_control_solo_panel_contract.py -v

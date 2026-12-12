@@ -80,6 +80,10 @@ Nº de casos: **pendiente de medir**.
   (README desfasado).
 - El edge no ve namespaces fuera de su allowlist: una ruta pública «en el namespace de la app» no funciona.
 - `prune: false` en `k8s-infra`: quitar un fichero de `kustomization.yaml` no borra el recurso en el cluster.
+- El ConfigMap de runtime `control-nexus/company-control` (mandos del host, lo escribe el panel
+  dgx-dashboard; no está en git) tiene su clave `desired` protegida por la ClusterPolicy
+  `company-control-solo-panel` de `platform/kyverno/policies.yaml`: desde el host no se puede
+  declarar una ventana de reinicio de Orca (INFRA-1736). `observed` la publica el x86 y sigue pasando.
 - `docs/runbook-cloudflare-lan-record-budget.md`: límite de registros LAN en Cloudflare; leer antes de añadir hosts.
 
 Última verificación contra el código: 2026-10-01 · 5d52ca2 (origin/main)
