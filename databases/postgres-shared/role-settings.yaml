@@ -82,15 +82,20 @@
 #     último Job `Complete 1/1`. Nada que el timeout pueda alcanzar.
 #
 # Excluidos a propósito (ni ALTER ni terminate):
-#   - synapse_adapter y los roles gestoria_*_app (12) — cada servicio sostiene
-#     un LISTEN `tenants_changed` de TenantRegistry (synapse-shared
-#     tenant_registry.py), que NO tiene supervisor de reapertura (a diferencia
+#   - synapse_adapter y los roles gestoria_*_app (9 de 13) — cada servicio
+#     sostiene un LISTEN `tenants_changed` de TenantRegistry (synapse-shared
+#     tenant_registry.py), que no tenía supervisor de reapertura (a diferencia
 #     de HandlerConfigCache, que sí lo tiene). Medido el 25-11: terminada la
 #     LISTEN de un adapter y la de notifications-alerts, el pool reabrió pero el
 #     LISTEN no volvió en >4 min → el snapshot de tenants deja de recargar en
 #     caliente hasta el reinicio del pod. Rojo = rol fuera; la corrección
 #     (supervisor como `_supervise_listener` de handler_config.py) va en el repo
-#     del consumidor, no aquí.
+#     del consumidor, no aquí. INFRA-1733: el supervisor ya existe (synapse#532,
+#     sdk 0.8.1) y los cuatro gestoria_*_app medidos con la imagen
+#     `infra1733-20261212` (accounting, banking, invoicing, notifications)
+#     entran arriba; los otros 9 esperan su prueba B. synapse_adapter sigue
+#     fuera hasta que su imagen (pin de k8s-synapse-pocharlies) lleve el sdk
+#     0.8.1 y esté sincronizada.
 #   - whatsappmcp — el job brain-windows termina el proceso al perder su LISTEN
 #     (brain-windows.ts:669, `process.exit(1)`); medido: terminada la LISTEN el
 #     pod se reinició (3→4). Con el rol cubierto sería un reinicio cada ≤15 min.
@@ -187,6 +192,15 @@ data:
     ALTER ROLE synapse_admin SET idle_session_timeout = '15min';
     ALTER ROLE synapse_outbox_gc SET idle_session_timeout = '15min';
 
+    -- INFRA-1733: los cuatro gestoria_*_app medidos con la imagen
+    -- infra1733-20261212, que ya lleva el supervisor de reapertura del LISTEN
+    -- `tenants_changed` (synapse#532, sdk 0.8.1; verificado instalado en el
+    -- pod skirmbooks-accounting-derived). Prueba B medida el 12-12.
+    ALTER ROLE gestoria_accounting_app SET idle_session_timeout = '15min';
+    ALTER ROLE gestoria_banking_app SET idle_session_timeout = '15min';
+    ALTER ROLE gestoria_invoicing_app SET idle_session_timeout = '15min';
+    ALTER ROLE gestoria_notifications_app SET idle_session_timeout = '15min';
+
     -- INFRA-1586 (CRIT-20912): el GUC persiste en pg_db_role_setting, así
     -- que sacar el rol de la lista de arriba no lo desarma — hay que
     -- RESETearlo explícitamente. Idempotente (no-op si el rol no lo tiene).
@@ -235,7 +249,9 @@ data:
         'company_crm', 'company', 'catalogo', 'analisis', 'opencode_archive',
         'synapse_sre_m2m', 'synapse_sre_reporter', 'synapse_agent_m2m',
         'synapse_dispatcher', 'synapse_admin',
-        'synapse_outbox_gc']);
+        'synapse_outbox_gc',
+        'gestoria_accounting_app', 'gestoria_banking_app',
+        'gestoria_invoicing_app', 'gestoria_notifications_app']);
 ---
 apiVersion: batch/v1
 kind: Job
