@@ -393,3 +393,18 @@ jobs:
           bash -n ansible/roles/ca8_scripts/files/ca8-undo.sh
           bash -n scripts/ca8/ca8-run-c.sh
           python3 -m unittest tests/test_ca8_scripts_contract.py -v
+
+  # INFRA-1735: the k3s control-plane role must render the five audit args,
+  # ship a Metadata-only policy, write policy+dir before the config, and
+  # carry a disk preflight whose ceiling math matches the rotation values.
+  k3s-apiserver-audit-contract:
+    runs-on: arc-k8s
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install YAML and Jinja2 parsers
+        run: python3 -m pip install --user --disable-pip-version-check PyYAML==6.0.2 Jinja2==3.1.6
+      - name: Validate k3s apiserver audit contract
+        run: python3 -m unittest tests/test_k3s_apiserver_audit_contract.py -v

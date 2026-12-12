@@ -1,0 +1,16 @@
+---
+# INFRA-1735: kube-apiserver audit (k3s hardening guide, CIS 1.2.22-1.2.25).
+# Metadata level only: identity, timestamp and source of every request,
+# never request/response bodies. Logs stay on the node with a bounded
+# rotation; shipping them off-node is a follow-up, not this role.
+k3s_audit_log_dir: /var/lib/rancher/k3s/server/logs
+k3s_audit_policy_path: /var/lib/rancher/k3s/server/audit.yaml
+k3s_audit_log_path: /var/lib/rancher/k3s/server/logs/audit.log
+k3s_audit_log_maxage: 30      # days
+k3s_audit_log_maxbackup: 10   # rotated files kept in addition to the live one
+k3s_audit_log_maxsize: 100    # MiB per file
+# Hard disk ceiling for the audit logs: (maxbackup + 1) files of maxsize
+# plus headroom. The preflight in tasks/main.yml refuses to enable audit
+# when this does not fit — ks5-cp-3 already runs tight on space (INFRA-1729).
+k3s_audit_disk_margin_mb: 1024
+k3s_audit_required_mb: "{{ (k3s_audit_log_maxsize * (k3s_audit_log_maxbackup + 1)) + k3s_audit_disk_margin_mb }}"

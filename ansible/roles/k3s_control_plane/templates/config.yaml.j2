@@ -27,6 +27,17 @@ etcd-snapshot-dir: /var/lib/rancher/k3s/server/db/snapshots
 # Off-node DR is intentionally run only from ks5-cp-1 by the dedicated
 # etcd-s3-snapshot.timer. Enabling etcd-s3 here would upload the same cluster
 # snapshot independently from all three control-plane nodes.
+# apiserver audit (INFRA-1735, k3s hardening guide): Metadata policy, logs
+# on the node with a bounded rotation. tasks/config.yml writes the policy and
+# the log dir, checks both, and runs the disk preflight BEFORE this config
+# lands; the restart is rolling (playbooks/apply-k3s-config.yml, serial: 1,
+# Ready gate) — see docs/runbook-k3s-apiserver-audit.md.
+kube-apiserver-arg:
+  - audit-policy-file={{ k3s_audit_policy_path }}
+  - audit-log-path={{ k3s_audit_log_path }}
+  - audit-log-maxage={{ k3s_audit_log_maxage }}
+  - audit-log-maxbackup={{ k3s_audit_log_maxbackup }}
+  - audit-log-maxsize={{ k3s_audit_log_maxsize }}
 kube-controller-manager-arg:
   - bind-address=0.0.0.0
   # SC-5907 (SC-5806, «todo por eventos»): el PodGC de Kubernetes recoge los pods Failed de
