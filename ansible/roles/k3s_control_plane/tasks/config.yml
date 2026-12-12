@@ -25,6 +25,57 @@
     group: root
     mode: "0755"
 
+# INFRA-1735 (C4): everything audit-related lands BEFORE the config with the
+# args; a node without a readable policy never receives them. The dir is 0700
+# because k3s does not create it (k3s hardening guide).
+- name: Create k3s audit log directory (k3s does not create it)
+  ansible.builtin.file:
+    path: "{{ k3s_audit_log_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Copy k3s audit policy to the server
+  ansible.builtin.copy:
+    src: audit.yaml
+    dest: "{{ k3s_audit_policy_path }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Verify the audit policy is present and readable
+  ansible.builtin.stat:
+    path: "{{ k3s_audit_policy_path }}"
+  register: k3s_audit_policy_file
+
+- name: Fail when the audit policy is not readable
+  ansible.builtin.assert:
+    that:
+      - k3s_audit_policy_file.stat.exists
+      - k3s_audit_policy_file.stat.readable
+    fail_msg: >-
+      Audit policy {{ k3s_audit_policy_path }} is missing or unreadable;
+      refusing to write the audit args into the k3s config (C4: a node
+      without the policy never gets them).
+
+- name: Check audit log free disk space
+  ansible.builtin.command: df -Pm --output=avail {{ k3s_audit_log_dir }}
+  register: k3s_audit_disk
+  changed_when: false
+
+- name: Fail when the audit disk space does not fit the ceiling
+  ansible.builtin.assert:
+    that:
+      - (k3s_audit_disk.stdout | regex_search('\d+') | int) >= (k3s_audit_required_mb | int)
+    fail_msg: >-
+      Only {{ k3s_audit_disk.stdout | regex_search('\d+') }} MiB free under
+      {{ k3s_audit_log_dir }}; the audit rotation ceiling needs
+      {{ k3s_audit_required_mb | int }} MiB ({{ k3s_audit_log_maxsize }} MiB x
+      {{ k3s_audit_log_maxbackup + 1 }} files + {{ k3s_audit_disk_margin_mb }} MiB
+      margin). Free space or lower the rotation before enabling audit
+      (INFRA-1729: ks5-cp-3 runs tight).
+
 - name: Write k3s server config
   ansible.builtin.template:
     src: config.yaml.j2

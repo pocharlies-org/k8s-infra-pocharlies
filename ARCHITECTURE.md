@@ -27,7 +27,7 @@ automático `prune: false`, `selfHeal: true`):
   allowlist de namespaces, por eso rutas como `langfuse-public.yaml` viven aquí); `k8s-adguard-pocharlies` (rewrites DNS
   de cada host nuevo); Postgres compartido; `platform/keycloak-next` (`ROLES.yaml`, registro de roles consumido por
   AgentGateway).
-- Contratos: `platform/keycloak-next/ROLES.yaml` y los `tests/test_*_contract.py` (33 ficheros) fijan roles de
+- Contratos: `platform/keycloak-next/ROLES.yaml` y los `tests/test_*_contract.py` (34 ficheros) fijan roles de
   AgentGateway, firewall del edge, external-dns, Velero…
 
 ## 3. Stack
@@ -79,7 +79,7 @@ scripts/verify_sauvage_longhorn.sh): un fichero que solo esté ahí no llega al 
 ## 6. Tests y validaciones
 
 ```sh
-python3 -m unittest discover -s tests -p 'test_*.py' -v   # 33 ficheros de contrato
+python3 -m unittest discover -s tests -p 'test_*.py' -v   # 34 ficheros de contrato
 python3 -m unittest discover -s tests -p 'test_keycloak_rbac_*.py' -v
 kustomize build .                                           # reusable-ci
 ```
