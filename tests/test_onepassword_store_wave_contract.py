@@ -54,7 +54,16 @@ class OnePasswordStoreWaveContract(unittest.TestCase):
         otros = [(d["kind"], d["metadata"].get("name"), _wave(d)) for d in docs
                  if not (d["kind"] == "ClusterSecretStore" and d["metadata"].get("name") == "onepassword")]
         self.assertTrue([o for o in otros if o[2] > 0], "el build deja de cargar waves: el test no mide nada")
-        self.assertEqual([o for o in otros if o[2] >= LAST], [])
+        self.assertEqual([o for o in otros if o[2] > LAST], [])
+
+    def test_daemonsets_en_ultima_wave_sin_hooks_posteriores(self):
+        docs = _build(ROOT / "kustomization.yaml")
+        self.assertTrue(any(d["kind"] == "DaemonSet" for d in docs))
+        for doc in docs:
+            if doc["kind"] == "DaemonSet":
+                self.assertEqual(_wave(doc), LAST, doc["metadata"]["name"])
+            annotations = doc["metadata"].get("annotations") or {}
+            self.assertNotIn("PostSync", annotations.get("argocd.argoproj.io/hook", "").split(","))
 
     def test_los_otros_stores_no_van_en_la_ultima_wave(self):
         stores = {d["metadata"]["name"]: d for d in _build(ROOT / "kustomization.yaml")

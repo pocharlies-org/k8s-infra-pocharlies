@@ -14,16 +14,12 @@ GPU Operator, Velero), shared PostgreSQL + RabbitMQ + Redis.
 
 Gestionado por ArgoCD desde [k8s-gitops-pocharlies](https://github.com/pocharlies/k8s-gitops-pocharlies).
 
-### Hooks PostSync (wave 24)
+### Hooks PostSync de Keycloak
 
-Al final de cada operación de sync corren cuatro Jobs PostSync que declaran a Keycloak
-sus clientes y roles: `keycloak-jarvis-echo-client`, `chat-agentgateway-client`,
-`agentgateway-chat-mcp-client` y `agentgateway-domain-roles` (ns `keycloak`). Solo se
-lanzan **dentro de una operación**: si la operación falla antes de la fase PostSync
-(p. ej. el fallo transitorio conocido del CronJob `company-dreaming` de `kube-system`),
-la app queda `Synced` sin que los hooks hayan corrido y ArgoCD no lanza otra operación
-sola — la forma de relanzarlos es cualquier commit nuevo (nota de doc vale), nunca
-`argocd app sync` a mano en apps con sync automatizado. SC-1666, 04-10-2026.
+`platform/keycloak-next` se sincroniza desde su propia Application, `keycloak-next`.
+Sus Jobs PostSync declaran clientes y roles después de que los recursos de esa
+Application estén sanos. Un sync de `k8s-infra` no ejecuta esos Jobs. Sus
+DaemonSets comparten la última ola (30) y mantienen su estado de salud visible.
 
 ## Automatización KS-5
 
