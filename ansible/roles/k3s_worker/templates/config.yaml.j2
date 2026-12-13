@@ -4,6 +4,17 @@ node-ip: {{ ansible_host }}
 flannel-iface: {{ k3s_flannel_iface }}
 kubelet-arg:
   - max-pods=200
+  # INFRA-1737: on dgx3 the disk crossed the GC high threshold, kubelet pruned
+  # the sandbox pause image and the arm64 layer would not come back from the
+  # index, so no pod could be created. These are the values the node runs today
+  # (pm decision: the repo says what the node does, it does not change it — the
+  # disk fills with /srv data, not images, so pruning earlier buys no margin).
+  - image-gc-high-threshold=85
+  - image-gc-low-threshold=80
+# Pinned so a GC pass cannot delete the sandbox image the kubelet needs to
+# create the next pod. registry.k8s.io serves this tag whole; docker.io/pause
+# pulled in layers and lost the arm64 one on re-pull.
+pause-image: registry.k8s.io/pause:3.6
 node-label:
   - node-pool=home-dev
   - node-role=dev-fast
