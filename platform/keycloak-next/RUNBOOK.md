@@ -1118,3 +1118,28 @@ item, force-sync the ExternalSecret `skirmbooks-qa-fixture-user-credentials`
 (or just wait for the next sync — the hook re-applies on every sync).
 Retirement: run the hook with `MODE=rollback` (removes the membership and
 disables the user; deleting a principal is the CTO's decision).
+
+## 24. orca-pods test instance identity (`orca-pods-test-agentgateway`, INFRA-1748)
+
+`orca-pods-test-agentgateway-client.yaml` (one PostSync Job, sync-wave 24)
+reconciles the AgentGateway identity of the orca-pods TEST instance (ns
+`orca-pods-test`, chart `pocharlies-org/orca-pods`) with
+`scripts/orca-pods-test-agentgateway-client.sh` on the shared flow of
+`keycloak-scoped-client-lib.sh` (section 19). Security's verdict of 13-12-2026:
+its own client instead of the shared `agentgateway-mcp` secret, so the test
+instance rotates and is revoked without touching production. Reviewed set: the
+28 reads of the agentgateway-read-grants matrix (its holder allowlist reviews
+the account in `ORCA_PODS_TEST_READ_ROLE_NAMES`) plus
+`agentgateway-read:hindsight-personal` (SC-6113; reviewed by the wave-25 hook
+`agentgateway-hindsight-personal-grants`). No `agentgateway-write*`.
+
+Secret: Keycloak generates it when the client is created. After the first sync,
+security copies it (admin API `clients/<uuid>/client-secret`, never argv) to the
+1Password item `orca-pods-test-agentgateway`, field `KC_CLIENT_SECRET` (vault
+`k8s-pocharlies`), which the orca-pods chart's ExternalSecret reads for the
+auth-proxy sidecar of each workspace pod. Until then the sidecar gets
+`invalid_client` on every token mint (loud, not silent).
+
+Retirement: run the hook with `MODE=rollback` (deletes the client and its
+service account; the roles stay, owned by their hooks), then drop the entries
+from `ROLES.yaml`, `PRINCIPALS.md` and both allowlists in the same PR.

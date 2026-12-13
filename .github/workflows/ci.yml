@@ -91,6 +91,7 @@ jobs:
             tests/test_chat_agentgateway_identity_contract.py \
             tests/test_jarvis_echo_identity_contract.py \
             tests/test_correo_agente_identity_contract.py \
+            tests/test_orca_pods_test_agentgateway_identity_contract.py \
             tests/test_hindsight_reader_identity_contract.py \
             tests/test_hindsight_leila_grants.py \
             tests/test_agentgateway_read_grants_contract.py \
