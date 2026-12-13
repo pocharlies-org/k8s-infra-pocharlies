@@ -1314,9 +1314,10 @@ spec:
 # solo UPDATE; el panel lo crea legítimamente cuando falta (company_control.py:427).
 # El UPDATE de admisión cubre los verbos `update` y `patch`: el API server nunca manda
 # PATCH a un webhook (medido en el enum del CRD ClusterPolicy vivo: CREATE/CONNECT/
-# UPDATE/DELETE). allowExistingViolations va en false a propósito: esta regla es una
-# puerta de identidad, no de estado — con el default de Kyverno 1.18 (true) una petición
-# de un no-panel se libraría porque el oldObject «ya viola» la regla.
+# UPDATE/DELETE). allowExistingViolations va en false por intención, no por necesidad:
+# medido por security sobre el cluster vivo, con el default de Kyverno 1.18 (true) la
+# petición de un no-panel también se deniega; el false deja claro que esta regla es una
+# puerta de identidad, no de estado.
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
