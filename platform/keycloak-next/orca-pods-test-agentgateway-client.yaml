@@ -1,0 +1,96 @@
+# The AgentGateway identity of the orca-pods TEST instance (INFRA-1748,
+# security verdict of 13-12-2026): the confidential client
+# `orca-pods-test-agentgateway`, reconciled by
+# scripts/orca-pods-test-agentgateway-client.sh. Its service account holds the
+# 28 reads of the agentgateway-read-grants matrix plus
+# agentgateway-read:hindsight-personal and nothing from the agentgateway-write
+# family: the reads a Claude session holds today, under an identity of its own
+# so the test instance (ns orca-pods-test) never shares the agentgateway-mcp
+# secret with production.
+#
+# Same hardening as correo-agente-clients.yaml (section 19 of the RUNBOOK):
+# GitOps-declared, service account only, fullScopeAllowed=false, audience
+# mcp.lan.e-dani.com, exact token verified. No ExternalSecret here: Keycloak
+# generates the secret and security copies it to the 1Password item
+# orca-pods-test-agentgateway (field KC_CLIENT_SECRET), which the consumer
+# reads through its own ExternalSecret (RUNBOOK section 22).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-orca-pods-test-agentgateway-client
+  namespace: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: orca-pods-test-agentgateway-client
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    # After the read-grants hook (wave 20) that owns the 28 matrix roles and
+    # reviews this holder; same wave as jarvis-echo, correo and the smoke
+    # fixture, which reconcile other clients and share no state with this one.
+    # The wave-25 hindsight-personal hook then finds this account and reviews it.
+    argocd.argoproj.io/sync-wave: "24"
+spec:
+  backoffLimit: 1
+  # 29 roles mapped, each a few kcadm JVM calls: not measured yet (the first
+  # sync measures it); twice the 1800 s of the light scoped clients so a slow
+  # Keycloak does not kill a healthy hook. backoffLimit stays 1.
+  activeDeadlineSeconds: 3600
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keycloak
+        app.kubernetes.io/component: orca-pods-test-agentgateway-client
+        # Reuses the Keycloak+DNS-only egress policy declared in
+        # synapse-sre-client.yaml (keycloak-synapse-agent-clients-egress).
+        synapse.e-dani.com/agentgateway-m2m-client: "true"
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      enableServiceLinks: false
+      nodeSelector:
+        node-pool: ks5-nvme
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: reconcile-client
+          image: quay.io/keycloak/keycloak:26.6.2@sha256:f9ba7b2af90db8dc749a57ca9aedca51e840cb9224441ab546a968da941da900
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/opt/bootstrap/orca-pods-test-agentgateway-client.sh"]
+          envFrom:
+            - secretRef:
+                name: keycloak-bootstrap
+          env:
+            - { name: MODE, value: ensure }
+            - { name: KEYCLOAK_URL, value: http://keycloak.keycloak.svc.cluster.local }
+            - { name: REALM, value: edani }
+            - { name: CLIENT_ID, value: orca-pods-test-agentgateway }
+            - { name: AGENTGATEWAY_AUDIENCE, value: mcp.lan.e-dani.com }
+            - { name: MAPPER_NAME, value: aud-mcp }
+            - { name: HOME, value: /tmp }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "2", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: bootstrap, mountPath: /opt/bootstrap, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: keycloak-orca-pods-test-agentgateway-client
+            defaultMode: 0555
+        - name: tmp
+          emptyDir: { sizeLimit: 16Mi }

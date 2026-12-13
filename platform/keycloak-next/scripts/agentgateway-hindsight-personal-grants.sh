@@ -86,9 +86,10 @@ EXPECTED_ROLE_NAME="agentgateway-read:hindsight-personal"
 # 66ec6f4f-5f2c-44f6-a3db-0dccba6e1748 = lays84.mv@gmail.com).
 HUMAN_GRANTEE_IDS="e51253a7-c137-4c6c-9fb9-af9cecd3b147=me@e-dani.com 66ec6f4f-5f2c-44f6-a3db-0dccba6e1748=lays84.mv@gmail.com"
 # The reviewed service-account holders (SC-4051 onwards, one review each in
-# the header; the last one, the shared session plane, is SC-6113): asserted
+# the header; SC-6113 the shared session plane; INFRA-1748 the orca-pods test
+# instance, the same Claude sessions under their own identity): asserted
 # present, re-granted if missing, never revoked by this hook.
-REVIEWED_SERVICE_ACCOUNTS="service-account-socialmedia-hindsight,service-account-nova-hindsight-personal,service-account-synapse-hindsight-personal,service-account-agentgateway-mcp"
+REVIEWED_SERVICE_ACCOUNTS="service-account-socialmedia-hindsight,service-account-nova-hindsight-personal,service-account-synapse-hindsight-personal,service-account-agentgateway-mcp,service-account-orca-pods-test-agentgateway"
 # The chat service account lost the grant in SC-4304 S6 (sidecar bypass,
 # header above). Its client's manual scope mapping is revoked with it.
 REVOKED_SERVICE_ACCOUNTS="service-account-chat-agentgateway"

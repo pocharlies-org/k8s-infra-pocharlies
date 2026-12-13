@@ -36,6 +36,9 @@ SMOKE_OPERATOR_SA = "service-account-agentgateway-smoke-operator"
 NOVA_TIENDA_SA = "service-account-nova-hindsight-tienda"
 NOVA_CLAUDE_PERSONAL_SA = "service-account-nova-hindsight-claude-personal"
 NOVA_ATLASSIAN_SA = "service-account-nova-atlassian"
+# INFRA-1748: the orca-pods test instance (granted by
+# orca-pods-test-agentgateway-client.sh, wave 24, reviewed in this allowlist).
+ORCA_PODS_TEST_SA = "service-account-orca-pods-test-agentgateway"
 # SC-3805: the two reviewed human holders of agentgateway-read:social
 # (granted by admin API in the SC-1144 C4 session, outside the reconciler).
 HUMANOS_USERNAMES = ["me@e-dani.com", "lays84.mv@gmail.com"]
@@ -77,6 +80,8 @@ class RoleCatalogParityTest(unittest.TestCase):
         nova_tienda = shell_list(READ_GRANTS, "EXPECTED_NOVA_TIENDA_READ_ROLE_NAMES")
         nova_claude_personal = shell_list(READ_GRANTS, "EXPECTED_NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES")
         nova_atlassian = shell_list(READ_GRANTS, "EXPECTED_NOVA_ATLASSIAN_READ_ROLE_NAMES")
+        orca_pods_test = shell_list(READ_GRANTS, "EXPECTED_ORCA_PODS_TEST_READ_ROLE_NAMES")
+        self.assertTrue(set(orca_pods_test) <= set(reads))
         self.assertTrue(set(correo_lectura) <= set(reads))
         self.assertTrue(set(humanos) <= set(reads))
         self.assertTrue(set(photos_human) <= set(reads))
@@ -128,6 +133,9 @@ class RoleCatalogParityTest(unittest.TestCase):
                 | ({NOVA_TIENDA_SA} if role in nova_tienda else set())
                 | ({NOVA_CLAUDE_PERSONAL_SA} if role in nova_claude_personal else set())
                 | ({NOVA_ATLASSIAN_SA} if role in nova_atlassian else set())
+                # INFRA-1748: the orca-pods test instance, grants owned by
+                # orca-pods-test-agentgateway-client.sh (wave 24).
+                | ({ORCA_PODS_TEST_SA} if role in orca_pods_test else set())
             )
             self.assertEqual(set(owned[role]["grantees"]), expected, role)
 
@@ -158,6 +166,9 @@ class RoleCatalogParityTest(unittest.TestCase):
         self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES"),
                          ["agentgateway-read:hindsight-claude-personal"])
         self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_NOVA_ATLASSIAN_READ_ROLE_NAMES"), ["agentgateway-read:atlassian"])
+        # INFRA-1748: the orca-pods test instance holds the whole read matrix.
+        self.assertEqual(shell_list(READ_GRANTS, "EXPECTED_ORCA_PODS_TEST_READ_ROLE_NAMES"),
+                         shell_list(READ_GRANTS, "EXPECTED_READ_ROLE_NAMES"))
         self.assertGreaterEqual(len(shell_list(DOMAIN_ROLES, "EXPECTED_ROLE_NAMES")), 14)
         self.assertEqual(
             len([pair for pair in shell_list(DOMAIN_ROLES, "EXPECTED_ALLOWED_SERVICE_ACCOUNTS")
