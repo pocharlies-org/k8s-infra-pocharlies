@@ -41,7 +41,7 @@ GROUP_VARS = {
 }
 
 
-def render_config(host_vars=None):
+def render_config(host_vars=None, k3s_token="test-token"):
     defaults = yaml.safe_load(DEFAULTS.read_text())
     ctx = dict(GROUP_VARS)
     ctx.update(defaults)
@@ -49,7 +49,7 @@ def render_config(host_vars=None):
     tmpl = Template(
         TEMPLATE.read_text(), undefined=StrictUndefined
     )
-    rendered = tmpl.render(lookup=lambda *a, **k: "test-token", **ctx)
+    rendered = tmpl.render(lookup=lambda *a, **k: k3s_token, **ctx)
     return yaml.safe_load(rendered), defaults
 
 
@@ -168,6 +168,15 @@ class K3sApiserverAuditContractTest(unittest.TestCase):
         self.assertEqual(
             "eviction-hard=nodefs.available<5%,imagefs.available<5%,memory.available<1Gi", eviction(config)
         )
+
+    def test_token_renders_quoted_once_even_if_env_already_quoted(self):
+        # ks5-cp-1 crash loop (13-12): K3S_TOKEN exported straight from a
+        # node's config.yaml kept its quotes and rendered as token: ""K10…"".
+        token = "K10abc123::server:deadbeef"
+        for env in (token, f'"{token}"'):
+            with self.subTest(env=env):
+                config, _ = render_config(k3s_token=env)
+                self.assertEqual(config["token"], token)
 
 
 if __name__ == "__main__":

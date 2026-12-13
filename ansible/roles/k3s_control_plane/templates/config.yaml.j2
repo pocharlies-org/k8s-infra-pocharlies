@@ -3,7 +3,7 @@ cluster-init: true
 {% else %}
 server: "https://{{ k3s_first_server_ip }}:6443"
 {% endif %}
-token: "{{ lookup('env', 'K3S_TOKEN') }}"
+token: "{{ lookup('env', 'K3S_TOKEN') | trim('"') }}"
 disable:
 {% for component in k3s_disable_components %}
   - {{ component }}
