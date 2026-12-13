@@ -1301,3 +1301,112 @@ spec:
               - key: node-role.kubernetes.io/control-plane
                 operator: Exists
                 effect: NoSchedule
+---
+# POLICY 14 (INFRA-1736): solo el panel DGX escribe los mandos de control-nexus/company-control
+# La clave `desired` contiene los mandos que la puerta de fusión obedece (entre ellos
+# desired.ventana_orca, que autoriza un reinicio de Orca). RBAC no la protege desde el
+# host: el kubeconfig del x86 es system:admin (system:masters) y puede declarar una
+# ventana sin pasar por el SSO de Dani en el panel (hallazgo de security al aprobar
+# SC-7723). Decisión del cto (12-12): se acota la clave `desired`, no el ConfigMap
+# entero — `observed` es estado informativo que publica el host (company-agent.py) y su
+# contrato lo lee el panel. El DELETE y el CREATE del CM se cubren (decisión del cto
+# 13-12): borrarlo por otra vía y recrearlo con otro desired esquivaría una regla de
+# solo UPDATE; el panel lo crea legítimamente cuando falta (company_control.py:427).
+# El UPDATE de admisión cubre los verbos `update` y `patch`: el API server nunca manda
+# PATCH a un webhook (medido en el enum del CRD ClusterPolicy vivo: CREATE/CONNECT/
+# UPDATE/DELETE). allowExistingViolations va en false por intención, no por necesidad:
+# medido por security sobre el cluster vivo, con el default de Kyverno 1.18 (true) la
+# petición de un no-panel también se deniega; el false deja claro que esta regla es una
+# puerta de identidad, no de estado.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: company-control-solo-panel
+  annotations:
+    policies.kyverno.io/title: Solo el panel DGX escribe los mandos de company-control
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: ConfigMap
+    policies.kyverno.io/description: >
+      Denies any UPDATE of ConfigMap control-nexus/company-control that changes
+      the `desired` key unless the requester is the DGX panel backend
+      (system:serviceaccount:control-nexus:dgx-dashboard), and denies CREATE and
+      DELETE of that ConfigMap to every other identity. The host keeps publishing
+      `observed`. INFRA-1736.
+spec:
+  admission: true
+  validationFailureAction: Enforce
+  background: false
+  emitWarning: false
+  rules:
+    - name: desired-solo-panel
+      match:
+        any:
+          - resources:
+              kinds: [ConfigMap]
+              namespaces: [control-nexus]
+              names: [company-control]
+              operations: [UPDATE]
+      skipBackgroundRequests: true
+      validate:
+        allowExistingViolations: false
+        message: >-
+          control-nexus/company-control: la clave `desired` autoriza mandos del host
+          (incluida la ventana de reinicio de Orca) y solo la escribe el backend del panel
+          DGX, system:serviceaccount:control-nexus:dgx-dashboard, que autentica con el SSO
+          de Dani. Denegado a {{ request.userInfo.username }} (INFRA-1736). La clave
+          `observed` del host no se ve afectada.
+        deny:
+          conditions:
+            all:
+              - key: "{{ request.object.data.desired || '' }}"
+                operator: NotEquals
+                value: "{{ request.oldObject.data.desired || '' }}"
+              - key: "{{ request.userInfo.username }}"
+                operator: NotEquals
+                value: system:serviceaccount:control-nexus:dgx-dashboard
+    - name: create-solo-panel
+      match:
+        any:
+          - resources:
+              kinds: [ConfigMap]
+              namespaces: [control-nexus]
+              names: [company-control]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      validate:
+        allowExistingViolations: false
+        message: >-
+          control-nexus/company-control solo lo crea el backend del panel DGX,
+          system:serviceaccount:control-nexus:dgx-dashboard, que lo recrea cuando falta
+          (company_control.py:427). Denegado a {{ request.userInfo.username }}
+          (INFRA-1736).
+        deny:
+          conditions:
+            any:
+              - key: "{{ request.userInfo.username }}"
+                operator: NotEquals
+                value: system:serviceaccount:control-nexus:dgx-dashboard
+    - name: no-borrar-company-control
+      match:
+        any:
+          - resources:
+              kinds: [ConfigMap]
+              namespaces: [control-nexus]
+              names: [company-control]
+              operations: [DELETE]
+      skipBackgroundRequests: true
+      validate:
+        allowExistingViolations: false
+        message: >-
+          control-nexus/company-control no se borra fuera del panel DGX: borrarlo y
+          recrearlo con otro desired esquivaría la guarda de la clave `desired`. Solo
+          system:serviceaccount:control-nexus:dgx-dashboard (el backend del panel, que lo
+          recrea si falta) puede eliminarlo. Denegado a {{ request.userInfo.username }}
+          (INFRA-1736).
+        deny:
+          conditions:
+            any:
+              - key: "{{ request.userInfo.username }}"
+                operator: NotEquals
+                value: system:serviceaccount:control-nexus:dgx-dashboard
