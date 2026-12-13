@@ -54,9 +54,10 @@ class CompanyControlSoloPanelContractTest(unittest.TestCase):
                 operations.update(res["operations"])
         # UPDATE es la operacion de admision que cubre los verbos update Y patch
         # (el API server no manda PATCH a los webhooks; enum del CRD Kyverno 1.18).
-        # DELETE cubre el borrar-y-recrear. CREATE queda fuera por decision del
-        # cto de 12-12 (la SA del panel recrea el CM si falta).
-        self.assertEqual(operations, {"UPDATE", "DELETE"})
+        # DELETE y CREATE los cubrio el cto el 13-12: borrar por otra via y recrear
+        # con otro desired esquivaria una regla de solo UPDATE; el panel (unica SA
+        # admitida) lo crea cuando falta (company_control.py:427).
+        self.assertEqual(operations, {"UPDATE", "DELETE", "CREATE"})
 
     def test_only_the_panel_service_account_is_admitted(self):
         for rule in _rules():
@@ -109,8 +110,19 @@ class CompanyControlSoloPanelContractTest(unittest.TestCase):
             self.assertIn(PANEL_SA, message)
             self.assertIn("INFRA-1736", message)
 
+    def test_create_rule_gates_only_by_identity(self):
+        create_rule = next(
+            rule for rule in _rules()
+            if "CREATE" in _matched_resources(rule)[0]["operations"]
+        )
+        # CREATE no tiene oldObject: la unica condicion es la identidad.
+        for condition in _deny_conditions(create_rule):
+            self.assertIn("request.userInfo.username", str(condition.get("key", "")))
+            self.assertNotIn("request.object", str(condition))
+            self.assertNotIn("request.oldObject", str(condition))
+
     def test_policy_touches_nothing_else(self):
-        self.assertEqual(len(_rules()), 2)
+        self.assertEqual(len(_rules()), 3)
 
     def test_policy_is_gitops_applied(self):
         self.assertIn("- platform/kyverno/policies.yaml", KUSTOMIZATION)

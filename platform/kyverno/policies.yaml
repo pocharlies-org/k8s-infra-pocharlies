@@ -1302,15 +1302,16 @@ spec:
                 operator: Exists
                 effect: NoSchedule
 ---
-# POLICY 8: solo el panel DGX escribe los mandos de control-nexus/company-control (INFRA-1736)
+# POLICY 14 (INFRA-1736): solo el panel DGX escribe los mandos de control-nexus/company-control
 # La clave `desired` contiene los mandos que la puerta de fusión obedece (entre ellos
 # desired.ventana_orca, que autoriza un reinicio de Orca). RBAC no la protege desde el
 # host: el kubeconfig del x86 es system:admin (system:masters) y puede declarar una
 # ventana sin pasar por el SSO de Dani en el panel (hallazgo de security al aprobar
 # SC-7723). Decisión del cto (12-12): se acota la clave `desired`, no el ConfigMap
 # entero — `observed` es estado informativo que publica el host (company-agent.py) y su
-# contrato lo lee el panel. El DELETE del CM se cubre porque borrarlo y recrearlo con
-# otro desired esquivaría una regla de solo UPDATE.
+# contrato lo lee el panel. El DELETE y el CREATE del CM se cubren (decisión del cto
+# 13-12): borrarlo por otra vía y recrearlo con otro desired esquivaría una regla de
+# solo UPDATE; el panel lo crea legítimamente cuando falta (company_control.py:427).
 # El UPDATE de admisión cubre los verbos `update` y `patch`: el API server nunca manda
 # PATCH a un webhook (medido en el enum del CRD ClusterPolicy vivo: CREATE/CONNECT/
 # UPDATE/DELETE). allowExistingViolations va en false a propósito: esta regla es una
@@ -1328,8 +1329,8 @@ metadata:
     policies.kyverno.io/description: >
       Denies any UPDATE of ConfigMap control-nexus/company-control that changes
       the `desired` key unless the requester is the DGX panel backend
-      (system:serviceaccount:control-nexus:dgx-dashboard), and denies DELETE of
-      that ConfigMap to every other identity. The host keeps publishing
+      (system:serviceaccount:control-nexus:dgx-dashboard), and denies CREATE and
+      DELETE of that ConfigMap to every other identity. The host keeps publishing
       `observed`. INFRA-1736.
 spec:
   admission: true
@@ -1360,6 +1361,28 @@ spec:
               - key: "{{ request.object.data.desired || '' }}"
                 operator: NotEquals
                 value: "{{ request.oldObject.data.desired || '' }}"
+              - key: "{{ request.userInfo.username }}"
+                operator: NotEquals
+                value: system:serviceaccount:control-nexus:dgx-dashboard
+    - name: create-solo-panel
+      match:
+        any:
+          - resources:
+              kinds: [ConfigMap]
+              namespaces: [control-nexus]
+              names: [company-control]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      validate:
+        allowExistingViolations: false
+        message: >-
+          control-nexus/company-control solo lo crea el backend del panel DGX,
+          system:serviceaccount:control-nexus:dgx-dashboard, que lo recrea cuando falta
+          (company_control.py:427). Denegado a {{ request.userInfo.username }}
+          (INFRA-1736).
+        deny:
+          conditions:
+            any:
               - key: "{{ request.userInfo.username }}"
                 operator: NotEquals
                 value: system:serviceaccount:control-nexus:dgx-dashboard
