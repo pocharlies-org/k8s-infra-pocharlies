@@ -82,6 +82,8 @@ data:
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "30"
   name: coredns-local
   namespace: kube-system
   labels:

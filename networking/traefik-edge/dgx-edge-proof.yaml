@@ -113,7 +113,7 @@ metadata:
   namespace: traefik-edge
   annotations:
     # antes que las rutas (ola 0): el forwardAuth ya responde cuando una ruta lo pide
-    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/sync-wave: "30"
   labels:
     app.kubernetes.io/name: dgx-edge-proof
 spec:
