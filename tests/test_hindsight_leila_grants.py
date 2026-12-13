@@ -132,8 +132,9 @@ class LeilaGrantsTest(unittest.TestCase):
     def test_catalog_and_hook_declare_the_same_pinned_grants(self):
         roles = kc_rbac.load_role_catalog(BASE / 'ROLES.yaml')
         self.assertEqual([module.HUMAN[1]], sorted(roles[module.ROLE]['grantees']))
-        # SC-7662: secretaria-skirmshop retired; only the shared plane holds it.
-        self.assertEqual(['service-account-agentgateway-mcp'],
+        # SC-7662: secretaria-skirmshop retired; the shared plane holds it and,
+        # since INFRA-1748, the orca-pods test instance (the same sessions).
+        self.assertEqual(['service-account-agentgateway-mcp', 'service-account-orca-pods-test-agentgateway'],
                          roles['agentgateway-read:hindsight-shopify-contenido']['grantees'])
         principals = kc_rbac.load_json_block(BASE / 'PRINCIPALS.md')['principals']
         for uid, name in (module.HUMAN,):

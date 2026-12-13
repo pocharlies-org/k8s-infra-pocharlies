@@ -186,9 +186,9 @@
         "me@e-dani.com",
         "service-account-agentgateway-mcp",
         "service-account-nova-hindsight-personal",
+        "service-account-orca-pods-test-agentgateway",
         "service-account-socialmedia-hindsight",
-        "service-account-synapse-hindsight-personal",
-        "service-account-orca-pods-test-agentgateway"
+        "service-account-synapse-hindsight-personal"
       ],
       "privilege": {
         "allows": "Llamar a las tools de solo lectura de las rutas /hindsight-personal y /chat-hindsight-personal de AgentGateway (contrato mcp.hindsight.reads). En el chat el token lo emite el client público dedicado agentgateway-chat-hindsight-mcp (PKCE S256, fullScope=false, scope exacto = este rol).",
@@ -873,13 +873,13 @@
         "service-account-nova-hindsight-tienda",
         "service-account-openclaw-readonly-agentgateway",
         "service-account-openwebui-ios-owui",
+        "service-account-orca-pods-test-agentgateway",
         "service-account-socialmedia-hindsight",
         "service-account-synapse-draft-orchestrator",
         "service-account-synapse-hindsight-personal",
         "service-account-synapse-sre-orchestrator",
         "staticduo@gmail.com",
-        "uriel",
-        "service-account-orca-pods-test-agentgateway"
+        "uriel"
       ],
       "composites": [
         "offline_access",
