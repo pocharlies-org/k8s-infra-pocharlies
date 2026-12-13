@@ -1,0 +1,6 @@
+---
+# INFRA-1735: ks5-cp-3 runs at 5 %/5 % since 2026-12-12, when it was brought
+# out of DiskPressure; the role's 10/15 default is what evicted its pods.
+# Playbook-adjacent so both the tailnet and the generated inventory get it.
+k3s_eviction_nodefs_pct: 5
+k3s_eviction_imagefs_pct: 5

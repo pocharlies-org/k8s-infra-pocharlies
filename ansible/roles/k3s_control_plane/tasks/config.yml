@@ -60,9 +60,11 @@
       without the policy never gets them).
 
 - name: Check audit log free disk space
-  ansible.builtin.command: df -Pm --output=avail {{ k3s_audit_log_dir }}
+  # coreutils 9.x rejects -P together with --output (INFRA-1735).
+  ansible.builtin.command: df --output=avail -m {{ k3s_audit_log_dir }}
   register: k3s_audit_disk
   changed_when: false
+  check_mode: false  # read-only; without it --check skips df and the assert below fails
 
 - name: Fail when the audit disk space does not fit the ceiling
   ansible.builtin.assert:

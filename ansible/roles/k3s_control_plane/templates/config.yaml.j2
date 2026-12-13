@@ -67,7 +67,8 @@ kubelet-arg:
   # pods could not reschedule for 7 h). Restore the kubelet default disk
   # thresholds next to the memory reservation; the NodeRootDiskLowOrFilling
   # alert (INFRA-1025) still fires first, at 20 % free.
-  - eviction-hard=nodefs.available<10%,imagefs.available<15%,memory.available<1Gi
+  # ks5-cp-3 overrides the disk pair to 5/5 in playbooks/host_vars (INFRA-1735).
+  - eviction-hard=nodefs.available<{{ k3s_eviction_nodefs_pct | default(10) }}%,imagefs.available<{{ k3s_eviction_imagefs_pct | default(15) }}%,memory.available<1Gi
 node-label:
   - ingress=true
   - workload=core
