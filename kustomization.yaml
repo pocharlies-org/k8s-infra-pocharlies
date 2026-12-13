@@ -44,6 +44,7 @@ resources:
   - networking/traefik-edge/horarios-alphalink-public.yaml
   - networking/traefik-edge/wordpress-alphalink-public.yaml
   - networking/traefik-edge/static-edge.yaml
+  - networking/traefik-edge/dot-segments-404.yaml  # INFRA-1767: 404 a segmentos . y .. en todos los hosts
   - networking/traefik-edge/dgx-edge-proof.yaml
   - networking/traefik-edge/dgx-dashboard-public.yaml
   - networking/traefik-edge/company-viewer-public.yaml
