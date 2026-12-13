@@ -21,8 +21,13 @@
           - ks5_nodes.stdout_lines | length >= 3
         fail_msg: "Need 3 Ready KS-5 nodes before demoting x86."
 
-- name: Reinstall x86 as k3s worker
-  hosts: ubuntu
+# INFRA-1738: the sparks join through this same role so a reprovisioned node
+# comes up with the pause-image pin and the GC thresholds the template
+# declares. Caveat: the template's node-label set is ubuntu's (home-dev); a
+# spark reinstalled with this playbook needs its INFRA-690 labels and taints
+# re-applied afterwards. The CONFIRM_DEMOTE_X86 gate above is the guard.
+- name: Reinstall x86 and sparks as k3s workers
+  hosts: ubuntu,sparks
   become: true
   gather_facts: true
   roles:
