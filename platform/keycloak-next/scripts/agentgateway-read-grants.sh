@@ -269,6 +269,18 @@ NOVA_CLAUDE_PERSONAL_SA_USERNAME="service-account-nova-hindsight-claude-personal
 NOVA_ATLASSIAN_READ_ROLE_NAMES="${NOVA_ATLASSIAN_READ_ROLE_NAMES:-agentgateway-read:atlassian}"
 EXPECTED_NOVA_ATLASSIAN_READ_ROLE_NAMES="agentgateway-read:atlassian"
 NOVA_ATLASSIAN_SA_USERNAME="service-account-nova-atlassian"
+# INFRA-1748 (13-12-2026, security verdict on INFRA-1748): the test instance of
+# orca-pods (ns orca-pods-test) gets its own AgentGateway identity instead of
+# the shared agentgateway-mcp secret, so its rotation and revocation never touch
+# production. It holds exactly the shared-plane reads the umbrella gives a
+# Claude session today (the whole matrix below) and nothing from the
+# agentgateway-write family. Same rule as INFRA-1189: this reconciler only
+# widens the HOLDER ALLOWLIST; the grants and the client scope are owned by
+# orca-pods-test-agentgateway-client.sh (sync-wave 24) and the client is never
+# resolved here.
+ORCA_PODS_TEST_READ_ROLE_NAMES="${ORCA_PODS_TEST_READ_ROLE_NAMES:-agentgateway-read:alphalink,agentgateway-read:analytics,agentgateway-read:atlassian,agentgateway-read:dgx-control,agentgateway-read:gsc,agentgateway-read:hindsight-arquitectura,agentgateway-read:hindsight-claude-personal,agentgateway-read:hindsight-codigo,agentgateway-read:hindsight-shopify-contenido,agentgateway-read:hindsight-tienda,agentgateway-read:image,agentgateway-read:merchant,agentgateway-read:photos,agentgateway-read:picqer,agentgateway-read:plaud,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skills,agentgateway-read:skirmshop-plugins,agentgateway-read:social,agentgateway-read:stt,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-sre,agentgateway-read:synapse-tools,agentgateway-read:tts,agentgateway-read:weight,agentgateway-read:workspace}"
+EXPECTED_ORCA_PODS_TEST_READ_ROLE_NAMES="agentgateway-read:alphalink,agentgateway-read:analytics,agentgateway-read:atlassian,agentgateway-read:dgx-control,agentgateway-read:gsc,agentgateway-read:hindsight-arquitectura,agentgateway-read:hindsight-claude-personal,agentgateway-read:hindsight-codigo,agentgateway-read:hindsight-shopify-contenido,agentgateway-read:hindsight-tienda,agentgateway-read:image,agentgateway-read:merchant,agentgateway-read:photos,agentgateway-read:picqer,agentgateway-read:plaud,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skills,agentgateway-read:skirmshop-plugins,agentgateway-read:social,agentgateway-read:stt,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-sre,agentgateway-read:synapse-tools,agentgateway-read:tts,agentgateway-read:weight,agentgateway-read:workspace"
+ORCA_PODS_TEST_SA_USERNAME="service-account-orca-pods-test-agentgateway"
 EXPECTED_READ_ROLE_NAMES="agentgateway-read:alphalink,agentgateway-read:analytics,agentgateway-read:atlassian,agentgateway-read:dgx-control,agentgateway-read:gsc,agentgateway-read:hindsight-arquitectura,agentgateway-read:hindsight-claude-personal,agentgateway-read:hindsight-codigo,agentgateway-read:hindsight-shopify-contenido,agentgateway-read:hindsight-tienda,agentgateway-read:image,agentgateway-read:merchant,agentgateway-read:photos,agentgateway-read:picqer,agentgateway-read:plaud,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skills,agentgateway-read:skirmshop-plugins,agentgateway-read:social,agentgateway-read:stt,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-sre,agentgateway-read:synapse-tools,agentgateway-read:tts,agentgateway-read:weight,agentgateway-read:workspace"
 EXPECTED_OPENCLAW_READ_ROLE_NAMES="agentgateway-read:gsc,agentgateway-read:plaud,agentgateway-read:skirmshop-plugins,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-tools"
 
@@ -326,6 +338,8 @@ KCADM_TMP_FILES="${CLIENT_CONFIG}"
   fail "NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${NOVA_ATLASSIAN_READ_ROLE_NAMES}" = "${EXPECTED_NOVA_ATLASSIAN_READ_ROLE_NAMES}" ] || \
   fail "NOVA_ATLASSIAN_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${ORCA_PODS_TEST_READ_ROLE_NAMES}" = "${EXPECTED_ORCA_PODS_TEST_READ_ROLE_NAMES}" ] || \
+  fail "ORCA_PODS_TEST_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 case "${MODE}" in
   ensure|audit|rollback|fullscope-rollback) ;;
   *) fail "MODE must be ensure, audit, rollback, or fullscope-rollback" ;;
@@ -471,6 +485,11 @@ role_allowed_users() {
   if printf '%s\n' "${NOVA_ATLASSIAN_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
     printf '%s\n' "${NOVA_ATLASSIAN_SA_USERNAME}"
   fi
+  # INFRA-1748: same rule for the orca-pods test instance (granted by
+  # orca-pods-test-agentgateway-client.sh, wave 24).
+  if printf '%s\n' "${ORCA_PODS_TEST_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${ORCA_PODS_TEST_SA_USERNAME}"
+  fi
 }
 
 assert_role_exclusivity() {
@@ -478,12 +497,11 @@ assert_role_exclusivity() {
   # Bounded role-member endpoints (same idiom as the SRE reconciler): at most
   # the allowed holders (service accounts; since SC-3805 also the two reviewed
   # humans of agentgateway-read:social), never a group. The bound is the
-  # widest reviewed holder set plus one — since SC-7662 that is four
-  # service accounts on agentgateway-read:workspace (agentgateway-mcp,
-  # jarvis-echo, correo-agente-lectura and the smoke fixture), so max=5 is
-  # what makes an extra, unauthorized holder visible (social: three service
-  # accounts plus the two reviewed humans, five).
-  users="$(kget "roles/${role}/users" -q first=0 -q max=5 \
+  # widest reviewed holder set plus one — since INFRA-1748 that is six on
+  # agentgateway-read:social (agentgateway-mcp, analisis, the smoke fixture,
+  # orca-pods-test and the two reviewed humans; workspace has five service
+  # accounts), so max=7 is what makes an extra, unauthorized holder visible.
+  users="$(kget "roles/${role}/users" -q first=0 -q max=7 \
     --fields username --format csv --noquotes | nonempty_lines)"
   groups="$(kget "roles/${role}/groups" -q first=0 -q max=9 \
     --fields path --format csv --noquotes | nonempty_lines)"

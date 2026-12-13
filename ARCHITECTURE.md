@@ -6,12 +6,13 @@
 
 ## 1. Clientes y versiones
 
-Sin clientes de usuario. Despliega **4 Applications** de ArgoCD (todas desde este repo, tronco **`main`**, sync
+Sin clientes de usuario. Despliega, entre otras, estas Applications de ArgoCD (todas desde este repo, tronco **`main`**, sync
 automático `prune: false`, `selfHeal: true`):
 
 | Application | fuente | versión | notas |
 |---|---|---|---|
 | `k8s-infra` | path `.` (kustomize raíz: cert-manager issuers, CoreDNS, metallb ippool, IngressRoutes de `traefik-lan` y `traefik-edge`, networkpolicies…) | `origin/main` = 5d52ca2 | ~49+ recursos listados en `kustomization.yaml` |
+| `keycloak-next` | path `platform/keycloak-next` | `main` | Recursos y hooks PostSync de Keycloak (INFRA-1760) |
 | `postgres-shared` | path `databases/postgres-shared` | CNPG | BD compartida (litellm, langfuse, firecrawl, intake…) |
 | `traefik-edge` | multi-source: chart `traefik` 40.2.0 (`traefik.github.io/charts`) + values de este repo | 40.2.0 | DaemonSet hostNetwork en sauvage/ks5 |
 | `traefik-lan` | ídem, chart `traefik` 40.2.0 | 40.2.0 | LAN `192.168.50.240` |
@@ -90,7 +91,7 @@ Nº de casos: **pendiente de medir**.
 - `ci.yml` (`arc-k8s`): `reusable-ci.yml@96ec4d91…` + jobs de contrato (reconciliador de roles Keycloak con imagen fijada,
   auditor RBAC, registro `ROLES.yaml`, operabilidad Velero, propiedad de external-dns…), `duplicados.yml`,
   `pr-review.yml`, `release.yml`.
-- Despliegue: merge a `main` → ArgoCD (`k8s-infra`, `postgres-shared`, `traefik-*`). **Validación en producción**: probar el
+- Despliegue: merge a `main` → ArgoCD (`k8s-infra`, `keycloak-next`, `postgres-shared`, `traefik-*`). **Validación en producción**: probar el
   host nuevo extremo a extremo (`curl -I https://<host>` por edge y por LAN) y `kubectl get applications -n argocd`;
   Synced ≠ funcionando. Pendiente de ejecutar.
 
@@ -189,9 +190,7 @@ Nº de casos: **pendiente de medir**.
   fusiona ANTES de crear/conceder el rol, y la concesión sigue de inmediato para cerrar la ventana.
 - longhorn-single (1 réplica, Delete, sin dataLocality) existe solo a mano en el clúster, no está en git y no se usa: no
   garantiza en qué nodo cae la réplica. Para un volumen local de un nodo, longhorn-strict-local.
-- Trampa de olas: el CronJob `keycloak/keycloak-role-drift` (ola 0) falla a propósito cuando detecta drift de roles y
-  deja la ola 0 no sana, lo que bloquea las olas posteriores del Application `k8s-infra` (arreglo pendiente:
-  k8s-gitops#515). Si el Application no avanza tras un merge, comprobar este CronJob antes de culpar al cambio
-  (INFRA-171, criterio 7 del épico INFRA-123; el caso SC-2238 de arriba lo documenta desde el lado del catálogo).
+- `coredns-local` y `dgx-edge-proof` comparten la ola final (30) con el store `onepassword`. No añadir olas posteriores ni hooks PostSync a `k8s-infra`: volverían a hacer que el sync espere la salud de los DaemonSets.
+
 
 Última verificación contra el código: 2026-10-08 · e5fe657 (origin/main)

@@ -448,9 +448,11 @@ class AgentgatewayReadGrantsContractTest(unittest.TestCase):
         self.assertIn("service-account-nova-hindsight-claude-personal", script)
         self.assertIn("NOVA_ATLASSIAN_READ_ROLE_NAMES is immutable", script)
         self.assertIn("service-account-nova-atlassian", script)
-        # SC-7662: with hermes-enviar and the secretarias retired, the widest
-        # reviewed holder set is four on agentgateway-read:workspace.
-        self.assertIn('kget "roles/${role}/users" -q first=0 -q max=5', script)
+        # INFRA-1748: with the orca-pods test instance the widest reviewed
+        # holder set is six on agentgateway-read:social.
+        self.assertIn('kget "roles/${role}/users" -q first=0 -q max=7', script)
+        self.assertIn("ORCA_PODS_TEST_READ_ROLE_NAMES is immutable", script)
+        self.assertIn('ORCA_PODS_TEST_SA_USERNAME="service-account-orca-pods-test-agentgateway"', script)
         self.assertNotIn('kget "roles/${role}/users" -q first=0 -q max=9', script)
         self.assertIn("group role-mapping is forbidden (SC-44 C6)", script)
         # INFRA-45: fullScopeAllowed=false is part of the owned matrix.
