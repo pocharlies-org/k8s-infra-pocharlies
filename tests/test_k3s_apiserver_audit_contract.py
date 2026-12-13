@@ -41,10 +41,11 @@ GROUP_VARS = {
 }
 
 
-def render_config():
+def render_config(host_vars=None):
     defaults = yaml.safe_load(DEFAULTS.read_text())
     ctx = dict(GROUP_VARS)
     ctx.update(defaults)
+    ctx.update(host_vars or {})
     tmpl = Template(
         TEMPLATE.read_text(), undefined=StrictUndefined
     )
@@ -149,6 +150,24 @@ class K3sApiserverAuditContractTest(unittest.TestCase):
         joined = yaml.safe_dump(measurement)
         self.assertIn("df", joined)
         self.assertIn("k3s_audit_required_mb", joined)
+        # coreutils 9.x: "df: options -P and --output are mutually exclusive".
+        cmd = next(t["ansible.builtin.command"] for t in measurement if "ansible.builtin.command" in t)
+        self.assertNotRegex(cmd, r"(^|\s)-\w*P", cmd)
+
+    def test_eviction_hard_default_and_ks5_cp_3_override(self):
+        def eviction(config):
+            return next(a for a in config["kubelet-arg"] if a.startswith("eviction-hard="))
+
+        config, _ = render_config()
+        self.assertEqual(
+            "eviction-hard=nodefs.available<10%,imagefs.available<15%,memory.available<1Gi", eviction(config)
+        )
+        # ks5-cp-3 keeps the 5/5 it got leaving DiskPressure on 12-12.
+        cp3 = yaml.safe_load((ROOT / "ansible/playbooks/host_vars/ks5-cp-3.yml").read_text())
+        config, _ = render_config(cp3)
+        self.assertEqual(
+            "eviction-hard=nodefs.available<5%,imagefs.available<5%,memory.available<1Gi", eviction(config)
+        )
 
 
 if __name__ == "__main__":
