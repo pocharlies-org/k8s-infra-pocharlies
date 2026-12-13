@@ -41,6 +41,16 @@ spec:
     - websecure
   ingressClassName: traefik-edge
   routes:
+    # Security (12-12, veredicto de esta PR): Traefik reenvía la ruta cruda y el nginx de dgx-dashboard-ui colapsa los
+    # `..` literales (medido en dgx.e-dani.com: /api/paseo-sync/../../healthz → 200). Sin sso-chain en este host,
+    # /api/nova/../../api/<otra> llegaría anónima a otra ruta del dashboard: todo segmento `.` o `..` es 404 en el
+    # borde (edge-static-server, el precedente de /api/interno). La variante %2e%2e no la colapsa nadie (404).
+    - kind: Rule
+      match: Host(`nova.e-dani.com`) && PathRegexp(`(^|/)\.\.?(/|$)`)
+      priority: 500
+      services:
+        - name: edge-static-server
+          port: 8080
     - kind: Rule
       match: Host(`nova.e-dani.com`) && PathPrefix(`/api/nova/`)
       priority: 400
