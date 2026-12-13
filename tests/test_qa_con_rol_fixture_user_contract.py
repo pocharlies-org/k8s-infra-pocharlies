@@ -1,21 +1,17 @@
-"""INFRA-1736 C4: contract of the /company-operator panel-mando fixture user.
+"""INFRA-1736 C4 — the human fixture of the panel's mando.
 
-The reconciler qa-con-rol-fixture-user.sh owns EXACTLY ONE IdP fact — the human
-test user qa-con-rol@e-dani.com of realm edani (adopted from SC-479, never
-recreated): it exists, is enabled, holds the password of its 1Password item
-(vault k8s-pocharlies, item keycloak-next-qa-con-rol, applied through the
-ExternalSecret qa-con-rol-fixture-user-credentials) and is a member of
-/company-operator — the only group the company-control writes of the panel
-accept (routes_company_control.py GRUPO_OPERADOR: without it, every mando is
-403 not_company_operator). With it, "el panel sigue mandando" (C4) is provable
-without Dani's SSO: a mando written with this identity must reach the
-ConfigMap; one from an identity without the group must be denied. The group is
-a realm fact the panel backend requires: this hook refuses to create it.
+One IdP fact and nothing else: qa-con-rol@e-dani.com exists in realm edani
+(adopted from SC-479, never recreated), carries the password of its 1Password
+item (keycloak-next-qa-con-rol, through the ExternalSecret of the job) and
+belongs to /company-operator, the group routes_company_control.py demands on
+every company-control write. Before this fixture, C4 could only be walked
+through Dani's SSO — which is exactly why qa left it NO MEDIDO. The group is a
+fact of the realm: the hook fails loud rather than minting it.
 
-The functional and static proofs are the shared GroupFixtureContractMixin
-(keycloak_hook_testlib.py), the same body SKIRM-494's fixture runs: both hooks
-execute the identical shared flows. What is pinned here is only what this
-fixture adds on top of them — that CI actually checks its scripts.
+Functional and static proof come entirely from GroupFixtureContractMixin
+(keycloak_hook_testlib.py), the shared body of the fixture family
+(SKIRM-494, SC-7504). Asserted here is only what this fixture adds: that CI
+really checks its scripts.
 """
 
 import sys, unittest
