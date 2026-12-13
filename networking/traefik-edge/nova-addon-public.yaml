@@ -1,0 +1,68 @@
+---
+# INFRA-1762: el add-on de Meet de Nova en https://nova.e-dani.com (solo público: sin reescritura de AdGuard, para que
+# el iframe de Meet no pida permiso de red local en casa). Dictamen de architect y veredicto de security del 12-12
+# (dgx-infra nota-security-nova-addon.md §3):
+#   - la página es estática y pública (sin sso-chain): Meet la carga en un iframe, que no puede seguir un login y no
+#     lleva la cookie del SSO (SameSite=Lax). Sin datos ni secretos; la sirve nova-addon (ns nova, k8s-nova-pocharlies).
+#   - /api/nova (y nada más del dashboard) va al dashboard con strip + prueba de borde y SIN sso-chain: el panel llama
+#     siempre con el Bearer del cliente público dgx-app, y quien autoriza es el backend — firma contra el JWKS de
+#     `edani`, iss, aud (oauth2-proxy|dgx-app), exp, el grupo /edani-admins y la prueba de borde (ESCRITURA_CLUSTER en
+#     todo el router de /api/nova; dgx-infra identidad_panel.py y guarda_cluster.py, DGX-807). sso-chain solo añadiría
+#     el mismo control en oauth2-proxy y meter un host nuevo en el realm compartido lo prohíbe SC-2822
+#     (tests/test_keycloak_realm_per_web_contract.py: LEGACY solo encoge). Mismo origen para página y API: sin CORS.
+# Lo demás de /api no existe en este host: cae en la página, que da 404.
+apiVersion: v1
+kind: Service
+metadata:
+  name: edge-nova-addon
+  namespace: traefik-edge
+  labels:
+    app.kubernetes.io/name: edge-nova-addon-public
+spec:
+  type: ExternalName
+  externalName: nova-addon.nova.svc.cluster.local
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: edge-nova-addon-public
+  namespace: traefik-edge
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: nova.e-dani.com
+    external-dns.alpha.kubernetes.io/target: 141.94.73.52,141.94.73.50,145.239.194.168,57.129.17.172
+    external-dns.alpha.kubernetes.io/cloudflare-proxied: 'true'
+spec:
+  entryPoints:
+    - websecure
+  ingressClassName: traefik-edge
+  routes:
+    - kind: Rule
+      match: Host(`nova.e-dani.com`) && PathPrefix(`/api/nova/`)
+      priority: 400
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+        - name: dgx-edge-proof
+          namespace: traefik-edge
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
+    - kind: Rule
+      match: Host(`nova.e-dani.com`)
+      priority: 100
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+      services:
+        - name: edge-nova-addon
+          port: 8080
+  tls:
+    store:
+      name: default
+      namespace: traefik-edge

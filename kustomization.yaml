@@ -49,6 +49,7 @@ resources:
   - networking/traefik-edge/company-viewer-public.yaml
   - networking/traefik-edge/oficinas-public.yaml
   - networking/traefik-edge/hindsight-public.yaml
+  - networking/traefik-edge/nova-addon-public.yaml  # INFRA-1762: el add-on de Meet de Nova
   - networking/traefik-edge/paseo-public.yaml
   - networking/traefik-edge/canonical-hosts-public.yaml
   - networking/traefik-edge/chat-public.yaml
