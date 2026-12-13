@@ -1,0 +1,21 @@
+# user: system:serviceaccount:kube-system:replicaset-controller
+apiVersion: v1
+kind: Pod
+metadata:
+  name: deny-runtimeclass-only-pod
+  namespace: llm
+  labels:
+    app: video-lipsync-next
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: ReplicaSet
+    name: deny-runtimeclass-only-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: ubuntu
+  runtimeClassName: nvidia
+  containers:
+  - name: c
+    image: x

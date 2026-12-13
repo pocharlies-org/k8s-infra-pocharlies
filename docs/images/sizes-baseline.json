@@ -1,0 +1,839 @@
+{
+  "formato": "imagen logica -> digest resuelto -> {comprimido, descomprimido} en bytes. Linea base del guard de tamano (INFRA-536 C4). Los no-datos van como marcador {\"sin_dato\": motivo} dentro del campo. Regenerado por scripts/image-inventory.py; no tocar a mano.",
+  "imagenes": {
+    "harbor.e-dani.com/homelab/agent-jake-browser-mcp-server": {
+      "sha256:17b7ec9958c2de4450d4e332f67b05fdab9f2b310bf08eec9f21b8f75875008b": {
+        "comprimido": 94824855,
+        "descomprimido": 259700224
+      }
+    },
+    "harbor.e-dani.com/homelab/bambulab-openclaw": {
+      "sha256:56adf6111d4d6b3ebaf3c93f1f08572994f044442aecc068ffe50b01afd4c663": {
+        "comprimido": 606466098,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (606466098 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/bge-m3-embedding": {
+      "sha256:fd87b3b5deda5fda2e13e5435582dcb15330cb4ec376de20c9e52915dc9d0f94": {
+        "comprimido": 3497081137,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (3497081137 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/blog": {
+      "sha256:6decd8bb94d6ba5eab793234de29d66dcdcb60b4f96325050ba4c6140f3c9ca9": {
+        "comprimido": 27310798,
+        "descomprimido": 66189824
+      }
+    },
+    "harbor.e-dani.com/homelab/codex-arcade": {
+      "sha256:3de9431c1c2b54e7eba8ba39421dfda6b23647b8572f5625a5ea556b767bb575": {
+        "comprimido": 26109587,
+        "descomprimido": 63611392
+      }
+    },
+    "harbor.e-dani.com/homelab/comfyui": {
+      "sha256:aa6d4bb440985dbf2bc32f000a9bbf66fe5b558fb3aa7c2ac65120baf50beaae": {
+        "comprimido": 15554437580,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (15554437580 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/company-crm": {
+      "sha256:a9caf89230d91710b4d6ce2b0d967622d25fa3c46db7d8d6044c9d2302ef5ae8": {
+        "comprimido": 70836631,
+        "descomprimido": 213048320
+      }
+    },
+    "harbor.e-dani.com/homelab/control-panel-bff": {
+      "sha256:cbe06a0cff88a56d48387e3298ddf9ebd667c3f73b32d43d9807b8beff95db3c": {
+        "comprimido": 56900432,
+        "descomprimido": 164864512
+      }
+    },
+    "harbor.e-dani.com/homelab/control-panel-ui": {
+      "sha256:1bed7b82682dc40189d61db727d6a632ff86888f0fdf616601cdb11c888daf08": {
+        "comprimido": 21211521,
+        "descomprimido": 50210304
+      }
+    },
+    "harbor.e-dani.com/homelab/correo-app": {
+      "sha256:086367b4bbd87a01d7e7947a9996a8105bd2dfdaf0631533a84c4f186113edf1": {
+        "comprimido": 8797915,
+        "descomprimido": 15279616
+      }
+    },
+    "harbor.e-dani.com/homelab/correo-core": {
+      "sha256:7501d7e26b5a719a83950ad177691aada89538f2f9550adda09f29d4da56b263": {
+        "comprimido": 76353746,
+        "descomprimido": 289055232
+      }
+    },
+    "harbor.e-dani.com/homelab/correo-telegram": {
+      "sha256:298597cf30959478c8fc94c4881e1c34eedb27338444c90174038b2206f29221": {
+        "comprimido": 48325444,
+        "descomprimido": 137134080
+      }
+    },
+    "harbor.e-dani.com/homelab/cv-dani": {
+      "sha256:7fdbfc8f4e01f7fdaf3dcc3875fe56afefd91d206cf9105b203e29b5f5b9fbdf": {
+        "comprimido": 28223246,
+        "descomprimido": 65733120
+      }
+    },
+    "harbor.e-dani.com/homelab/cv-manu": {
+      "sha256:3b9b2adc6f3104df5a28acd1c3bbe37f8296dfa618b00a2a90dcd27b4209fadc": {
+        "comprimido": 89206045,
+        "descomprimido": 127923200
+      }
+    },
+    "harbor.e-dani.com/homelab/cv-oracle": {
+      "sha256:c0df5fba8f2259092986712ea34e531bc1b7364b038c52b1acb0d63b4adb314c": {
+        "comprimido": 57450374,
+        "descomprimido": 165252608
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-dashboard-backend": {
+      "sha256:4a78a1e26d4e57b75f07132baa4779570de8b7b35bec3d6c7ed6c37ef4f52d1c": {
+        "comprimido": 337323562,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (337323562 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-dashboard-ui": {
+      "sha256:fabdd418a8c08b70c2dd597c35299c7915b80b13d8678593c6f7fc15b84d51b5": {
+        "comprimido": 36360496,
+        "descomprimido": 82551296
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-gpu-controller": {
+      "sha256:bc1393b896c67d44b8868f13549b31e8005d3a7185b27939389e1473099ca8bd": {
+        "comprimido": 337266409,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (337266409 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-infra/chat": {
+      "sha256:3b2ad9c4899265e24d3d697f5ab9185cc60d67b8ed21b10d65f36fc62234179d": {
+        "comprimido": 1838836418,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (1838836418 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-infra/hindsight-decision": {
+      "sha256:81a4a00cd16c5dd0e61be25807cfcbd3da96a27f6cc8a04a3c1f0f6f4ad10731": {
+        "comprimido": 5123921336,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (5123921336 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-infra/ofimatica": {
+      "sha256:16e6fdd091f1d13bc7f332bcae0549cb93b09c40b0ccdf6857ca98385550cb7f": {
+        "comprimido": 83613210,
+        "descomprimido": 241892352
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-infra/omnivoice": {
+      "sha256:53e92a922bae4bc1ba3e70af7a0e5ab1d139829b3b603c6f4eaa1387e901c20e": {
+        "comprimido": 16624487168,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (16624487168 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-infra/omnivoice-audio": {
+      "sha256:ad7917cfd73ca997e97e20ddc6334a9a720a04085feba496e895a1a0793bd671": {
+        "comprimido": 232470593,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (232470593 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-infra/voicelab": {
+      "sha256:918e6eaa967cb96e566b6ce54c40f741edb17af6ec652557d72eb5c5ba102971": {
+        "comprimido": 816753612,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (816753612 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-messages": {
+      "sha256:09383f7833ba81168e55780adf36839e254b39f34c25fbba16396c85f27e6a8b": {
+        "comprimido": 72981002,
+        "descomprimido": 215503872
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-node-metrics": {
+      "sha256:9f71826a12873afde35732901314129c4053669f6c10bc81d25664bd6f37b29c": {
+        "comprimido": 72796163,
+        "descomprimido": 187012096
+      }
+    },
+    "harbor.e-dani.com/homelab/dgx-synapse-mcp": {
+      "sha256:268aabf42396de4c707c03ef57a3b42fe4552a56f02aa03398f5d958c79b22b7": {
+        "comprimido": 52703406,
+        "descomprimido": 150616576
+      }
+    },
+    "harbor.e-dani.com/homelab/ezviz-gateway": {
+      "sha256:f7dbcee5222dc2e0bf588c129ef19d6a1d648ddb263b30dc9989959957f646d0": {
+        "comprimido": 232989416,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (232989416 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/frigate-assets": {
+      "sha256:60c426a24acd845ec025375ce3a42c82d66e15fe28a9a1791c78fddef2fb1b82": {
+        "comprimido": 40910109,
+        "descomprimido": 47064064
+      }
+    },
+    "harbor.e-dani.com/homelab/galan-proposal-chat": {
+      "sha256:27cd66894b37d478ab5dd6b2e978ec706cd2d36ee118319aeab93b3b88ef1db4": {
+        "comprimido": 59203688,
+        "descomprimido": 169811968
+      }
+    },
+    "harbor.e-dani.com/homelab/galan-proposal-site": {
+      "sha256:b87dfc993b26451ebf66afddf1eb70b2c7b8530139f99fccce79ae9c326038a8": {
+        "comprimido": 26365781,
+        "descomprimido": 56682496
+      }
+    },
+    "harbor.e-dani.com/homelab/gbp-festivos": {
+      "sha256:8f65618c2201252b280cfb8a4cb809b1399a203ff1eb4b80db0d5984258fb584": {
+        "comprimido": 48091054,
+        "descomprimido": 126156288
+      }
+    },
+    "harbor.e-dani.com/homelab/gh-token-refresher": {
+      "sha256:9fb389b9bc65981e90f36975d00ce34811ee7f364fae5544a9d3e1739be8c994": {
+        "comprimido": 70571867,
+        "descomprimido": 205687296
+      }
+    },
+    "harbor.e-dani.com/homelab/gliner2-extract": {
+      "sha256:3f2f8951ca7debffdd00da04e0e1e921e8649a6f4f0e7ccc92148ed9c6977343": {
+        "comprimido": 369485413,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (369485413 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/ha-dashboard": {
+      "sha256:6ae7dc0395c00b1ac802b40e5bcf60ce90280404467177a57c74978a00a4ee7a": {
+        "comprimido": 65382854,
+        "descomprimido": 189596672
+      }
+    },
+    "harbor.e-dani.com/homelab/hermes-agent": {
+      "sha256:8a90eb12329f5927c69241c035eb077dc781d6ff2c56e5b787f7415b4a615ca3": {
+        "comprimido": 1122224498,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (1122224498 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/horarios-alphalink": {
+      "sha256:9cef91e94cdc6d3ae9747cca59e35b5c62edd9a68335bd0522087fd857b8bcda": {
+        "comprimido": 64445744,
+        "descomprimido": 189107712
+      }
+    },
+    "harbor.e-dani.com/homelab/inmobiliarias-proposal": {
+      "sha256:1dbf19022a1edee9c7e1a0ef9bcf46614652ee51bb2a8cbe86812492d5ea0db1": {
+        "comprimido": 61233920,
+        "descomprimido": 172813312
+      }
+    },
+    "harbor.e-dani.com/homelab/jarvis-alexa": {
+      "sha256:90dc28816c2465d45346804a8920207d7b31cf6ffc1f915b15f5f043bbbc4f41": {
+        "comprimido": 85476664,
+        "descomprimido": 235696640
+      }
+    },
+    "harbor.e-dani.com/homelab/jarvis-backend": {
+      "sha256:e043882f51acb66569ac1a1e6ccc99764dcafce0de12bebe77c6aa6f8e2d245b": {
+        "comprimido": 409246441,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (409246441 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/k8s-analisis-pocharlies": {
+      "sha256:2c8fb4d6a27edf2f1c4b81430baea29f56cd19455e08a8572662ef871fae6dc1": {
+        "comprimido": 78747456,
+        "descomprimido": 302716928
+      }
+    },
+    "harbor.e-dani.com/homelab/k8s-skills-catalog-pocharlies": {
+      "sha256:f16a770ed7f22d495131f0b1d9d480cfa2b317fe6132c2cc7ed0291ccdafa10f": {
+        "comprimido": 184763848,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (184763848 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/krea2-trainer-gb10": {
+      "sha256:a10a418cde8af3ebc5a42e74084ac1fe1a3e3fbe845d3582bb6bead522dd61bb": {
+        "comprimido": 11202221912,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (11202221912 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/libreplay-web": {
+      "sha256:67aa4d19c387e72b665f6884ae609fec771913609cf938f226eae74214bb035c": {
+        "comprimido": 160040954,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (160040954 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/litellm": {
+      "sha256:627b3f4616eb5ab560f223855b8bdbbf5650e948fc64904f986298802f81de27": {
+        "comprimido": 403717357,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (403717357 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/mcp-stdio-bridge": {
+      "sha256:ae99bbee66d1c0a13f5569b0e722b22a3da50c1d52b9149b136c2a412fec0c2e": {
+        "comprimido": 149889668,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (149889668 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/mcp-stdio-pool-bridge": {
+      "sha256:0958a31d43bc56549360bcb4855c44a22f8c7c9f8bde28673d17cfa0a31160fb": {
+        "comprimido": 164065072,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (164065072 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/nova": {
+      "sha256:24b02aa1df7d1fd3d55868a7782c213d6726ad8c00dc17e1da34d51cc699c7be": {
+        "comprimido": 130233605,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (130233605 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/nova-avatar": {
+      "sha256:e4745183defcb5282d2bda367b17035311413365eaadb4a7edbb404261c65cfc": {
+        "comprimido": 4560230997,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (4560230997 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/objectstore-edge": {
+      "sha256:a7ff08f6514be881cb4dd9413774d5ba7249bbc9484c85108ae587926740f747": {
+        "comprimido": 77563257,
+        "descomprimido": 199366656
+      }
+    },
+    "harbor.e-dani.com/homelab/oficinas": {
+      "sha256:00a9490703989dfacc7ea90c3f42552df50c1f3a5aff77f1e8a88d8bb47a318d": {
+        "comprimido": 73361104,
+        "descomprimido": 167346688
+      }
+    },
+    "harbor.e-dani.com/homelab/partcrafter-api": {
+      "sha256:d726c297d037d465af0b80437dcd6ee18b3a0defdf699cd5da505c0a11997811": {
+        "comprimido": 11979248246,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (11979248246 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/paseo-atlantic": {
+      "sha256:2e12feda5fa569afe762a88cf17c1e9faf4683c44a4e81d2edf707cd69a76fc3": {
+        "comprimido": 606225031,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (606225031 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/photos-mcp": {
+      "sha256:be616b8f207313a953485bb8d96b152a186d5c20c1bacfcf1bf86c278e673e5b": {
+        "comprimido": 80470821,
+        "descomprimido": 232536064
+      }
+    },
+    "harbor.e-dani.com/homelab/picqer-mcp": {
+      "sha256:159e17e0e02efca201825c16c4cd87dc8659c51b1d1b2d973b1a3ac19f5d9dc5": {
+        "comprimido": 72463271,
+        "descomprimido": 150628352
+      }
+    },
+    "harbor.e-dani.com/homelab/playwright-mcp-chrome": {
+      "sha256:140bd27b29cb8cd737c62f01b226bae36310151433853b736af793398aaf0f96": {
+        "comprimido": 664828710,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (664828710 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/serpientetool-backend": {
+      "sha256:6acc83d3aa0558a26a59e32b51031868dc3719fa3475f048c630090a56753c76": {
+        "comprimido": 58252752,
+        "descomprimido": 167115264
+      }
+    },
+    "harbor.e-dani.com/homelab/serpientetool-frontend": {
+      "sha256:7b1ffb3ea663cc72e96983c794de8111d6d7201705aa6a62cfe4f6b89b1551a1": {
+        "comprimido": 20984022,
+        "descomprimido": 49382400
+      }
+    },
+    "harbor.e-dani.com/homelab/shared-rabbitmq": {
+      "sha256:3cd4d34c77457d5dd125bf7c070617132117b84237539c472bec612adbcd0275": {
+        "comprimido": 114497904,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (114497904 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-admin-mcp": {
+      "sha256:279dc760ac30308cd5dbc290903612bbd7bcfbe16ab95fe91adc258b72ca0d55": {
+        "comprimido": 72530679,
+        "descomprimido": 211391488
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-affiliate-app": {
+      "sha256:736369a54ffedf8b1b1c99bc6b983c9cfbfd7ed9daac32dab6b9bf955be64ebc": {
+        "comprimido": 217067572,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (217067572 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-back-in-stock": {
+      "sha256:0571359832530a9d44e4a62e4b91514fc721bb923962c28540c1894b596104ca": {
+        "comprimido": 216872542,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (216872542 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-back-in-stock-worker-email": {
+      "sha256:f8b14b917ed7516db929b9be51955527194775628cb296e457cd50f1baf89d84": {
+        "comprimido": 107973694,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (107973694 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-back-in-stock-worker-whatsapp": {
+      "sha256:7a86159a305b90d080caf3be35b8190fe01f5d051904abf1d0e75564c0534217": {
+        "comprimido": 106285983,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (106285983 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-bundle-app": {
+      "sha256:a6d66a963dae5a023690c7708bbbe97220203b1468460102e83afead7d0973b0": {
+        "comprimido": 179507530,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (179507530 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-collections-tree-app": {
+      "sha256:e459dc329757dcc979ff8737395084c4b1924b9e961a35ecf6567cfb87499e3a": {
+        "comprimido": 152499025,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (152499025 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-sii-app": {
+      "sha256:94cf0c2917020b309007c1272b26d89826f0ea519f9766d42120b980d7be56b0": {
+        "comprimido": 224710631,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (224710631 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-sync-app": {
+      "sha256:e920667f6e58063cd380e5bf4182763ccc71ebb176b568554a93f8d73284770e": {
+        "comprimido": 79928226,
+        "descomprimido": 216424448
+      }
+    },
+    "harbor.e-dani.com/homelab/shopify-translation-app": {
+      "sha256:8fdf4e2af6148c5b8db0f4ec0c9323dea0838af6b7d622c2ef84f4e9973fb7c5": {
+        "comprimido": 174040899,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (174040899 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmbooks-aeat-browser": {
+      "sha256:410544e059d4e97749ddf9000d982f6fc3538af67fb61ccb94fc866758173877": {
+        "comprimido": 1180232847,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (1180232847 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmbooks-backend": {
+      "sha256:2a9a544405fdebb82e9af196e831da6c45a305019e8b087fd9a7ac9bcaf7d84c": {
+        "comprimido": 326669914,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (326669914 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmbooks-ui": {
+      "sha256:185a905652bedc670afb3aaf9df6a8fb3cdb5d882718b5f5a46d72a7323909fb": {
+        "comprimido": 117946601,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (117946601 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-correos-adapter": {
+      "sha256:f6b6d36e33f1bfc93b69ee9d64b88141251c0954faff1962ffa5a2bd218a89dd": {
+        "comprimido": 64580466,
+        "descomprimido": 210370048
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-correos-express-adapter": {
+      "sha256:a567c84c42ba67a66902b43dcfe85b5d497ae8302e7cec6b8c0c48efca39d16e": {
+        "comprimido": 69253763,
+        "descomprimido": 231451136
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-event-gateway": {
+      "sha256:11cd68c9b4b3cf1b799ea4091406aee175d0561c7d380740043e26d1d96af228": {
+        "comprimido": 62333420,
+        "descomprimido": 194691584
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-event-projector": {
+      "sha256:ea61a69a4c94352bff4a676b5e8607a74742a340c70b01b0d78c89ca7c868c0a": {
+        "comprimido": 60375769,
+        "descomprimido": 186221568
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-label-storage": {
+      "sha256:e2ea9101a6e1adf6106ba68e7eaeb6f32203e6ced9b9157eb4c8d6f04ef82991": {
+        "comprimido": 60129768,
+        "descomprimido": {
+          "sin_dato": "crane export fallo tras 2 intentos"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-notification-dispatcher": {
+      "sha256:1d2fec9c2040bdd47583ecbdec77689851a24ad07c5ebc716463241330a1cd8c": {
+        "comprimido": 60337814,
+        "descomprimido": 186108416
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-ops-edit-hold-reconciler": {
+      "sha256:2ead6df95c9e28ce8fc166d6d094896af9e0bb45ff9252ee38ced506e50b6cf5": {
+        "comprimido": 57589257,
+        "descomprimido": 173029376
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-outbox-relay": {
+      "sha256:0c5d6e8fe28b184f9b7e6a6a84fefb7daa66109f005063dc951cd75a1bec3429": {
+        "comprimido": 60390312,
+        "descomprimido": 186312704
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-pickup-point-reminder": {
+      "sha256:69f21de34a93fa1216ecb3af30272126779e882bba58c9282c5dd2183b9e0e87": {
+        "comprimido": 57572654,
+        "descomprimido": 172964352
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-routing-service": {
+      "sha256:79416243cbd93c73883a3fde104a6a956b4ec62db36f70fdcd40761ab44eef0c": {
+        "comprimido": 62185113,
+        "descomprimido": 194037760
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-saga-launcher": {
+      "sha256:239022c28b85bf22cb264ab3bd32155d6aa76b4ff2291469157a8b92a16cc950": {
+        "comprimido": 60475360,
+        "descomprimido": 186755584
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-shopify-app": {
+      "sha256:6063b9fbbc6e86e122de08a2c945a398bfa94bb7bb2b2cd43a93502f0d6f7153": {
+        "comprimido": 69803085,
+        "descomprimido": 228661760
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-shopify-fulfillment-service": {
+      "sha256:efa23016817761506a006e0cf1cd5b6097b66dd318813ecef742fe77ea1d8c6f": {
+        "comprimido": 62506799,
+        "descomprimido": 195588096
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-synapse-janitor": {
+      "sha256:30d7619eab5d24f1a28e0c8d2037d19c0c742ec8bad0f63f320eb518e6fd9135": {
+        "comprimido": 60181357,
+        "descomprimido": 185534976
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-synapse-workflow-registrar": {
+      "sha256:6f07872edcce1dd7536d3775619042fa72320e6e4cc818d4daa556552bff9852": {
+        "comprimido": 57506203,
+        "descomprimido": 168483840
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-telegram-optin-ingest": {
+      "sha256:9542301acf89150fd128545d1db56cf98569e4fe07dbb2d96318da0c5428fcea": {
+        "comprimido": 60003305,
+        "descomprimido": 184345600
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-tracking-ingestion": {
+      "sha256:735aa54c07adb5d2ce5c3be0c2b5195e2d66537cdb6e292a3ebdcc16ab7cf9d8": {
+        "comprimido": 60457627,
+        "descomprimido": 186584064
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-tracking-poll-scheduler": {
+      "sha256:168edebec203116e88a050f913439a71a6983f134e444b2e5429805f7ee3644d": {
+        "comprimido": 57551167,
+        "descomprimido": 172819968
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-ups-adapter": {
+      "sha256:5a91e31cf950be0c84cf5f2574d6fd28693ceb42e4578dbfec5005aeb05c19c8": {
+        "comprimido": 69395832,
+        "descomprimido": 232483840
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-labels-whatsapp-optin-ingest": {
+      "sha256:e06737506ee55b232236b38808ce6b03363fb27114a319463b5376c05e06e18e": {
+        "comprimido": 59998998,
+        "descomprimido": 184329728
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-picker": {
+      "sha256:be23ccda5c68326bdde7ffe3cb4e1c5b390d690f9052801be81b989cb06f9063": {
+        "comprimido": 83509286,
+        "descomprimido": 306995712
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshop-serial-numbers": {
+      "sha256:8c60bbc1b0a328d0cae6a009047e71366e672b95024b923f7f03adb6219e7948": {
+        "comprimido": 198238476,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (198238476 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/skirmshopshopifyapp": {
+      "sha256:f37f7db9113d9ee8ba2a341aeda8bf6a975315eb5de18ad43c586e9c9e6ba1b5": {
+        "comprimido": 234998119,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (234998119 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/stt-mcp": {
+      "sha256:70fc15d5469841024212b40b9ab3070767c6d52f17ef974e1dd20c2eea52f10f": {
+        "comprimido": 72452375,
+        "descomprimido": 150557184
+      }
+    },
+    "harbor.e-dani.com/homelab/stt-turbo": {
+      "sha256:8e0f999168c872e2c3be6ad36c10eb4cb9416693fc3a4cbadaf5d869c9f348c2": {
+        "comprimido": 2058613203,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (2058613203 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/synapse": {
+      "sha256:f0b872c3cc99c6ed2c53d4675a226dc438a3cff66626bd4aef84259d27f16acb": {
+        "comprimido": 586376123,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (586376123 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/synapse-document-intake": {
+      "sha256:af4698cc0430b234be2b67e1bc3efff860c7e06a17fae61e2061a07e2367f3f6": {
+        "comprimido": 231629255,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (231629255 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/tesla-control-mcp": {
+      "sha256:53849f4d67c499b40e159b0996bd9614db988f5bf99aad32f1508c45c19c773a": {
+        "comprimido": 72778708,
+        "descomprimido": 216227328
+      }
+    },
+    "harbor.e-dani.com/homelab/teslamate-mcp": {
+      "sha256:5a2a83638eec30fb94309ab2cec9df66e7cbaeb8563bc7beceaa7796de5e056b": {
+        "comprimido": 78119923,
+        "descomprimido": 165821952
+      }
+    },
+    "harbor.e-dani.com/homelab/tomorrowland-app": {
+      "sha256:5beb7af1733423d2a0ab4d4522855bda211da8108935786f85823a3de36a2725": {
+        "comprimido": 183069549,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (183069549 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/trellis2-api": {
+      "sha256:2ec49e23ad22a3246eb0ca082e57c1bef2a9725cb0b10888b61122671c8b86aa": {
+        "comprimido": 23208716840,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (23208716840 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/update-watch-forker": {
+      "sha256:614cc374e2b6add3844b208f06fe3f9fa0f2b03d7989e1035253e66a59a7d36a": {
+        "comprimido": 380350542,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (380350542 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/uriel-poster": {
+      "sha256:642bf151b7a62081c8adceafe6f913eb5350ccaf57fd00f8a39d4d283e4a41aa": {
+        "comprimido": 554582919,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (554582919 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/uriel-proposal-chat": {
+      "sha256:1f51cdf39f6481df5fee73cf6070bc0e90e2d024cb7cf4196f6c38164c9fdcef": {
+        "comprimido": 59115593,
+        "descomprimido": 169049088
+      }
+    },
+    "harbor.e-dani.com/homelab/uriel-proposal-site": {
+      "sha256:0cfcffe0df4111bf6137c02ac7e925d14260c98f26ad2d44516fa47945bd4067": {
+        "comprimido": 32391869,
+        "descomprimido": 65623040
+      }
+    },
+    "harbor.e-dani.com/homelab/valkey-master-labeler": {
+      "sha256:8f4cf4f3ae1c1631475bdd888ccf9c2a44c4eeffb14b87261ec7cf4f6c5d4309": {
+        "comprimido": 77060571,
+        "descomprimido": 237493760
+      }
+    },
+    "harbor.e-dani.com/homelab/videovigilancia": {
+      "sha256:901d01a2387693c65c145b0aecab865bab71025c07f67a903ee1fa77c1492cf1": {
+        "comprimido": 27971914,
+        "descomprimido": 69596160
+      }
+    },
+    "harbor.e-dani.com/homelab/web-edani": {
+      "sha256:560109ebc3237441b8b45b8d159a13298e5fb814855f2b1b7ed172fe2083bfbe": {
+        "comprimido": 33820675,
+        "descomprimido": 72677376
+      }
+    },
+    "harbor.e-dani.com/homelab/weight-resolver": {
+      "sha256:b9ccb82a4d7d047690a5a5ff179086424c8c9574ce18930f3a8d1325d894a150": {
+        "comprimido": 398822037,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (398822037 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-correo-bridge": {
+      "sha256:d3db7f7b7e4dfb355adc39b5ebb3f558cdca0176df8fbdf5cecc37c2eb9ba457": {
+        "comprimido": 175201245,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (175201245 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-instagram-connector": {
+      "sha256:4c388afc8d3dc6c77afb01fc2b920f442b4eaacc05321de415e775496dcbe762": {
+        "comprimido": 177383943,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (177383943 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-mcp-server": {
+      "sha256:9ea708f3798c5fe69fbf986064cc6eba7b358eb51ee8db1f440c51a83b3835d2": {
+        "comprimido": 218356843,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (218356843 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-sauvage-verificacion": {
+      "sha256:58c55fa7456b514004fa958f86da6d67ff1a2c6dfb3619bd0075ec827c5ad634": {
+        "comprimido": 317089687,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (317089687 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-telegram-connector": {
+      "sha256:b81bbc6b514da5c46ae68c234af5b939d8efe046efcddcb7921160ce316cc2a3": {
+        "comprimido": 186454151,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (186454151 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-telegram-sync": {
+      "sha256:ee38739842662eedb7f5a05d0c8829ae5e7e26a55c209f2c31df4d191d24cc9e": {
+        "comprimido": 203488932,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (203488932 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-whatsapp-app": {
+      "sha256:4278e4cefe65f37e1e709a2f2bd993fc8c04b9d2ccaaf13649f54c0346cd19bc": {
+        "comprimido": 114129968,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (114129968 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-whatsapp-connector": {
+      "sha256:b6fe5bd409028b409d479d1dd25cf964d2c4a850ce16398980b64e9904175e29": {
+        "comprimido": 217125703,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (217125703 bytes comprimidos)"
+        }
+      }
+    },
+    "harbor.e-dani.com/homelab/whatsappmcp-whatsapp-synapse-bridge": {
+      "sha256:07000db79888620a801b3707ce32d8bfb41d2afb7b66a306b56bf306f1c290e5": {
+        "comprimido": 173293647,
+        "descomprimido": {
+          "sin_dato": "omitido por tamano (173293647 bytes comprimidos)"
+        }
+      }
+    }
+  }
+}

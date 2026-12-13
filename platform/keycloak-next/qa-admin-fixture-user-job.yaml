@@ -1,0 +1,181 @@
+# SC-7504 (dentro de DGX-1950): fixture humano de QA para la guarda
+# ESCRITURA_CLUSTER del panel — qa-admin@e-dani.com en el grupo /edani-admins,
+# el único grupo que esa guarda admite (en el borde, vía el JWT de sso-chain, y
+# en el backend). Sin esta membresía las rutas de escritura (POST /api/cron/run,
+# /api/connectors/restart/{name}) responden 403 a cualquier cuenta de prueba:
+# hoy qa-con-rol@e-dani.com recibe 403, y con este fixture debe recibir 200.
+# Es lo que permite validar DGX-1950 en producción y no solo contra el realm
+# falso de los contratos.
+#
+# El hook (scripts/qa-admin-fixture-user.sh) es hermano de
+# skirmbooks-qa-fixture-user.sh (SKIRM-494) y agentgateway-write-fixture-user.sh
+# (OWU-28-g): CREAR el usuario (el id lo genera Keycloak; se resuelve por
+# username exacto), re-aplicar la contraseña en cada sync (Keycloak ==
+# 1Password, SC-1635/SC-1645) y conceder la membresía de grupo por PUT. La
+# contraseña llega a kcadm solo por el entorno KC_CLI_PASSWORD de una llamada:
+# nunca argv, nunca stdout.
+#
+# La contraseña vive SOLO en 1Password (vault k8s-pocharlies, ítem
+# keycloak-next-qa-admin, campo password), creado por security antes del merge
+# (precedente keycloak-next-qa, SKIRM-494); la trae el ExternalSecret de abajo
+# (patrón skirmbooks-qa-fixture-user-credentials). Sin el ítem, el
+# ExternalSecret queda en error y el Job falla: es repara-ya (force-sync), no
+# rotación.
+#
+# El grupo /edani-admins NO se crea aquí: es un hecho del realm que ya existe
+# (lo referencian los allowed_groups de los oauth2-proxy). El Job corre en el
+# PostSync de la MISMA sync que declara el principal en PRINCIPALS.md y
+# ROLES.yaml, así que no hay ventana de drift para keycloak-role-drift.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: qa-admin-fixture-user-credentials
+  namespace: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: qa-admin-fixture-user
+spec:
+  refreshInterval: 24h
+  # Kyverno policy externalsecret-onepassword-onchange lo exige: OnChange no
+  # vuelve a leer el proveedor al reiniciar ESO (cuota de 1000 lecturas/día).
+  refreshPolicy: OnChange
+  secretStoreRef:
+    name: onepassword
+    kind: ClusterSecretStore
+  target:
+    name: qa-admin-fixture-user-credentials
+    creationPolicy: Owner
+    deletionPolicy: Retain
+  data:
+    - secretKey: FIXTURE_PASSWORD
+      remoteRef:
+        # 1Password key convention: <item>/<field label> in vault k8s-pocharlies.
+        key: keycloak-next-qa-admin/password
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-qa-admin-fixture-user
+  namespace: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: qa-admin-fixture-user
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    # Wave 25: same wave as the sibling fixture hooks — the three own disjoint
+    # facts, and /edani-admins is a realm fact no wave-21 manifest mints.
+    argocd.argoproj.io/sync-wave: "25"
+spec:
+  backoffLimit: 1
+  # A handful of kcadm calls (resolve/create user, groups, password, one
+  # membership write, post-reads). Same production-safe margin as the sibling
+  # fixture reconcilers.
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keycloak
+        app.kubernetes.io/component: qa-admin-fixture-user
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: reconcile-qa-admin-fixture-user
+          image: quay.io/keycloak/keycloak:26.6.2@sha256:f9ba7b2af90db8dc749a57ca9aedca51e840cb9224441ab546a968da941da900
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/opt/bootstrap/qa-admin-fixture-user.sh"]
+          envFrom:
+            - secretRef:
+                name: keycloak-bootstrap
+          env:
+            - name: MODE
+              value: ensure
+            - name: KEYCLOAK_URL
+              value: http://keycloak.keycloak.svc.cluster.local
+            - name: REALM
+              value: edani
+            - name: USERNAME
+              value: qa-admin@e-dani.com
+            - name: USER_GROUP
+              value: /edani-admins
+            # La contraseña llega por el Secret del ExternalSecret de arriba;
+            # el hook la pasa a kcadm solo por el entorno de una llamada
+            # (KC_CLI_PASSWORD), nunca por argv ni stdout.
+            - name: FIXTURE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: qa-admin-fixture-user-credentials
+                  key: FIXTURE_PASSWORD
+            - name: HOME
+              value: /tmp
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: "2"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: bootstrap
+              mountPath: /opt/bootstrap
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: keycloak-qa-admin-fixture-user
+            defaultMode: 0555
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak-qa-admin-fixture-user-egress
+  namespace: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: qa-admin-fixture-user
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: qa-admin-fixture-user
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53

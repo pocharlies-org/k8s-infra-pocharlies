@@ -233,6 +233,11 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
         self.assertIn('CLIENT_SECRET="${CHAT_AGENTGATEWAY_CLIENT_SECRET:-}"', script)
         self.assertIn("unsupported immutable client", script)
         self.assertIn("ROLE_NAMES is immutable", script)
+        # SC-2029/SC-7662: the reviewed extra holders of write:social/:
+        # workspace are an immutable constant here, in parity with the
+        # domain-roles allowlist (empty since the secretarias retired).
+        self.assertIn("REVIEWED_EXTRA_HOLDERS is immutable", script)
+        self.assertIn('EXPECTED_REVIEWED_EXTRA_HOLDERS=""', script)
         self.assertIn("serviceAccountsEnabled=true", script)
         self.assertIn("standardFlowEnabled=false", script)
         self.assertIn("directAccessGrantsEnabled=false", script)
@@ -243,7 +248,10 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
         self.assertIn("oidc-audience-mapper", LIB.read_text())
         self.assertIn('"clients/${CLIENT_UUID}/scope-mappings/realm"', script)
         self.assertIn("ensure_role_scope_mapping", script)
-        self.assertIn('"roles/$1/users" -q first=0 -q max=2', script)
+        # SC-2029: the users bound is the reviewed-holder count plus two (the
+        # reviewed set widened beyond the single service account); groups
+        # stay bounded at two because zero are allowed.
+        self.assertIn('"roles/$1/users" -q first=0 -q max="${bound}"', script)
         self.assertIn('"roles/$1/groups" -q first=0 -q max=2', script)
         self.assertIn("assert_reviewed_write_roles", script)
         self.assertIn("verify_minted_claims", script)
@@ -306,6 +314,26 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
         self.assertIn("agentgateway-write:media has an unauthorized user", result.stderr)
         self.assertFalse(any(c.startswith("add-roles") for c in calls))
 
+    def test_ensure_succeeds_after_the_secretaria_holders_retired(self):
+        # SC-7662 (10-12-2026): the four Hermes secretaria extra holders of
+        # write:social/:workspace were retired with the Hermes profiles, so
+        # the reviewed extra set is empty and a clean state reconciles.
+        humans = []
+        result, calls, _ = _run("ensure", _state(client=_existing_client(), humans=humans))
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertFalse(any(c.startswith("add-roles") for c in calls))
+
+    def test_ensure_fails_when_an_unreviewed_principal_holds_the_social_role(self):
+        # SC-2029: tolerating the reviewed secretarias must not open the role
+        # to anyone else — any other extra holder still fails, before any
+        # mutation.
+        humans = [{"username": "service-account-somebody-else",
+                   "roles": ["agentgateway-write:social"]}]
+        result, calls, _ = _run("ensure", _state(client=_existing_client(), humans=humans))
+        self.assertEqual(1, result.returncode)
+        self.assertIn("agentgateway-write:social has an unauthorized user", result.stderr)
+        self.assertFalse(any(c.startswith("add-roles") for c in calls))
+
     def test_shared_read_role_tolerates_other_holders(self):
         # SC-699: agentgateway-read:studio is shared — agentgateway-mcp and
         # openclaw hold it too, and its holder allowlist is owned by
@@ -356,6 +384,23 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
             self.assertIn(role, state["roles"])
         self.assertEqual({}, state["clients"])
 
+    def test_rollback_succeeds_after_the_secretaria_holders_retired(self):
+        # SC-7662: the reviewed extra set is empty; rollback deletes only the
+        # chat client and its own service account.
+        humans = []
+        result, _, state = _run("rollback", _state(client=_existing_client(), humans=humans),
+                                {"CHAT_AGENTGATEWAY_CLIENT_SECRET": ""})
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"client_present":false,"roles_retained":true', result.stdout)
+
+    def test_rollback_fails_on_an_unreviewed_holder_left_behind(self):
+        humans = [{"username": "service-account-somebody-else",
+                   "roles": ["agentgateway-write:social"]}]
+        result, _, _ = _run("rollback", _state(client=_existing_client(), humans=humans),
+                            {"CHAT_AGENTGATEWAY_CLIENT_SECRET": ""})
+        self.assertEqual(1, result.returncode)
+        self.assertIn("agentgateway-write:social still has an unreviewed mapping", result.stderr)
+
     def test_immutable_client_roles_and_secret_are_enforced_before_any_call(self):
         result, calls, _ = _run("ensure", _state(), {"CLIENT_ID": "chat-agentgateway-2"})
         self.assertEqual(1, result.returncode)
@@ -399,8 +444,8 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
     def test_domain_roles_hook_allowlists_exactly_this_service_account(self):
         script = (BASE / "scripts" / "agentgateway-domain-roles.sh").read_text()
         job = (BASE / "agentgateway-domain-roles-job.yaml").read_text()
-        self.assertIn('EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway"', script)
-        self.assertIn("value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway", job)
+        self.assertIn('EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"', script)
+        self.assertIn("value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian", job)
 
     def test_kustomization_excludes_manual_rollback(self):
         kustomization = (BASE / "kustomization.yaml").read_text()

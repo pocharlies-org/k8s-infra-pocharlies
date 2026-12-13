@@ -15,15 +15,16 @@ class KeycloakAgentGatewayDomainRolesContractTest(unittest.TestCase):
         script = (BASE / "scripts" / "agentgateway-domain-roles.sh").read_text()
         expected = {
             "synapse", "media", "picqer", "skirmshop-plugins", "shopify",
-            "social", "workspace", "gsc", "offers", "sauvage", "hermes",
-            "dgx-control",
+            "social", "workspace", "gsc", "sauvage", "hermes",
+            "dgx-control", "workspace-envio", "workspace-borrador", "alphalink",
+            "hindsight-tienda", "nova", "atlassian-nova",
         }
         for domain in expected:
             self.assertIn(f"agentgateway-write:{domain}", script)
         self.assertIn("ROLE_NAMES is immutable", script)
         self.assertIn("ALLOWED_SERVICE_ACCOUNTS is immutable", script)
         self.assertIn(
-            'EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway"',
+            'EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"',
             script,
         )
         self.assertIn('roles/${role}/users', script)
@@ -72,6 +73,7 @@ class KeycloakAgentGatewayDomainRolesContractTest(unittest.TestCase):
                   esac
                 fi
                 [ "$1 $2" = "create roles" ] && exit 0
+                [ "$1" = "delete-roles" ] && exit 0
                 exit 99
             """))
             kcadm.chmod(0o755)
@@ -92,25 +94,103 @@ class KeycloakAgentGatewayDomainRolesContractTest(unittest.TestCase):
             )
             return result, log.read_text().splitlines()
 
-    def test_reconciler_creates_exactly_twelve_roles_without_assigning_them(self):
+    def test_reconciler_creates_exactly_eighteen_roles_without_assigning_them(self):
         result, calls = self._run_reconciler()
         self.assertEqual(0, result.returncode, result.stderr)
         creations = [call for call in calls if call.startswith("create roles ")]
-        self.assertEqual(12, len(creations))
+        self.assertEqual(18, len(creations))
         self.assertTrue(any("-s name=agentgateway-write:dgx-control " in call for call in creations))
-        self.assertIn('"roles":12,"created":12,"human_assigned":false,"service_account_grants":0', result.stdout)
+        # INFRA-676: the two Gmail send/draft roles are created like the rest.
+        self.assertTrue(any("-s name=agentgateway-write:workspace-envio " in call for call in creations))
+        self.assertTrue(any("-s name=agentgateway-write:workspace-borrador " in call for call in creations))
+        # DGX-1218: the case executor's scoped role, same family.
+        self.assertTrue(any("-s name=agentgateway-write:correo-ejecutor " in call for call in creations))
+        # INFRA-1224/INFRA-1234: the literal route role of /nova, same family.
+        self.assertTrue(any("-s name=agentgateway-write:nova " in call for call in creations))
+        # INFRA-1493: the scoped write role of nova-atlassian, same family.
+        self.assertTrue(any("-s name=agentgateway-write:atlassian-nova " in call for call in creations))
+        self.assertIn('"roles":18,"created":18,"human_assigned":false,"service_account_grants":0', result.stdout)
         self.assertFalse(any("add-roles" in call for call in calls))
 
     def test_reconciler_is_idempotent_when_the_roles_exist(self):
         result, calls = self._run_reconciler(existing=True)
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertFalse(any(call.startswith("create roles ") for call in calls))
-        self.assertIn('"roles":12,"created":0,"human_assigned":false,"service_account_grants":0', result.stdout)
+        self.assertIn('"roles":18,"created":0,"human_assigned":false,"service_account_grants":0', result.stdout)
+
+    def test_workspace_envio_is_inert_after_sc7662(self):
+        # SC-7662 (10-12-2026) retired hermes-enviar with the Hermes enviar
+        # plugin: the role stays declared and created but has no reviewed
+        # holder, so any holder fails the reconcile.
+        for holders in ("service-account-hermes-enviar", "service-account-chat-agentgateway",
+                        "me@e-dani.com"):
+            result, _ = self._run_reconciler({"roles/agentgateway-write:workspace-envio/users": holders})
+            self.assertEqual(1, result.returncode, holders)
+            self.assertIn("agentgateway-write:workspace-envio is assigned to", result.stderr)
+
+    def test_hermes_enviar_does_not_hold_any_other_domain_role(self):
+        # The allowlist is per role, not per client.
+        for role in ("workspace", "workspace-borrador", "social", "media"):
+            result, _ = self._run_reconciler({
+                f"roles/agentgateway-write:{role}/users": "service-account-hermes-enviar",
+            })
+            self.assertEqual(1, result.returncode, role)
+            self.assertIn(f"agentgateway-write:{role} is assigned to", result.stderr)
+
+    def test_workspace_borrador_is_inert_after_sc7662(self):
+        # SC-7662 retired secretaria-skirmshop: the draft-only role keeps no
+        # reviewed holder; any holder fails the reconcile.
+        for holder in ("service-account-hermes-secretaria-skirmshop", "service-account-chat-agentgateway"):
+            result, _ = self._run_reconciler({
+                "roles/agentgateway-write:workspace-borrador/users": holder,
+            })
+            self.assertEqual(1, result.returncode, holder)
+            self.assertIn("agentgateway-write:workspace-borrador is assigned to", result.stderr)
+
+    def test_nova_is_held_by_exactly_the_shared_session_plane_sa(self):
+        # INFRA-1224/INFRA-1234: /nova gates on the literal role (the global
+        # write does not pass it), so its one reviewed holder is the shared
+        # service account of the Claude-session plane. The grant and the
+        # client scope ride agentgateway-read-grants.sh; this hook creates the
+        # role and tolerates exactly this holder. The chat identity, a
+        # secretaria or a human still fail the reconcile.
+        result, _ = self._run_reconciler({
+            "roles/agentgateway-write:nova/users": "service-account-agentgateway-mcp",
+        })
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"human_assigned":false,"service_account_grants":1', result.stdout)
+        for holder in ("service-account-chat-agentgateway", "service-account-hermes-secretaria",
+                       "me@e-dani.com"):
+            result, _ = self._run_reconciler({
+                "roles/agentgateway-write:nova/users": holder,
+            })
+            self.assertEqual(1, result.returncode, holder)
+            self.assertIn("agentgateway-write:nova is assigned to an unauthorized user", result.stderr)
+
+    def test_atlassian_nova_is_held_by_exactly_the_nova_atlassian_sa(self):
+        # INFRA-1493 (verdict amending condition 1 of INFRA-1396): the scoped
+        # write role of nova-atlassian (three Jira tools on /atlassian). Its
+        # one reviewed holder is the dedicated client's service account; the
+        # grant and the client scope ride hindsight-reader-client.sh (wave 24)
+        # and this hook creates the role and tolerates exactly this holder.
+        # The shared plane's SA, the chat identity or a human fail it.
+        result, _ = self._run_reconciler({
+            "roles/agentgateway-write:atlassian-nova/users": "service-account-nova-atlassian",
+        })
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn('"human_assigned":false,"service_account_grants":1', result.stdout)
+        for holder in ("service-account-agentgateway-mcp", "service-account-chat-agentgateway",
+                       "me@e-dani.com"):
+            result, _ = self._run_reconciler({
+                "roles/agentgateway-write:atlassian-nova/users": holder,
+            })
+            self.assertEqual(1, result.returncode, holder)
+            self.assertIn("agentgateway-write:atlassian-nova is assigned to an unauthorized user", result.stderr)
 
     def test_dgx_control_write_is_inert_nobody_may_hold_it(self):
         # INFRA-249: created without grantees; any holder, even the reviewed chat
-        # identity, fails the reconcile, so the three dgx-control write tools
-        # stay fail-closed until a dedicated client and map entry are reviewed.
+        # identity, fails the reconcile, so the gated dgx-control write tool
+        # stays fail-closed until a dedicated client and map entry are reviewed.
         script = (BASE / "scripts" / "agentgateway-domain-roles.sh").read_text()
         self.assertNotIn("agentgateway-write:dgx-control=", script)
         result, _ = self._run_reconciler({
@@ -118,6 +198,32 @@ class KeycloakAgentGatewayDomainRolesContractTest(unittest.TestCase):
         })
         self.assertEqual(1, result.returncode)
         self.assertIn("agentgateway-write:dgx-control is assigned to a user; dedicated-client rollout is not ready", result.stderr)
+
+    def test_alphalink_write_is_inert_and_revoked_from_the_shared_sa(self):
+        # SC-2726: /alphalink accepts the plain write (dual rule, /gsc pattern),
+        # so the shared gateway SA must NOT hold the domain role: the reconciler
+        # revokes it if the realm has it. Any other holder still fails.
+        script = (BASE / "scripts" / "agentgateway-domain-roles.sh").read_text()
+        allowed_lines = [ln for ln in script.splitlines()
+                         if ln.startswith("ALLOWED_SERVICE_ACCOUNTS=")
+                         or ln.startswith("EXPECTED_ALLOWED_SERVICE_ACCOUNTS=")]
+        self.assertTrue(allowed_lines)
+        for ln in allowed_lines:
+            self.assertNotIn("agentgateway-write:alphalink", ln)
+        result, calls = self._run_reconciler({
+            "roles/agentgateway-write:alphalink/users": "service-account-agentgateway-mcp",
+        })
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertIn("delete-roles --config /tmp/kcadm-domain-roles.config -r edani "
+                      "--role-name agentgateway-write:alphalink "
+                      "--user service-account-agentgateway-mcp", calls)
+        self.assertIn('"human_assigned":false,"service_account_grants":0,"grants_revoked":1', result.stdout)
+        result, _ = self._run_reconciler({
+            "roles/agentgateway-write:alphalink/users": "service-account-chat-agentgateway",
+        })
+        self.assertEqual(1, result.returncode)
+        self.assertIn("agentgateway-write:alphalink is assigned to a user; "
+                      "dedicated-client rollout is not ready", result.stderr)
 
     def test_reconciler_tolerates_only_the_reviewed_chat_service_account(self):
         # Contract v2: the chat identity is reviewed on six domains, so the hook
@@ -176,7 +282,7 @@ class KeycloakAgentGatewayDomainRolesContractTest(unittest.TestCase):
         self.assertIn('capabilities: { drop: ["ALL"] }', manifest)
         self.assertIn("quay.io/keycloak/keycloak:26.6.2@sha256:", manifest)
         self.assertIn("app.kubernetes.io/component: agentgateway-domain-roles", manifest)
-        self.assertIn("value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway", manifest)
+        self.assertIn("value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian", manifest)
         self.assertNotIn("0.0.0.0/0", manifest)
 
     def test_kustomize_owns_job_and_script(self):

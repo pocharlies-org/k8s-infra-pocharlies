@@ -1,17 +1,19 @@
-"""dgx.app.pagos.v1 (aditivo 04-10-2026): el ClusterSecretStore kubernetes que da a Hermes los
-secretos HMAC del dashboard de pagos, y su RBAC mínimo.
+"""El ClusterSecretStore kubernetes `kubernetes-control-nexus-pagos` y su RBAC mínimo: los secretos HMAC
+de la alerta urgente del dashboard, que viven en `control-nexus` y genera in-cluster el ESO del
+dashboard (nunca 1Password):
 
-El plugin `confirmar-pago` (k8s-openclaw-qwen36-pocharlies) firma sus rutas de máquina con DOS
-secretos que vive en `control-nexus`, generados in-cluster por el ESO del dashboard (nunca por
-1Password):
+  - `dgx-dashboard-alertas-hermes`    → POST /api/alertas (DGX-1628: la alerta urgente de Hermes)
+  - `dgx-dashboard-alertas-notificaciones` → POST /api/alertas con la clase `notificaciones`
+    (DGX-1999: el dispatch de notificaciones de chats, que vive en el ns `whatsapp-mcp`)
 
-  - `dgx-dashboard-pagos` (general)   → GET /esperar y POST /resultado
-  - `dgx-dashboard-pagos-decision`    → SOLO POST /decision (veredicto del architect sobre
-    dgx-infra#961: la secretaria, que recibe el general por pago-alerta, no puede autoaprobarse)
+SC-7652 (09-12-2026): fuera `dgx-dashboard-pagos` y `dgx-dashboard-pagos-decision`, que solo leía el plugin
+`confirmar-pago` de Hermes, retirado con la secretaría.
 
 Este test fija el alcance, que es lo que hace segura la apertura: `get` exacto y nada más, esos
-dos nombres y ningún otro Secret, y una sola identidad (la SA del store). Un `list`/`watch`, un
-resourceNames suelto o una segunda SA vinculada son escándalo.
+nombres y ningún otro Secret, una sola identidad (la SA del store) y que SOLO los ns `hermes` y
+`whatsapp-mcp` puedan nombrar el store (whatsapp-mcp solo consume el secreto de notificaciones).
+Un `list`/`watch`, un resourceNames suelto, una segunda SA vinculada o un store sin `conditions`
+son escándalo.
 """
 import pathlib
 import unittest
@@ -23,7 +25,7 @@ STORE = ROOT / "platform" / "external-secrets" / "cluster-secret-store-control-n
 KUSTOMIZATION = ROOT / "kustomization.yaml"
 
 SA = "eso-control-nexus-pagos-reader"
-SECRETS = ["dgx-dashboard-pagos", "dgx-dashboard-pagos-decision"]
+SECRETS = ["dgx-dashboard-alertas-hermes", "dgx-dashboard-alertas-notificaciones"]
 
 
 def _docs():
@@ -46,14 +48,21 @@ class PagosHermesReaderContract(unittest.TestCase):
         self.assertEqual(k["server"]["caProvider"], {"type": "ConfigMap", "name": "kube-root-ca.crt",
                                                      "namespace": "control-nexus", "key": "ca.crt"})
 
-    def test_role_solo_get_sobre_los_dos_secretos_y_nada_mas(self):
+    def test_el_store_solo_lo_pueden_nombrar_los_ns_listados(self):
+        """Condición 3 de security en DGX-1628 (comentario 54304): un ClusterSecretStore sin
+        `conditions` lo puede nombrar un ExternalSecret de cualquier namespace. Desde DGX-1999
+        entran dos: `hermes` y `whatsapp-mcp` (el dispatch de notificaciones de chats)."""
+        (store,) = _kind("ClusterSecretStore")
+        self.assertEqual(store["spec"]["conditions"], [{"namespaces": ["hermes", "whatsapp-mcp"]}])
+
+    def test_role_solo_get_sobre_los_secretos_de_alertas_y_nada_mas(self):
         (role,) = _kind("Role")
         self.assertEqual(role["metadata"]["namespace"], "control-nexus")
         secretos = [r for r in role["rules"] if r.get("resources") == ["secrets"]]
         self.assertEqual(len(secretos), 1)
         (regla,) = secretos
         self.assertEqual(regla["verbs"], ["get"])                       # ni list, ni watch, ni create
-        self.assertEqual(sorted(regla["resourceNames"]), sorted(SECRETS))  # solo estos dos
+        self.assertEqual(sorted(regla["resourceNames"]), sorted(SECRETS))  # solo estos
         self.assertEqual(regla["apiGroups"], [""])
         demas = [r for r in role["rules"] if r.get("resources") != ["secrets"]]
         self.assertEqual([(r["apiGroups"], r["resources"], r["verbs"]) for r in demas],

@@ -1,0 +1,23 @@
+# user: system:serviceaccount:kube-system:replicaset-controller
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allow-tenant-decision-pod
+  namespace: hindsight
+  labels:
+    app: hindsight-decision
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: ReplicaSet
+    name: allow-tenant-decision-pod-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: ubuntu
+  containers:
+  - name: c
+    image: x
+    resources:
+      limits:
+        nvidia.com/gpu: '1'

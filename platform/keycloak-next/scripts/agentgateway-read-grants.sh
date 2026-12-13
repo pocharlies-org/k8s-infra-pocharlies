@@ -13,12 +13,12 @@ umask 077
 # INFRA-45 (INFRA-23 H3) extends the matrix: the agentgateway-mcp client's
 # role scope carries agentgateway-write explicitly and the client's
 # fullScopeAllowed is owned as false. The flip is fail-closed in this order:
-# map write into the scope, verify the measured exact 25 (the reviewed 22 plus
+# map write into the scope, verify the measured exact 27 (the reviewed 24 plus
 # the three flattened defaults, which pass the scope filter while the flag is
 # still true) BEFORE touching the flag, only then set it false, and re-verify
-# the exact 22 travel through the client role scope alone. If the post-flip
+# the exact 24 travel through the client role scope alone. If the post-flip
 # token is off-matrix the flag is AUTO-RESTORED to true (read-back plus a
-# confirmation mint of the exact 25) before the hook aborts: the flip is the
+# confirmation mint of the exact 27) before the hook aborts: the flip is the
 # live step and the service account moves ~9465 requests per 4h (measured
 # baseline 2026-09-12), so an abort must not leave its token broken. MODE
 # fullscope-rollback is the emergency inverse (manual Job, excluded from
@@ -37,6 +37,23 @@ umask 077
 # owned by jarvis-echo-client.sh (wave 24); same rule as SC-699: this hook
 # only asserts the extra holder is reviewed, and never resolves the jarvis
 # client (a wave-20 hook must not depend on a wave-24 client existing).
+#
+# INFRA-1245 (2026-11-10, security verdict INFRA-1248): the holder ALLOWLIST
+# widens to three of the five read-only identities of Nova (the voice agent,
+# ns nova), each holding exactly one shared route role:
+# service-account-nova-hindsight-tienda on agentgateway-read:hindsight-tienda,
+# service-account-nova-hindsight-claude-personal on
+# agentgateway-read:hindsight-claude-personal and service-account-nova-atlassian
+# on agentgateway-read:atlassian. Their grants and client scope mappings are
+# owned by hindsight-reader-client.sh (wave 24, one PostSync Job per client);
+# same rule as SC-699/INFRA-477: this hook only asserts the extra holders are
+# reviewed and never resolves the Nova clients. The other two Nova identities
+# ride roles that are NOT in this matrix: the holder set of hindsight-personal
+# belongs to the wave-25 hook (agentgateway-hindsight-personal-grants; this
+# hook only grants and scopes it for the shared SA since SC-6113, see
+# PERSONAL_READ_ROLE_NAME) and
+# hindsight-cloudblue has no holder-set reconciler at all (INFRA-974 left it
+# out of the matrix on purpose; declared in ROLES.yaml).
 
 MODE="${MODE:-ensure}"
 KEYCLOAK_URL="${KEYCLOAK_URL:-http://keycloak.keycloak.svc.cluster.local}"
@@ -45,13 +62,98 @@ CLIENT_ID="${CLIENT_ID:-agentgateway-mcp}"
 OPENCLAW_CLIENT_ID="${OPENCLAW_CLIENT_ID:-openclaw-readonly-agentgateway}"
 AGENTGATEWAY_AUDIENCE="${AGENTGATEWAY_AUDIENCE:-mcp.lan.e-dani.com}"
 WRITE_ROLE_NAME="${WRITE_ROLE_NAME:-agentgateway-write}"
+# INFRA-1224/INFRA-1234 (2026-11-09, veredicto security INFRA-1234): el rol de ruta
+# literal de /nova viaja en el plano compartido (el gate de la ruta no acepta el write
+# global; k8s-agentgateway-pocharlies#272). El rol lo CREA agentgateway-domain-roles.sh
+# (wave 19); este hook lo concede al SA compartido y lo mapea en el client scope, como
+# hizo INFRA-45 con agentgateway-write.
+NOVA_WRITE_ROLE_NAME="${NOVA_WRITE_ROLE_NAME:-agentgateway-write:nova}"
+# SC-6113 (2026-11-20, decision of Dani, owner of the bank `personal`: «el personal
+# quiero que se pueda consultar» — every Claude session reads claude-personal AND
+# personal): the route role of /hindsight-personal rides the shared plane. The SA
+# is the one the auth-proxy (127.0.0.1:8790) of the Claude CLI sessions in paseo-0
+# and company-0 uses; until now /hindsight-personal answered it 403. Like
+# agentgateway-write:nova, this hook grants it to the shared SA, maps it into the
+# client scope (fullScopeAllowed=false: without the mapping the grant does not
+# travel) and pins it in the exact minted token. The role itself is owned by the
+# catalog (created by security in SC-4051) and its COMPLETE holder set by
+# agentgateway-hindsight-personal-grants.sh (wave 25), where the shared SA is a
+# reviewed holder; that is why it stays out of READ_ROLE_NAMES (no creation, no
+# exclusivity check here, no deletion on rollback). Exact agentgateway-mcp
+# token with the flag off since then: agentgateway-write + the 27 reads +
+# agentgateway-write:nova + this role = 30; grants owned here = 29.
+PERSONAL_READ_ROLE_NAME="${PERSONAL_READ_ROLE_NAME:-agentgateway-read:hindsight-personal}"
 OPENCLAW_BASE_ROLE="${OPENCLAW_BASE_ROLE:-cto-office-send}"
 KCADM="${KCADM:-/opt/keycloak/bin/kcadm.sh}"
 ADMIN_CONFIG=/tmp/kcadm-read-grants-admin.config
 CLIENT_CONFIG=/tmp/kcadm-read-grants-client.config
 
-READ_ROLE_NAMES="${READ_ROLE_NAMES:-agentgateway-read:analytics,agentgateway-read:atlassian,agentgateway-read:brain,agentgateway-read:dgx-control,agentgateway-read:gsc,agentgateway-read:image,agentgateway-read:merchant,agentgateway-read:offers,agentgateway-read:picqer,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skirmshop-plugins,agentgateway-read:social,agentgateway-read:stt,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-sre,agentgateway-read:synapse-tools,agentgateway-read:tts,agentgateway-read:weight,agentgateway-read:workspace}"
-OPENCLAW_READ_ROLE_NAMES="${OPENCLAW_READ_ROLE_NAMES:-agentgateway-read:gsc,agentgateway-read:offers,agentgateway-read:skirmshop-plugins,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-tools}"
+# INFRA-380 (2026-10-13): + agentgateway-read:plaud (route /plaud, Plaud's
+# official MCP — PII transcripts). Holders: exactly the two of agentgateway-
+# read:gsc (agentgateway-mcp plane + openclaw-readonly). The read matrix is
+# 22 roles since then: reviewed MCP token set 23 (write + 22 reads), exact 27
+# with the three flattened defaults while fullScopeAllowed is true; openclaw
+# carries seven read roles, eight with cto-office-send.
+# INFRA-974 (2026-10-23): + agentgateway-read:hindsight-tienda (route
+# /hindsight-tienda, Hindsight bank `tienda` — k8s-agentgateway-pocharlies#216,
+# INFRA-942; exact 15-read contract mcp.hindsight.reads, read-only by design,
+# the bank is fixed by the backend URL path). The mapping had been applied by
+# hand on 2026-10-22; the live consumer is the shared MCP plane itself
+# (service-account-agentgateway-mcp measured 26 requests to /hindsight-tienda
+# in 4.5 h on 2026-10-23 — the role is the route gate, so removing it would
+# 403 every harness agent). Security ruling INFRA-974: the tienda bank is the
+# store catalogue with no provider restriction, so it may travel in the shared
+# plane. agentgateway-read:hindsight-cloudblue stays OUT of this matrix on
+# purpose (CloudBlue content may only go to Anthropic/local identities; its
+# sole holder is the dedicated service-account-agentgateway-mac-cb, declared
+# in ROLES.yaml). The read matrix is 24 roles since then: reviewed MCP token
+# set 25 (write + 24 reads).
+# SC-3508 (2026-10-28): + agentgateway-read:skills (route /skills, the skills
+# catalogue MCP of SC-1779: skill_search and skill_load; skill_propose also
+# needs agentgateway-write). Holder: service-account-agentgateway-mcp only, as
+# alphalink. The read matrix is 25 roles since then: reviewed MCP token set 26
+# (write + 25 reads).
+# SC-4051 (2026-11-02): + agentgateway-read:hindsight-claude-personal (route
+# /hindsight-claude-personal — k8s-agentgateway-pocharlies#246, SC-4050; Hindsight
+# bank `claude-personal`, contract mcp.hindsight.reads, read-only by design, bank
+# fixed by the backend URL path). Security ruling SC-4051: the bank is the memory
+# of the Claude sessions of the machine plane, and its consumers ARE the Claude
+# sessions (shared SA), so it may travel in the shared plane. The PERSONAL bank
+# was kept out of the shared plane by the same verdict; SC-6113 (Dani, 20-11-2026)
+# reverses that for this SA only — see PERSONAL_READ_ROLE_NAME below. It is
+# still NOT in READ_ROLE_NAMES: this hook neither creates it, nor checks its
+# holder set, nor deletes it on rollback (all three belong to the catalog and to
+# the wave-25 hook agentgateway-hindsight-personal-grants). The read matrix is
+# 27 roles since then: reviewed MCP token set 28 (write + 27 reads).
+# SC-4304 (2026-11-02): + agentgateway-read:hindsight-codigo (route
+# /hindsight-codigo — k8s-agentgateway-pocharlies#248; Hindsight bank `codigo`:
+# the source code of the company's registry repos, one document per file,
+# synced daily by the hindsight-codigo CronJob of k8s-hindsight-pocharlies with
+# secret barriers at ingest (excluded paths + gitleaks: any finding leaves the
+# file out); contract mcp.hindsight.reads, read-only by design, bank fixed by
+# the backend URL path). Security ruling SC-4304: not a personal bank — it is
+# company source code that already passed gitleaks, and its consumers are the
+# sessions of the shared plane (precedent hindsight-claude-personal), so it
+# rides the shared SA.
+# INFRA-402 (2026-11-02): + agentgateway-read:photos (route /photos, the AI
+# photo manager of epic INFRA-379 — k8s-agentgateway-pocharlies#247; five
+# immutable tools, contract mcp.photos.tools in the gateway registry and
+# mcp.photos.* in k8s-photos-mcp-pocharlies/CONTRACTS.yaml). Holder:
+# service-account-agentgateway-mcp only, as alphalink/merchant. The delete gate
+# is NOT this role: photos_delete only PROPOSES without the human role
+# photos-confirm-delete (owned by
+# photos-confirm-delete-grant-daniel.sh, wave 25 — never in this matrix, which
+# is grants to the shared plane). The read matrix is 28 roles since then
+# (26 + SC-4304's hindsight-codigo + INFRA-402's photos): reviewed MCP token
+# set 29 (write + 28 reads); SC-4304 F3: + hindsight-shopify-contenido (editorial only): 29 reads, token set 30.
+# SC-5492 (2026-11-15): - agentgateway-read:brain (brain-mcp retired, /brain answers 404; status removed in
+# ROLES.yaml, security deletes the realm role after the merge): 28 reads, token set 29.
+# SC-6964 (2026-11-29): + agentgateway-read:hindsight-arquitectura (route /hindsight-arquitectura —
+# k8s-agentgateway-pocharlies#313; Hindsight bank `arquitectura`: the architecture of every project, fed by the
+# hindsight-codigo Job; contract mcp.hindsight.reads, read-only). Same ruling as hindsight-codigo: company
+# knowledge, not a personal bank, consumed by the shared-plane sessions, so it rides the shared SA.
+READ_ROLE_NAMES="${READ_ROLE_NAMES:-agentgateway-read:alphalink,agentgateway-read:analytics,agentgateway-read:atlassian,agentgateway-read:dgx-control,agentgateway-read:gsc,agentgateway-read:hindsight-arquitectura,agentgateway-read:hindsight-claude-personal,agentgateway-read:hindsight-codigo,agentgateway-read:hindsight-shopify-contenido,agentgateway-read:hindsight-tienda,agentgateway-read:image,agentgateway-read:merchant,agentgateway-read:photos,agentgateway-read:picqer,agentgateway-read:plaud,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skills,agentgateway-read:skirmshop-plugins,agentgateway-read:social,agentgateway-read:stt,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-sre,agentgateway-read:synapse-tools,agentgateway-read:tts,agentgateway-read:weight,agentgateway-read:workspace}"
+OPENCLAW_READ_ROLE_NAMES="${OPENCLAW_READ_ROLE_NAMES:-agentgateway-read:gsc,agentgateway-read:plaud,agentgateway-read:skirmshop-plugins,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-tools}"
 # SC-699 (2026-09-26): chat-agentgateway holds the shared route role
 # agentgateway-read:studio so its auth-proxy sidecar can pass the /studio
 # route gate (INFRA-143, measured 403 by qa on 2026-09-26). This reconciler
@@ -73,36 +175,126 @@ CHAT_SA_USERNAME="service-account-chat-agentgateway"
 JARVIS_READ_ROLE_NAMES="${JARVIS_READ_ROLE_NAMES:-agentgateway-read:workspace}"
 EXPECTED_JARVIS_READ_ROLE_NAMES="agentgateway-read:workspace"
 JARVIS_SA_USERNAME="service-account-jarvis-echo"
-EXPECTED_READ_ROLE_NAMES="agentgateway-read:analytics,agentgateway-read:atlassian,agentgateway-read:brain,agentgateway-read:dgx-control,agentgateway-read:gsc,agentgateway-read:image,agentgateway-read:merchant,agentgateway-read:offers,agentgateway-read:picqer,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skirmshop-plugins,agentgateway-read:social,agentgateway-read:stt,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-sre,agentgateway-read:synapse-tools,agentgateway-read:tts,agentgateway-read:weight,agentgateway-read:workspace"
-EXPECTED_OPENCLAW_READ_ROLE_NAMES="agentgateway-read:gsc,agentgateway-read:offers,agentgateway-read:skirmshop-plugins,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-tools"
+# SC-2005 (2026-10-07; the five Hermes secretaria holders were retired on
+# 10-12-2026 in SC-7662 with the Hermes profiles): the holder ALLOWLIST widens
+# to the atlassian-mcp-probe service account (SC-1834, H4 de SC-1728: the
+# health probe of the Atlassian plane, holder of agentgateway-read:atlassian
+# for the /atlassian-probe route; contract in k8s-agentgateway CONTRACTS.yaml,
+# Deployment in k8s-observability-pocharlies). Same rule as SC-699/INFRA-477:
+# this hook only asserts the extra holders are reviewed and never resolves
+# their clients.
+PROBE_READ_ROLE_NAMES="${PROBE_READ_ROLE_NAMES:-agentgateway-read:atlassian}"
+EXPECTED_PROBE_READ_ROLE_NAMES="agentgateway-read:atlassian"
+PROBE_SA_USERNAME="service-account-atlassian-mcp-probe"
+# DGX-1218 (PR-2 de DGX-1209): the two identities of the Postia case agent are
+# reviewed holders. correo-agente-lectura holds exactly the read roles of the
+# agent's profiles (five since SC-5492 dropped brain) and no write role;
+# correo-ejecutor holds agentgateway-read:shopify-admin, which /shopify-admin
+# requires before its agentgateway-write:correo-ejecutor rules apply. Same rule
+# as INFRA-676: grants and client scope are owned by correo-agente-client.sh
+# (wave 24) and the clients are never resolved here.
+CORREO_LECTURA_READ_ROLE_NAMES="${CORREO_LECTURA_READ_ROLE_NAMES:-agentgateway-read:picqer,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skirmshop-plugins,agentgateway-read:workspace}"
+EXPECTED_CORREO_LECTURA_READ_ROLE_NAMES="agentgateway-read:picqer,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skirmshop-plugins,agentgateway-read:workspace"
+CORREO_LECTURA_SA_USERNAME="service-account-correo-agente-lectura"
+CORREO_EJECUTOR_READ_ROLE_NAMES="${CORREO_EJECUTOR_READ_ROLE_NAMES:-agentgateway-read:shopify-admin}"
+EXPECTED_CORREO_EJECUTOR_READ_ROLE_NAMES="agentgateway-read:shopify-admin"
+CORREO_EJECUTOR_SA_USERNAME="service-account-correo-ejecutor"
+# SC-1282: the analysis platform (SC-2951/SC-2956) reads /atlassian, /social
+# and /synapse. The grants were made by security in SC-2967 (admin API, outside
+# this reconciler); the holder lands in the reviewed allowlist so the catalog
+# and the matrix stay in parity (precedent SC-1834 probe).
+ANALISIS_READ_ROLE_NAMES="${ANALISIS_READ_ROLE_NAMES:-agentgateway-read:atlassian,agentgateway-read:social,agentgateway-read:synapse}"
+EXPECTED_ANALISIS_READ_ROLE_NAMES="agentgateway-read:atlassian,agentgateway-read:social,agentgateway-read:synapse"
+ANALISIS_SA_USERNAME="service-account-analisis"
+# SC-3805 (2026-10-31): the two human holders of the shared route role
+# agentgateway-read:social — Daniel (me@e-dani.com) and Leila
+# (lays84.mv@gmail.com). The grants were made by the SC-705/SC-1144 P1
+# prerequisite C4 session on 2026-10-30 (admin API, outside this reconciler —
+# a human grant is never re-issued by this hook, precedent SC-1282 analisis);
+# the holders land in the reviewed allowlist so the catalog and the matrix
+# stay in parity and the exclusivity guard accepts them on the next sync
+# instead of failing the whole PostSync closed.
+HUMANOS_READ_ROLE_NAMES="${HUMANOS_READ_ROLE_NAMES:-agentgateway-read:social}"
+EXPECTED_HUMANOS_READ_ROLE_NAMES="agentgateway-read:social"
+HUMANOS_USERNAMES="me@e-dani.com,lays84.mv@gmail.com"
+# INFRA-1180 (2026-11-05, Request de la sesión tech-lead de INFRA-403): the
+# human holder of the shared route role agentgateway-read:photos — Daniel
+# (me@e-dani.com), the user of the native app photos-ios: its Authorization
+# Code + PKCE token on the public client photos-app must carry the /photos
+# route role (the delete gate adds photos-confirm-delete, owned by
+# photos-confirm-delete-grant-daniel.sh). The grant is applied by
+# photos-app-client.sh (sync-wave 25) — this hook never re-issues a human
+# grant (SC-3805 precedent); the holder lands in the reviewed allowlist so
+# the catalog and the matrix stay in parity and the exclusivity guard accepts
+# him on the next sync instead of failing the whole PostSync closed.
+PHOTOS_HUMAN_READ_ROLE_NAMES="${PHOTOS_HUMAN_READ_ROLE_NAMES:-agentgateway-read:photos}"
+EXPECTED_PHOTOS_HUMAN_READ_ROLE_NAMES="agentgateway-read:photos"
+PHOTOS_HUMAN_USERNAMES="me@e-dani.com"
+# SC-6969 (2026-11-30, veredicto de security): el segundo humano revisado de
+# agentgateway-read:photos — qa-sso-test, usuario de prueba de QA de la app
+# nativa photos-ios (INFRA-1522, PR #624): la concesión la aplica
+# photos-read-grant-qa.sh (sync-wave 25) y está declarada en ROLES.yaml y
+# PRINCIPALS.md, pero este guard no la admitía y abortaba el PostSync entero
+# desde el sync que la aplicó (de ahí que ensure_sa_grants no corriera y
+# agentgateway-read:hindsight-arquitectura quedara sin conceder). Mismo patrón
+# INFRA-1180/SC-3805: el guard solo ensancha el allowlist de titulares, nunca
+# re-emite una concesión humana.
+PHOTOS_QA_READ_ROLE_NAMES="${PHOTOS_QA_READ_ROLE_NAMES:-agentgateway-read:photos}"
+EXPECTED_PHOTOS_QA_READ_ROLE_NAMES="agentgateway-read:photos"
+PHOTOS_QA_USERNAME="qa-sso-test"
+# INFRA-1189 (2026-11-05, Request de la sesión tech-lead de INFRA-218): the
+# read-only fixture of the AgentGateway write-role smoke
+# (scripts/smoke-write-role.sh in k8s-agentgateway-pocharlies, C7 of epic
+# INFRA-218). Its OPERATOR_TOKEN must hold exactly the reads the smoke's route
+# gates demand — /social and /workspace — and nothing from the write family;
+# no principal of the realm had that shape (every holder of both reads also
+# holds a write). Same rule as INFRA-676/DGX-1218: this reconciler only widens
+# the HOLDER ALLOWLIST; the grants and the client scope are owned by
+# agentgateway-smoke-operator-client.sh (sync-wave 24) and the client is never
+# resolved here.
+SMOKE_OPERATOR_READ_ROLE_NAMES="${SMOKE_OPERATOR_READ_ROLE_NAMES:-agentgateway-read:social,agentgateway-read:workspace}"
+EXPECTED_SMOKE_OPERATOR_READ_ROLE_NAMES="agentgateway-read:social,agentgateway-read:workspace"
+SMOKE_OPERATOR_SA_USERNAME="service-account-agentgateway-smoke-operator"
+# INFRA-1245 (2026-11-10, security verdict INFRA-1248): the three Nova holders
+# of shared route roles (grants and client scopes owned by
+# hindsight-reader-client.sh, sync-wave 24). Same rule as INFRA-477: this
+# reconciler only widens the HOLDER ALLOWLIST, one reviewed role per reviewed
+# SA, and the Nova clients are never resolved here.
+NOVA_TIENDA_READ_ROLE_NAMES="${NOVA_TIENDA_READ_ROLE_NAMES:-agentgateway-read:hindsight-tienda}"
+EXPECTED_NOVA_TIENDA_READ_ROLE_NAMES="agentgateway-read:hindsight-tienda"
+NOVA_TIENDA_SA_USERNAME="service-account-nova-hindsight-tienda"
+NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES="${NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES:-agentgateway-read:hindsight-claude-personal}"
+EXPECTED_NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES="agentgateway-read:hindsight-claude-personal"
+NOVA_CLAUDE_PERSONAL_SA_USERNAME="service-account-nova-hindsight-claude-personal"
+NOVA_ATLASSIAN_READ_ROLE_NAMES="${NOVA_ATLASSIAN_READ_ROLE_NAMES:-agentgateway-read:atlassian}"
+EXPECTED_NOVA_ATLASSIAN_READ_ROLE_NAMES="agentgateway-read:atlassian"
+NOVA_ATLASSIAN_SA_USERNAME="service-account-nova-atlassian"
+EXPECTED_READ_ROLE_NAMES="agentgateway-read:alphalink,agentgateway-read:analytics,agentgateway-read:atlassian,agentgateway-read:dgx-control,agentgateway-read:gsc,agentgateway-read:hindsight-arquitectura,agentgateway-read:hindsight-claude-personal,agentgateway-read:hindsight-codigo,agentgateway-read:hindsight-shopify-contenido,agentgateway-read:hindsight-tienda,agentgateway-read:image,agentgateway-read:merchant,agentgateway-read:photos,agentgateway-read:picqer,agentgateway-read:plaud,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skills,agentgateway-read:skirmshop-plugins,agentgateway-read:social,agentgateway-read:stt,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-sre,agentgateway-read:synapse-tools,agentgateway-read:tts,agentgateway-read:weight,agentgateway-read:workspace"
+EXPECTED_OPENCLAW_READ_ROLE_NAMES="agentgateway-read:gsc,agentgateway-read:plaud,agentgateway-read:skirmshop-plugins,agentgateway-read:studio,agentgateway-read:synapse,agentgateway-read:synapse-tools"
 
 # Measured 2026-09-12 (INFRA-44/INFRA-46): while agentgateway-mcp has
 # fullScopeAllowed=true, every realm role effective for its service account
 # passes the token scope filter — including default-roles-edani and the realm
 # roles Keycloak flattens out of that composite (offline_access,
 # uma_authorization) — so the exact expected agentgateway-mcp token set is the
-# reviewed matrix PLUS these three measured defaults (25 total). With
+# reviewed matrix PLUS these three measured defaults (26 total since
+# INFRA-380; 25 at measurement time). With
 # fullScopeAllowed=false the defaults do NOT travel: openclaw-readonly-
 # agentgateway has the flag off, a realm scope-mapping of exactly the reviewed
 # seven, and its minted token measured exactly those seven. After INFRA-45's
-# flip the exact expected agentgateway-mcp set is therefore the reviewed 22.
+# flip the exact expected agentgateway-mcp set is therefore the reviewed 24.
 # Both comparisons stay EXACT, never a subset: a subset check would not detect
 # a role added by an attacker.
 TOKEN_DEFAULT_ROLE_NAMES="default-roles-edani,offline_access,uma_authorization"
 
-cleanup() {
-  rm -f "${ADMIN_CONFIG}" "${CLIENT_CONFIG}"
-}
-trap cleanup EXIT HUP INT TERM
-
-fail() {
-  printf 'ERROR: %s\n' "$*" >&2
-  exit 1
-}
+KCADM_TMP_FILES="${CLIENT_CONFIG}"
+. "${0%/*}/kc-admin-common.sh"
 
 [ "${CLIENT_ID}" = "agentgateway-mcp" ] || fail "CLIENT_ID is immutable"
 [ "${OPENCLAW_CLIENT_ID}" = "openclaw-readonly-agentgateway" ] || fail "OPENCLAW_CLIENT_ID is immutable"
 [ "${WRITE_ROLE_NAME}" = "agentgateway-write" ] || fail "WRITE_ROLE_NAME is immutable"
+[ "${NOVA_WRITE_ROLE_NAME}" = "agentgateway-write:nova" ] || fail "NOVA_WRITE_ROLE_NAME is immutable"
+[ "${PERSONAL_READ_ROLE_NAME}" = "agentgateway-read:hindsight-personal" ] || fail "PERSONAL_READ_ROLE_NAME is immutable"
 [ "${OPENCLAW_BASE_ROLE}" = "cto-office-send" ] || fail "OPENCLAW_BASE_ROLE is immutable"
 [ "${READ_ROLE_NAMES}" = "${EXPECTED_READ_ROLE_NAMES}" ] || \
   fail "READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
@@ -112,38 +304,35 @@ fail() {
   fail "CHAT_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${JARVIS_READ_ROLE_NAMES}" = "${EXPECTED_JARVIS_READ_ROLE_NAMES}" ] || \
   fail "JARVIS_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${PROBE_READ_ROLE_NAMES}" = "${EXPECTED_PROBE_READ_ROLE_NAMES}" ] || \
+  fail "PROBE_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${CORREO_LECTURA_READ_ROLE_NAMES}" = "${EXPECTED_CORREO_LECTURA_READ_ROLE_NAMES}" ] || \
+  fail "CORREO_LECTURA_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${CORREO_EJECUTOR_READ_ROLE_NAMES}" = "${EXPECTED_CORREO_EJECUTOR_READ_ROLE_NAMES}" ] || \
+  fail "CORREO_EJECUTOR_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${ANALISIS_READ_ROLE_NAMES}" = "${EXPECTED_ANALISIS_READ_ROLE_NAMES}" ] || \
+  fail "ANALISIS_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${HUMANOS_READ_ROLE_NAMES}" = "${EXPECTED_HUMANOS_READ_ROLE_NAMES}" ] || \
+  fail "HUMANOS_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${PHOTOS_HUMAN_READ_ROLE_NAMES}" = "${EXPECTED_PHOTOS_HUMAN_READ_ROLE_NAMES}" ] || \
+  fail "PHOTOS_HUMAN_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${PHOTOS_QA_READ_ROLE_NAMES}" = "${EXPECTED_PHOTOS_QA_READ_ROLE_NAMES}" ] || \
+  fail "PHOTOS_QA_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${SMOKE_OPERATOR_READ_ROLE_NAMES}" = "${EXPECTED_SMOKE_OPERATOR_READ_ROLE_NAMES}" ] || \
+  fail "SMOKE_OPERATOR_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${NOVA_TIENDA_READ_ROLE_NAMES}" = "${EXPECTED_NOVA_TIENDA_READ_ROLE_NAMES}" ] || \
+  fail "NOVA_TIENDA_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES}" = "${EXPECTED_NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES}" ] || \
+  fail "NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
+[ "${NOVA_ATLASSIAN_READ_ROLE_NAMES}" = "${EXPECTED_NOVA_ATLASSIAN_READ_ROLE_NAMES}" ] || \
+  fail "NOVA_ATLASSIAN_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 case "${MODE}" in
   ensure|audit|rollback|fullscope-rollback) ;;
   *) fail "MODE must be ensure, audit, rollback, or fullscope-rollback" ;;
 esac
 
-nonempty_lines() { sed '/^[[:space:]]*$/d'; }
-
-line_count() { nonempty_lines | wc -l | tr -d '[:space:]'; }
-
 comma_list_sorted() {
   tr ',' '\n' | sed '/^[[:space:]]*$/d' | sort | tr '\n' ',' | sed 's/,$//'
-}
-
-login_admin() {
-  attempt=1
-  while [ "${attempt}" -le 30 ]; do
-    if "${KCADM}" config credentials \
-      --config "${ADMIN_CONFIG}" \
-      --server "${KEYCLOAK_URL}" \
-      --realm master \
-      --user "${KC_BOOTSTRAP_ADMIN_USERNAME}" \
-      --password "${KC_BOOTSTRAP_ADMIN_PASSWORD}" >/dev/null 2>&1; then
-      return 0
-    fi
-    attempt=$((attempt + 1))
-    sleep 5
-  done
-  fail "Keycloak admin login did not become ready"
-}
-
-kget() {
-  "${KCADM}" get "$@" --config "${ADMIN_CONFIG}" -r "${REALM}"
 }
 
 resolve_client() {
@@ -230,20 +419,73 @@ role_allowed_users() {
   if printf '%s\n' "${JARVIS_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
     printf '%s\n' "${JARVIS_SA_USERNAME}"
   fi
+  # SC-2005/SC-7662: the atlassian-mcp-probe service account (SC-1834).
+  # Held by username constant, never resolved.
+  if printf '%s\n' "${PROBE_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${PROBE_SA_USERNAME}"
+  fi
+  # DGX-1218: same rule for the two case-agent service accounts (granted by
+  # correo-agente-client.sh, wave 24).
+  if printf '%s\n' "${CORREO_LECTURA_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${CORREO_LECTURA_SA_USERNAME}"
+  fi
+  if printf '%s\n' "${CORREO_EJECUTOR_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${CORREO_EJECUTOR_SA_USERNAME}"
+  fi
+  # SC-1282: same rule for the analysis platform service account (granted by
+  # security in SC-2967).
+  if printf '%s\n' "${ANALISIS_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${ANALISIS_SA_USERNAME}"
+  fi
+  # SC-3805: same rule for the two reviewed human holders of
+  # agentgateway-read:social (granted by admin API in the SC-1144 C4 session;
+  # this hook never re-issues a human grant).
+  if printf '%s\n' "${HUMANOS_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${HUMANOS_USERNAMES}" | tr ',' '\n'
+  fi
+  # INFRA-1180: same rule for the reviewed human holder of
+  # agentgateway-read:photos (granted by photos-app-client.sh, wave 25; this
+  # hook never re-issues a human grant).
+  if printf '%s\n' "${PHOTOS_HUMAN_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${PHOTOS_HUMAN_USERNAMES}" | tr ',' '\n'
+  fi
+  # SC-6969: same rule for the reviewed QA human holder of
+  # agentgateway-read:photos (granted by photos-read-grant-qa.sh, wave 25,
+  # INFRA-1522; this hook never re-issues a human grant).
+  if printf '%s\n' "${PHOTOS_QA_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${PHOTOS_QA_USERNAME}"
+  fi
+  # INFRA-1189: same rule for the smoke fixture service account (granted by
+  # agentgateway-smoke-operator-client.sh, wave 24).
+  if printf '%s\n' "${SMOKE_OPERATOR_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${SMOKE_OPERATOR_SA_USERNAME}"
+  fi
+  # INFRA-1245: same rule for the three Nova holders of shared route roles
+  # (granted by hindsight-reader-client.sh, wave 24; verdict INFRA-1248).
+  if printf '%s\n' "${NOVA_TIENDA_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${NOVA_TIENDA_SA_USERNAME}"
+  fi
+  if printf '%s\n' "${NOVA_CLAUDE_PERSONAL_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${NOVA_CLAUDE_PERSONAL_SA_USERNAME}"
+  fi
+  if printf '%s\n' "${NOVA_ATLASSIAN_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
+    printf '%s\n' "${NOVA_ATLASSIAN_SA_USERNAME}"
+  fi
 }
 
 assert_role_exclusivity() {
   role="$1"
   # Bounded role-member endpoints (same idiom as the SRE reconciler): at most
-  # the allowed service accounts, never a group, never a human. The bound is
-  # the widest reviewed holder set plus one — since SC-699 that is three
-  # service accounts on agentgateway-read:studio (agentgateway-mcp, openclaw,
-  # chat-agentgateway; agentgateway-read:workspace is two since INFRA-477:
-  # agentgateway-mcp, jarvis-echo), so max=4 is what makes an extra,
-  # unauthorized holder visible.
-  users="$(kget "roles/${role}/users" -q first=0 -q max=4 \
+  # the allowed holders (service accounts; since SC-3805 also the two reviewed
+  # humans of agentgateway-read:social), never a group. The bound is the
+  # widest reviewed holder set plus one — since SC-7662 that is four
+  # service accounts on agentgateway-read:workspace (agentgateway-mcp,
+  # jarvis-echo, correo-agente-lectura and the smoke fixture), so max=5 is
+  # what makes an extra, unauthorized holder visible (social: three service
+  # accounts plus the two reviewed humans, five).
+  users="$(kget "roles/${role}/users" -q first=0 -q max=5 \
     --fields username --format csv --noquotes | nonempty_lines)"
-  groups="$(kget "roles/${role}/groups" -q first=0 -q max=4 \
+  groups="$(kget "roles/${role}/groups" -q first=0 -q max=9 \
     --fields path --format csv --noquotes | nonempty_lines)"
   [ -z "${groups}" ] || fail "${role} is mapped to a group; group role-mapping is forbidden (SC-44 C6)"
   allowed="$(role_allowed_users "${role}")"
@@ -346,11 +588,11 @@ mcp_wanted_scope() {
   # travelling in tokens once fullScopeAllowed is off. The service account has
   # held the grant since the write-role reconciler; only the mapping was
   # missing (SC-100 defect 6 family).
-  printf '%s,%s' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}"
+  printf '%s,%s,%s,%s' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" "${NOVA_WRITE_ROLE_NAME}" "${PERSONAL_READ_ROLE_NAME}"
 }
 
 mcp_wanted_scope_lines() {
-  printf '%s\n%s\n' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" | tr ',' '\n'
+  printf '%s\n%s\n%s\n%s\n' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" "${NOVA_WRITE_ROLE_NAME}" "${PERSONAL_READ_ROLE_NAME}" | tr ',' '\n'
 }
 
 ensure_client_scopes() {
@@ -369,14 +611,14 @@ verify_client_scopes() {
 }
 
 ensure_sa_grants() {
-  grant_missing_roles "users/${MCP_SA_ID}/role-mappings/realm" "$(grant_names "${MCP_SA_ID}")" "${READ_ROLE_NAMES}"
+  grant_missing_roles "users/${MCP_SA_ID}/role-mappings/realm" "$(grant_names "${MCP_SA_ID}")" "${READ_ROLE_NAMES},${NOVA_WRITE_ROLE_NAME},${PERSONAL_READ_ROLE_NAME}"
   grant_missing_roles "users/${OC_SA_ID}/role-mappings/realm" "$(grant_names "${OC_SA_ID}")" "${OPENCLAW_READ_ROLE_NAMES}"
 }
 
 verify_sa_grants() {
   mcp_grants="$(grant_names "${MCP_SA_ID}")"
-  assert_wanted_mapped "${mcp_grants}" "${READ_ROLE_NAMES}"
-  assert_mapped_within "${mcp_grants}" "$(printf '%s\n%s\n%s\n' default-roles-edani "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" | tr ',' '\n')"
+  assert_wanted_mapped "${mcp_grants}" "${READ_ROLE_NAMES},${NOVA_WRITE_ROLE_NAME},${PERSONAL_READ_ROLE_NAME}"
+  assert_mapped_within "${mcp_grants}" "$(printf '%s\n%s\n%s\n%s\n%s\n' default-roles-edani "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" "${NOVA_WRITE_ROLE_NAME}" "${PERSONAL_READ_ROLE_NAME}" | tr ',' '\n')"
 
   oc_grants="$(grant_names "${OC_SA_ID}")"
   assert_wanted_mapped "${oc_grants}" "${OPENCLAW_READ_ROLE_NAMES}"
@@ -417,17 +659,17 @@ mint_claims() {
 }
 
 mcp_token_expected_on() {
-  # fullScopeAllowed=true: the reviewed 22 plus the three measured defaults,
+  # fullScopeAllowed=true: the reviewed 24 plus the three measured defaults,
   # which pass the scope filter while the flag is on (INFRA-46 measurement).
-  printf '%s\n%s\n%s\n' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" "${TOKEN_DEFAULT_ROLE_NAMES}" \
+  printf '%s\n%s\n%s\n%s\n%s\n' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" "${NOVA_WRITE_ROLE_NAME}" "${PERSONAL_READ_ROLE_NAME}" "${TOKEN_DEFAULT_ROLE_NAMES}" \
     | comma_list_sorted
 }
 
 mcp_token_expected_off() {
   # fullScopeAllowed=false: the defaults do not travel (measured on
-  # openclaw-readonly-agentgateway: exactly its reviewed seven), so the exact
-  # expected set is the reviewed 22 alone.
-  printf '%s\n%s\n' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" | comma_list_sorted
+  # openclaw-readonly-agentgateway: exactly its reviewed set), so the exact
+  # expected set is the reviewed 24 alone.
+  printf '%s\n%s\n%s\n%s\n' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" "${NOVA_WRITE_ROLE_NAME}" "${PERSONAL_READ_ROLE_NAME}" | comma_list_sorted
 }
 
 check_mcp_token() {
@@ -473,7 +715,7 @@ assert_mcp_fullscope_off() {
 auto_restore_fullscope_on() {
   # Emergency inverse of the flip performed by THIS run. The flag restores the
   # live token shape, so it is set first; the restoration is trusted only
-  # after a read-back AND a confirmation mint of the exact 25 (the defaults
+  # after a read-back AND a confirmation mint of the exact 27 (the defaults
   # travel again with the flag on). If even the restore fails, abort loudly
   # for manual intervention — the flag is the last known-good token shape for
   # gateway traffic.
@@ -487,14 +729,14 @@ auto_restore_fullscope_on() {
 
 ensure_fullscope_off() {
   # INFRA-45 fail-closed order: (a) agentgateway-write is already mapped into
-  # the client role scope by ensure_client_scopes; (b) the measured exact 25
-  # (reviewed 22 plus the three defaults, which pass the scope filter while
+  # the client role scope by ensure_client_scopes; (b) the measured exact 27
+  # (reviewed 24 plus the three defaults, which pass the scope filter while
   # the flag is still true) must travel in a minted token BEFORE the flag is
   # touched — this proves the service-account grants are intact; (c) only then
-  # flip; (d) re-verify the exact 22 with the flag off, so the roles
+  # flip; (d) re-verify the exact 24 with the flag off, so the roles
   # demonstrably travel through the client role scope alone. If the post-flip
   # token is off-matrix, the flag is restored to true (read-back plus a
-  # confirmation mint of the exact 25) before aborting: the flip is the live
+  # confirmation mint of the exact 27) before aborting: the flip is the live
   # step and the service account moves ~9465 requests per 4h (measured
   # baseline 2026-09-12), so an abort must not leave its token broken. The
   # flag itself is part of the owned matrix: an idempotent run asserts false
@@ -520,19 +762,19 @@ ensure_fullscope_off() {
   fi
   if [ "${flipped}" = "true" ]; then
     auto_restore_fullscope_on
-    fail "minted ${CLIENT_ID} token after fullScopeAllowed=false is not exactly the reviewed 22; fullScopeAllowed was restored to true and confirmed with the exact 25 — aborting (RUNBOOK section 11)"
+    fail "minted ${CLIENT_ID} token after fullScopeAllowed=false is not exactly the reviewed 24; fullScopeAllowed was restored to true and confirmed with the exact 27 — aborting (RUNBOOK section 11)"
   fi
-  fail "minted ${CLIENT_ID} token with fullScopeAllowed=false is not exactly the reviewed 22 (flag unchanged by this run)"
+  fail "minted ${CLIENT_ID} token with fullScopeAllowed=false is not exactly the reviewed 24 (flag unchanged by this run)"
 }
 
 fullscope_rollback() {
   # Emergency inverse of ensure_fullscope_off (manual Job, RUNBOOK section 11).
   # The flag restores live traffic, so it is set first and verified after.
   # Measured 2026-09-12 (INFRA-46): with fullScopeAllowed=true the three realm
-  # defaults travel again, so the fully intact expected token is the exact 25
-  # (reviewed 22 plus defaults). agentgateway-write is the floor — a grants
+  # defaults travel again, so the fully intact expected token is the exact 27
+  # (reviewed 24 plus defaults). agentgateway-write is the floor — a grants
   # rollback that already removed the read roles leaves write plus the
-  # defaults, which is accepted — and nothing outside the reviewed 22 plus the
+  # defaults, which is accepted — and nothing outside the reviewed 24 plus the
   # three measured defaults may appear.
   "${KCADM}" update "clients/${MCP_UUID}" --config "${ADMIN_CONFIG}" -r "${REALM}" \
     -s fullScopeAllowed=true >/dev/null 2>&1 || \
@@ -554,7 +796,7 @@ fullscope_rollback() {
       fail "minted token is missing the measured realm default ${default_role} while fullScopeAllowed=true"
   done
   assert_mapped_within "$(printf '%s\n' "${actual}" | tr ',' '\n')" \
-    "$(printf '%s\n%s\n%s\n' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" "${TOKEN_DEFAULT_ROLE_NAMES}" | tr ',' '\n')"
+    "$(printf '%s\n%s\n%s\n%s\n%s\n' "${WRITE_ROLE_NAME}" "${READ_ROLE_NAMES}" "${NOVA_WRITE_ROLE_NAME}" "${PERSONAL_READ_ROLE_NAME}" "${TOKEN_DEFAULT_ROLE_NAMES}" | tr ',' '\n')"
   unset claims actual
   printf '{"reconciler":"agentgateway-read-grants","mode":"fullscope-rollback","fullscope_allowed_agentgateway_mcp":true,"tokens_verified":true}\n'
 }
@@ -562,7 +804,7 @@ fullscope_rollback() {
 verify_minted_tokens() {
   # Steady state after INFRA-45: the flag is false (ensure flipped it, or the
   # audit asserted it above), so the exact expected agentgateway-mcp set is
-  # the reviewed 22 — the measured defaults must NOT be in it.
+  # the reviewed 24 — the measured defaults must NOT be in it.
   verify_mcp_token "final" "$(mcp_token_expected_off)"
 
   claims="$(mint_claims "${OC_UUID}" "${OPENCLAW_CLIENT_ID}")"
@@ -572,7 +814,8 @@ verify_minted_tokens() {
   if printf '%s' "${claims}" | grep -Eq '"realm_access"[[:space:]]*:[[:space:]]*\{[^}]*"roles"[[:space:]]*:[[:space:]]*\[[^]]*"'"${WRITE_ROLE_NAME}"'"'; then
     fail "minted read-only token contains ${WRITE_ROLE_NAME}"
   fi
-  # Measured 2026-09-12 (INFRA-44): exactly these seven travel; the realm
+  # Measured 2026-09-12 (INFRA-44): exactly these travel (seven roles then,
+  # eight since INFRA-380); the realm
   # defaults are filtered out by fullScopeAllowed=false. If a future change
   # flips fullScopeAllowed or widens the scope-mapping, the defaults start
   # travelling and this exact comparison must fail closed until re-reviewed.
@@ -589,7 +832,12 @@ rollback_roles() {
   # any member outside the reviewed matrix aborts before the first deletion.
   # The agentgateway-write role, its service-account grant and its client
   # scope mapping are NOT touched here: they predate this reconciler
-  # (write-role job) and are needed while fullScopeAllowed=false. To restore
+  # (write-role job) and are needed while fullScopeAllowed=false. Neither are
+  # the SA grant and scope mapping of agentgateway-read:hindsight-personal
+  # (SC-6113): the role is not in READ_ROLE_NAMES and its holder set belongs to
+  # the wave-25 hook, so withdrawing it is a reviewed change to both hooks
+  # (plus removing the grant and scope mapping), never a side effect of this
+  # rollback. To restore
   # the pre-INFRA-45 flag, run manual/agentgateway-fullscope-rollback-job.yaml
   # (RUNBOOK section 11) — the two Jobs are order-independent.
   old_ifs="${IFS}"
@@ -630,7 +878,7 @@ rollback_roles() {
     IFS=,
   done
   IFS="${old_ifs}"
-  printf '{"reconciler":"agentgateway-read-grants","roles_deleted":21,"present":false}\n'
+  printf '{"reconciler":"agentgateway-read-grants","roles_deleted":28,"present":false}\n'
 }
 
 login_admin
@@ -647,7 +895,7 @@ case "${MODE}" in
     assert_all_roles_exclusive
     ensure_fullscope_off
     verify_minted_tokens
-    printf '{"reconciler":"agentgateway-read-grants","roles":21,"created":%s,"grants_agentgateway_mcp":21,"grants_openclaw_agentgateway":6,"fullscope_allowed":false,"tokens_verified":true}\n' \
+    printf '{"reconciler":"agentgateway-read-grants","roles":28,"created":%s,"grants_agentgateway_mcp":30,"grants_openclaw_agentgateway":6,"fullscope_allowed":false,"tokens_verified":true}\n' \
       "${CREATED_ROLES}"
     ;;
   audit)
@@ -657,7 +905,7 @@ case "${MODE}" in
     verify_sa_grants
     assert_mcp_fullscope_off
     verify_minted_tokens
-    printf '{"reconciler":"agentgateway-read-grants","roles":21,"created":0,"grants_agentgateway_mcp":21,"grants_openclaw_agentgateway":6,"fullscope_allowed":false,"tokens_verified":true}\n'
+    printf '{"reconciler":"agentgateway-read-grants","roles":28,"created":0,"grants_agentgateway_mcp":30,"grants_openclaw_agentgateway":6,"fullscope_allowed":false,"tokens_verified":true}\n'
     ;;
   rollback)
     rollback_roles

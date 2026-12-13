@@ -18,11 +18,9 @@
 # Los e2e SI necesitan el x86, pero solo el :3001 del canario. Eso es lo unico
 # que se abre.
 #
-# ESTO CIERRA LA RUTA DESDE EL CLUSTER, NO EL PUERTO. Desde el resto de la
-# tailnet y la LAN el :19900 sigue respondiendo 200 sin credencial. La via para
-# cerrarlo del todo (ACL de Tailscale, con el impacto ya comprobado) esta en
-# docs/tailscale-acl-19900.md: no se aplico aqui porque la credencial de
-# Tailscale que hay en Vault es de SOLO LECTURA.
+# DGX-1135 (19-10-2026): opencode se retira del x86 y el :19900 deja de escuchar.
+# La policy se queda: el aislamiento del x86 frente a codigo de terceros sigue
+# valiendo para cualquier otro puerto del host.
 #
 # OJO al orden de las reglas de egreso: una policy de egreso es una UNION de
 # permisos, asi que la excepcion del x86 se expresa como un `ipBlock` con
@@ -87,6 +85,29 @@ spec:
         - { protocol: TCP, port: 443 }
         - { protocol: TCP, port: 80 }
 
+    # Harbor por el borde interior del DC (SC-6445). Desde SKIRM-621 el pin de
+    # CoreDNS fija harbor.e-dani.com al Service ClusterIP `traefik-edge-cluster`
+    # (networking/traefik-edge/edge-cluster-service.yaml), y kube-router
+    # comprueba el destino TRAS el DNAT (leccion arc-openclaw): los endpoints son
+    # los pods hostNetwork del DaemonSet del edge, IPs de la tailnet, dentro del
+    # `except 100.64.0.0/10` de arriba. Todo pull de imagen del runner desde
+    # 24-11 00:05Z sale "connection refused" (Plugin e2e de synapse#440). Se
+    # abre SOLO el :443 de los cuatro nodos donde escucha el edge (los endpoints
+    # actuales del Service); no el :6443 del API ni ningun otro puerto, y el
+    # resto de la tailnet sigue aislado. Mismo patron de ipBlock /32 que
+    # arc-hermes-cluster-egress usa para los endpoints del API.
+    - to:
+        - ipBlock:
+            cidr: 100.107.21.89/32    # ks5-cp-1
+        - ipBlock:
+            cidr: 100.71.117.127/32   # ks5-cp-2
+        - ipBlock:
+            cidr: 100.75.189.75/32    # ks5-cp-3
+        - ipBlock:
+            cidr: 100.109.183.9/32    # sauvage
+      ports:
+        - { protocol: TCP, port: 443 }
+
     # Builder remoto canónico de los workflows de imagen. Se abre únicamente
     # el Service de BuildKit dentro de su namespace; no da acceso al resto de
     # servicios privados ni al x86 host.
@@ -121,17 +142,30 @@ metadata:
   annotations:
     e-dani.com/motivo: >-
       DinD necesita Service/Pod CIDRs para Harbor y BuildKit; la allowlist 10/8
-      conserva aislados la tailnet y el :19900 del x86.
+      conserva aislados la tailnet y el :19900 del x86. El runtime de compañía
+      (SC-5299) necesita además SSH al x86: sólo :22 a 100.83.56.98, el :19900
+      sigue cerrado. arc-k8s-atlantic y arc-k8s-sauvage son el mismo pool
+      (`runs-on: arc-k8s` partido por nodo, INFRA-1397), así que llevan lo
+      mismo (SC-5631).
 spec:
   podSelector:
-    matchLabels:
-      actions.github.com/scale-set-name: arc-k8s
+    matchExpressions:
+      - key: actions.github.com/scale-set-name
+        operator: In
+        values: [arc-k8s, arc-k8s-atlantic, arc-k8s-sauvage]
   policyTypes:
     - Egress
   egress:
     - to:
         - ipBlock:
             cidr: 10.0.0.0/8
+    # SSH del runtime de compañía al nodo x86 (SC-5404). Sólo el puerto 22 de
+    # esa IP; el :19900 (RCE sin auth) y el resto de la tailnet siguen fuera.
+    - to:
+        - ipBlock:
+            cidr: 100.83.56.98/32
+      ports:
+        - { protocol: TCP, port: 22 }
 ---
 # `arc-openclaw` no usa DinD, pero kube-router también evalúa su tráfico contra
 # la ClusterIP del Service antes de las reglas namespaceSelector de arriba. Por
@@ -188,3 +222,107 @@ spec:
       ports:
         - { protocol: TCP, port: 8443 }
         - { protocol: TCP, port: 8000 }
+---
+# El pool `arc-hermes` (los runners donde corre Hermes, SC-5299) necesita hablar
+# con la API de Kubernetes: `kubectl annotate application` del drenado. Medido
+# el 12-11-2026 desde un pod con su etiqueta en un namespace con las policies
+# actuales: `kubernetes.default.svc` (10.43.0.1:443) y el endpoint real
+# 100.107.21.89:6443 dan connection refused — kube-router evalúa el destino
+# pre-DNAT (ClusterIP, dentro del except 10/8) y post-DNAT (tailnet, dentro del
+# except 100.64/10), y la excepción namespaceSelector de arc-runners-egress no
+# cubre ninguna de las dos. Es el mismo modo de fallo documentado para
+# `arc-openclaw` arriba, y la misma solución, más estrecha aún: solo el API.
+#
+# No abre Harbor ni BuildKit (Hermes no los usa); si algún día los necesita, se
+# abre entonces su puerto. Los tres /32 son los endpoints actuales del service
+# `kubernetes` (ks5-cp-1/2/3 por tailscale, medidos con
+# `kubectl get endpoints kubernetes -n default`); si un control-plane cambia de
+# IP, esta lista se actualiza con él.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arc-hermes-cluster-egress
+  namespace: arc-runners
+  annotations:
+    e-dani.com/motivo: >-
+      El runtime de Hermes necesita la API de Kubernetes (kubectl annotate);
+      solo el service CIDR en 443 y los tres endpoints reales del API en 6443.
+      El :19900 del x86 sigue cerrado para el pool.
+spec:
+  podSelector:
+    matchLabels:
+      actions.github.com/scale-set-name: arc-hermes
+  policyTypes:
+    - Egress
+  egress:
+    # Destino pre-DNAT: la ClusterIP del service `kubernetes`.
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.0/16
+      ports:
+        - { protocol: TCP, port: 443 }
+    # Destino post-DNAT: los endpoints hostNetwork del API server.
+    - to:
+        - ipBlock:
+            cidr: 100.107.21.89/32
+        - ipBlock:
+            cidr: 100.71.117.127/32
+        - ipBlock:
+            cidr: 100.75.189.75/32
+      ports:
+        - { protocol: TCP, port: 6443 }
+---
+# `arc-manifestguard` (INFRA-1407, P1 de INFRA-1405) lee los CRDs del clúster con el token de su
+# SA para que el guard de manifiestos valide contra ellos: necesita la API, y nada más. Mismo
+# modo de fallo y misma solución que `arc-hermes` y `arc-openclaw` arriba (kube-router evalúa el
+# destino pre-DNAT —ClusterIP, dentro del `except 10/8` de arc-runners-egress— y post-DNAT
+# —tailnet, dentro del `except 100.64/10`—, y la regla namespaceSelector no cubre ninguno).
+#
+# Medido el 16-11-2026 desde un pod con la etiqueta del pool nuevo (imagen del runner, sin
+# token), dos intentos por destino:
+#   https://kubernetes.default.svc/version  -> 401 y 000   (intermitente: el DNAT cae a un
+#                                                    endpoint de tailnet que la baseline bloquea)
+#   https://10.43.0.1:443/version           -> 401 y 000
+#   https://100.107.21.89:6443/version      -> 000 siempre  (el endpoint real, bloqueado)
+# Con la policy (comprobado el mismo día con la etiqueta `arc-hermes`, que ya la tiene):
+#   los tres destinos -> 401 estables (401 = llega al API sin credenciales, que es lo que se
+#   quiere: la ruta abierta, el permiso lo decide el RBAC).
+# Sin esta policy el runner no falla ruidosamente: a veces lee los CRDs y a veces no, que es peor.
+#
+# No abre Harbor ni BuildKit (el guard no construye imágenes: kustomize y kubeconform se bajan
+# de internet, que ya permite arc-runners-egress). Los tres /32 son los endpoints actuales del
+# service `kubernetes` (kubectl get endpoints kubernetes -n default, 16-11-2026); si un
+# control-plane cambia de IP, esta lista se actualiza con él.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arc-manifestguard-cluster-egress
+  namespace: arc-runners
+  annotations:
+    e-dani.com/motivo: >-
+      El runner arc-manifestguard necesita la API de Kubernetes para leer los CRDs (guard de
+      manifiestos, INFRA-1407); solo el service CIDR en 443 y los tres endpoints reales del API
+      en 6443. El :19900 del x86 y el resto de la tailnet siguen cerrados para el pool.
+spec:
+  podSelector:
+    matchLabels:
+      actions.github.com/scale-set-name: arc-manifestguard
+  policyTypes:
+    - Egress
+  egress:
+    # Destino pre-DNAT: la ClusterIP del service `kubernetes`.
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.0/16
+      ports:
+        - { protocol: TCP, port: 443 }
+    # Destino post-DNAT: los endpoints hostNetwork del API server.
+    - to:
+        - ipBlock:
+            cidr: 100.107.21.89/32
+        - ipBlock:
+            cidr: 100.71.117.127/32
+        - ipBlock:
+            cidr: 100.75.189.75/32
+      ports:
+        - { protocol: TCP, port: 6443 }

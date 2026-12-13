@@ -10,6 +10,22 @@
 # or run it now:
 #   kubectl create job -n external-secrets-operator --from=cronjob/onepassword-change-detector onepassword-change-detector-manual-1
 # Red = K8sCronJobFailed (k8s-observability-pocharlies manifests/rules.yaml).
+#
+# INFRA-1552 (ley SC-5617 «events, never polling»): este CronJob ES el adaptador
+# de borde único de una fuente SIN push, no un sondeo a retirar. Verificado
+# 24-11-2026 contra la documentación de 1Password: no existe webhook saliente de
+# cambio de item. La Events Reporting API (developer.1password.com/events-api)
+# es REST de SONDEO con cursor, tier Business y un bearer token aparte de
+# Events Reporting; reporta audit events / item usages, no empuja. Connect / el
+# service account que usa este job tampoco tienen webhook. Por la excepción de
+# SC-5617 («a source that emits nothing enters through ONE edge adapter that
+# reads it»), el que lee la fuente sin push es este job, y nadie más la sondea:
+# ESO consume el force-sync que este job pone. Frecuencia justificada: cada 4 h,
+# 1-2 req/pase (~12/día de la cuota 1000/día de la cuenta); una rotación llega
+# sola en ≤4 h, y lo que no puede esperar usa el force-sync manual de arriba.
+# Cambiar a la Events API seguiría siendo un poll (sin ganancia), exigiría tier
+# Business + token nuevo (security) y no da la versión del item que compara
+# detect.py. Se mantiene tal cual.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -26,10 +42,15 @@ spec:
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
-      # A retry is another vault listing against the daily quota.
+      # A Job retry is another vault listing against the daily quota, so the Job
+      # never restarts: detect.py retries the transient apiserver calls (429/5xx/
+      # timeout, INFRA-1123) in-process, which costs no 1Password quota.
       backoffLimit: 0
       activeDeadlineSeconds: 300
-      ttlSecondsAfterFinished: 3600
+      # Keep a finished (failed) Job 24 h so the logs are still there when the
+      # K8sCronJobFailed alert reaches IT (~40 min later); 1 h let them expire
+      # before anyone could read them (SC-3985).
+      ttlSecondsAfterFinished: 86400
       template:
         metadata:
           labels:
@@ -55,9 +76,11 @@ spec:
             - name: list-vault
               image: docker.io/1password/op:2.40.0@sha256:3835e4e0fa5eb0fd9c12672c6ae65530f00789663dca3ea39e5b02eb90cd1b54
               imagePullPolicy: IfNotPresent
-              # op refuses state dirs (config, SingleUserEnvironment) it does not own, and
-              # an emptyDir root is root-owned (group 65532 via fsGroup): create the
-              # dirs as this uid under /work so they are its own.
+              # op only accepts state dirs owned by the image's own user (opuser,
+              # uid 999): as any other uid it fails with "not owned by the current
+              # user" even on dirs it just created. Run this container as 999; the
+              # pod-wide 65532 stays for the python container, which only reads
+              # /work (world-readable files).
               command: ["/bin/sh", "-ec", "mkdir -p /work/home/.config /work/tmp && op item list --vault \"$VAULT\" --format json > /work/items.json"]
               env:
                 - { name: VAULT, value: k8s-pocharlies }
@@ -72,6 +95,8 @@ spec:
                 requests: { cpu: 20m, memory: 64Mi }
                 limits: { cpu: 500m, memory: 256Mi }
               securityContext:
+                runAsUser: 999
+                runAsGroup: 999
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
                 capabilities: { drop: ["ALL"] }
@@ -84,7 +109,7 @@ spec:
               command: ["python3", "/opt/detector/detect.py"]
               env:
                 - { name: ITEMS_FILE, value: /work/items.json }
-                - { name: STORE_NAME, value: onepassword }
+                - { name: STORE_NAMES, value: "onepassword,onepassword-connect" }
                 - { name: PYTHONDONTWRITEBYTECODE, value: "1" }
               resources:
                 requests: { cpu: 20m, memory: 64Mi }

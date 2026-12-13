@@ -1,0 +1,37 @@
+# user: system:serviceaccount:kube-system:job-controller
+# DGX-2066 C12: la excepcion es por dueno, no por etiqueta. Mismo usuario y mismas etiquetas que el pod del Job, pero el
+# dueno no es un Job -> sigue bloqueado. Pide la GPU por su cuenta y no pasa por la cola (DGX-1665).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: deny-tanda2-pod-not-from-job
+  namespace: llm
+  labels:
+    app: qwen4-tanda2
+  ownerReferences:
+  - apiVersion: apps/v1
+    kind: ReplicaSet
+    name: deny-tanda2-pod-not-from-job-owner
+    uid: 00000000-0000-0000-0000-000000000001
+    controller: true
+spec:
+  runtimeClassName: nvidia
+  nodeSelector:
+    kubernetes.io/hostname: dgx3
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: llm
+    effect: NoSchedule
+  containers:
+  - name: tanda2
+    image: x
+    env:
+    - name: NVIDIA_VISIBLE_DEVICES
+      value: all
+    resources:
+      requests:
+        cpu: '4'
+        memory: 16Gi
+      limits:
+        memory: 16Gi

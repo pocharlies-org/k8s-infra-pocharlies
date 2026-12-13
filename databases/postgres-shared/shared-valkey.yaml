@@ -23,35 +23,73 @@ data:
     HEADLESS="shared-valkey-headless.${POD_NAMESPACE}.svc.cluster.local"
     SENTINEL_SVC="shared-valkey-sentinel.${POD_NAMESPACE}.svc.cluster.local"
     MYFQDN="${POD_NAME}.${HEADLESS}"
+    P0FQDN="shared-valkey-0.${HEADLESS}"
     CLI=valkey-cli
+
+    ask_sentinel() {
+      $CLI -h "$SENTINEL_SVC" -p 26379 -a "$SENTINEL_PASSWORD" --no-auth-warning \
+        sentinel get-master-addr-by-name shared-cache-master 2>/dev/null | head -1 || true
+    }
 
     MASTER_IP=""
     for i in $(seq 1 10); do
-      MASTER_IP=$($CLI -h "$SENTINEL_SVC" -p 26379 -a "$SENTINEL_PASSWORD" --no-auth-warning sentinel get-master-addr-by-name shared-cache-master 2>/dev/null | head -1 || true)
+      MASTER_IP=$(ask_sentinel)
       [ -n "$MASTER_IP" ] && break
       sleep 2
     done
 
     COMMON="--port 6379 --dir /data --appendonly yes --appendfsync everysec --save '' --maxmemory 2gb --maxmemory-policy noeviction --aclfile /acl/users.acl --replica-announce-ip ${MYFQDN} --masteruser replication --masterauth ${REPLICATION_PASSWORD}"
-    if [ -n "$MASTER_IP" ] && [ "$MASTER_IP" != "$MYFQDN" ]; then
-      exec valkey-server $COMMON --replicaof "$MASTER_IP" 6379
-    elif [ "$POD_NAME" = "shared-valkey-0" ]; then
+
+    # INFRA-822: never reach --replicaof shared-valkey-0 without proof that 0 is
+    # the master. When Sentinel answers "the master is me" (its view survives a
+    # pod restart), this pod IS the master: starting it as a replica of pod 0
+    # produced circular replication on 04-07 and 10-10 (0 and 2 replicas of each
+    # other, shared-valkey-master left without endpoints, Sentinel unable to
+    # fail over).
+    if [ "$MASTER_IP" = "$MYFQDN" ]; then
       exec valkey-server $COMMON
-    else
-      exec valkey-server $COMMON --replicaof "shared-valkey-0.${HEADLESS}" 6379
     fi
+    if [ -n "$MASTER_IP" ]; then
+      exec valkey-server $COMMON --replicaof "$MASTER_IP" 6379
+    fi
+    if [ "$POD_NAME" = "shared-valkey-0" ]; then
+      exec valkey-server $COMMON
+    fi
+    # No known master and I am not pod 0: replicate to pod 0 only once its own
+    # ROLE says master; otherwise keep waiting for Sentinel to learn the
+    # topology instead of guessing.
+    while true; do
+      R0=$($CLI -h "$P0FQDN" -p 6379 --user sentinel -a "$SENTINEL_VALKEY_PASSWORD" --no-auth-warning role 2>/dev/null | head -1 || true)
+      if [ "$R0" = "master" ]; then
+        exec valkey-server $COMMON --replicaof "$P0FQDN" 6379
+      fi
+      MASTER_IP=$(ask_sentinel)
+      if [ "$MASTER_IP" = "$MYFQDN" ]; then
+        exec valkey-server $COMMON
+      fi
+      if [ -n "$MASTER_IP" ]; then
+        exec valkey-server $COMMON --replicaof "$MASTER_IP" 6379
+      fi
+      sleep 2
+    done
   start-sentinel.sh: |
     #!/bin/sh
     set -eu
 
     HEADLESS="shared-valkey-headless.${POD_NAMESPACE}.svc.cluster.local"
     CONF=/data/sentinel.conf
+    # INFRA-822: stable per-pod myid (sha1 of the pod name). Rewriting the conf
+    # without one minted a new myid on every restart, so other Sentinels kept
+    # the old entries as ghosts (3 known sentinels in 2 pods on 10-10) and the
+    # failover election never reached majority (-failover-abort-not-elected).
+    MYID=$(printf '%s' "$POD_NAME" | sha1sum | cut -c1-40)
     cat > "$CONF" <<EOF
     port 26379
     dir /data
     requirepass ${SENTINEL_PASSWORD}
     sentinel resolve-hostnames yes
     sentinel announce-hostnames yes
+    sentinel myid ${MYID}
     sentinel monitor shared-cache-master shared-valkey-0.${HEADLESS} 6379 2
     sentinel auth-user shared-cache-master sentinel
     sentinel auth-pass shared-cache-master ${SENTINEL_VALKEY_PASSWORD}
@@ -228,7 +266,13 @@ spec:
         storageClassName: longhorn
         resources:
           requests:
-            storage: 2Gi
+            # 2026-11-24 (SC-6485): raised 2Gi -> 5Gi. At ~1 MB/s of writes the AOF
+            # incr files reach the rewrite threshold every few minutes; the rewrite
+            # needs a full base (~0.5 GB) of free space and the replicas filled
+            # 2Gi, dead-locking replication (crash + resync storm). 5Gi covers
+            # base + one rewrite cycle of headroom even at maxmemory 2gb.
+            # Existing volumes were expanded live (Longhorn online expansion).
+            storage: 5Gi
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -248,12 +292,14 @@ metadata:
     app: shared-valkey-master-labeler
     app.kubernetes.io/component: shared-valkey
 rules:
+  # SC-5880: reducción de privilegio. Cae `pods/exec` (ya no se hace
+  # `kubectl exec <pod> -- valkey-cli role`): la pregunta va a Sentinel
+  # (`SENTINEL get-master-addr-by-name`). El watch de pods pide `watch`; `get`
+  # no lo usa nadie. Sin `resourceNames` en `patch`: ataría el Role a 3 réplicas
+  # y un pod nuevo de un escalado se quedaría sin etiquetar en silencio.
   - apiGroups: [""]
     resources: ["pods"]
-    verbs: ["get", "list", "patch"]
-  - apiGroups: [""]
-    resources: ["pods/exec"]
-    verbs: ["create"]
+    verbs: ["list", "watch", "patch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -295,28 +341,35 @@ spec:
       enableServiceLinks: false
       nodeSelector: { workload: core }
       containers:
+        # SC-5880: componente único (databases/valkey-master-labeler, este
+        # repo). Level-triggered: lectura de Sentinel al arrancar, SUBSCRIBE
+        # `+switch-master` y watch de los pods; sin bucle de reloj. La imagen
+        # se construye con .github/workflows/build-valkey-master-labeler.yml
+        # (patrón canónico build-bge-embedding.yml); fijada por digest (INFRA-1300).
         - name: labeler
-          image: alpine/k8s:1.32.5
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              set -u
-              PODS="shared-valkey-0 shared-valkey-1 shared-valkey-2"
-              echo "shared-valkey-master-labeler started"
-              while true; do
-                for p in $PODS; do
-                  role=$(kubectl -n databases exec "$p" -c valkey -- sh -c 'valkey-cli -p 6379 --user sentinel -a "$SENTINEL_VALKEY_PASSWORD" --no-auth-warning role' 2>/dev/null | head -1)
-                  case "$role" in
-                    master) kubectl -n databases label pod "$p" valkey-role=master --overwrite >/dev/null 2>&1 ;;
-                    slave)  kubectl -n databases label pod "$p" valkey-role=replica --overwrite >/dev/null 2>&1 ;;
-                    *) : ;;
-                  esac
-                done
-                sleep 20
-              done
+          image: harbor.e-dani.com/homelab/valkey-master-labeler:v2@sha256:6b0ac2028de1d6e044a64793d5af08838a989e806a63c362adb69541a61b0188
+          # El ENTRYPOINT de la imagen, explícito: el `command: [/bin/sh, -c]` del bucle viejo es del field manager
+          # `kubectl` (un apply a mano) y el server-side apply de ArgoCD no lo borra al quitarlo del manifiesto (17-11).
+          command: ["python", "-m", "valkey_master_labeler.main"]
+          env:
+            - { name: NAMESPACE, valueFrom: { fieldRef: { fieldPath: metadata.namespace } } }
+            - { name: MASTER_NAME, value: shared-cache-master }
+            - { name: SENTINEL_HOST, value: shared-valkey-sentinel }
+            - { name: SENTINEL_PORT, value: "26379" }
+            # Sentinel arranca con requirepass (start-sentinel.sh) y esa clave
+            # es `sentinel-password` de shared-valkey-acl.
+            - name: SENTINEL_PASSWORD
+              valueFrom: { secretKeyRef: { name: shared-valkey-acl, key: sentinel-password } }
+            - { name: POD_SELECTOR, value: app=shared-valkey }
           resources:
-            requests: { cpu: 20m, memory: 48Mi }
-            limits: { memory: 128Mi }
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 192Mi }
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+            seccompProfile: { type: RuntimeDefault }
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -339,6 +392,15 @@ spec:
       ports:
         - { protocol: TCP, port: 6379 }
         - { protocol: TCP, port: 26379 }
+    # SC-5880: el etiquetador habla solo con Sentinel (get-master-addr-by-name
+    # y SUBSCRIBE +switch-master); ya no necesita pods/exec porque no entra en
+    # los pods valkey — por eso solo se le abre 26379, no 6379.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: shared-valkey-master-labeler
+      ports:
+        - { protocol: TCP, port: 26379 }
     # blackbox-exporter TCP probe (VMProbe shared-datastores-tcp in
     # k8s-observability): service-level reachability alerting for the shared
     # datastores after the 2026-07-20 silent outage. L4 connect only, no AUTH.
@@ -358,12 +420,6 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/instance: affiliate
-      ports:
-        - { protocol: TCP, port: 6379 }
-    - from:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: skirmshop-brain-prod
       ports:
         - { protocol: TCP, port: 6379 }
     - from:
@@ -414,6 +470,15 @@ spec:
                   # Valkey only for its Telegram poller lease, dedupe, rate limit
                   # and one-shot user-bound action confirmations.
                   - op-dgx-spark-bot
+                  # Productor de vistas del dashboard (dgx-infra
+                  # k8s/control-nexus/dashboard-productor-deployment.yaml, SC-2716):
+                  # calcula las ranuras de presentación y las publica en dash:v1:*.
+                  - dgx-dashboard-productor
+                  # Controlador del LLM de los Sparks (dgx-infra
+                  # k8s/control-nexus/dashboard-gpu-controller-deployment.yaml, DGX-1716):
+                  # lock gb10 y leases del árbitro, y las órdenes del eje dgx3. Sin esta
+                  # entrada su reconcile se queda esperando el lock (connection refused).
+                  - dgx-gpu-controller
       ports:
         - { protocol: TCP, port: 6379 }
     - from:
@@ -457,6 +522,26 @@ spec:
                   - libreplay-db-seed
       ports:
         - { protocol: TCP, port: 6379 }
+    # Zammad (spike de evaluación en el namespace zammad, orden de Dani 27-10-2026):
+    # cache + colas Sidekiq en el valkey compartido. Si el spike cuaja, acotar a pods
+    # concreto y dar de alta el usuario ACL en el item 1Password de users_acl.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: zammad
+      ports:
+        - { protocol: TCP, port: 6379 }
+    # oauth2-proxy (SC-2816): sesiones en redis (DB 1) para cortar el 403 en
+    # bucle del login. Usuario ACL `oauth2-proxy`, alta en security SC-2817.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keycloak
+          podSelector:
+            matchLabels:
+              app: oauth2-proxy
+      ports:
+        - { protocol: TCP, port: 6379 }
     - from:
         - namespaceSelector:
             matchLabels:
@@ -493,10 +578,19 @@ metadata:
     app.kubernetes.io/part-of: shared-valkey
 spec:
   groups:
+    # SC-6692 (DSTR-21006 y DSTR-21066, noche del 25-11): las tres alertas de ausencia
+    # (`MetricsMissing`, `MasterCountInvalid`, `ReplicaCountLow`) dispararon critical de
+    # datastore cuando lo único caído era vmsingle (OOM): sin serie fresca, `absent` y el
+    # fallback `or vector(0)` son ciertos para cualquier target. Mismo gate que SC-6718 en
+    # k8s-observability (atlassian-mcp-rules.yaml): si ni las métricas del propio vmalert
+    # llegan a VictoriaMetrics, la ausencia no es evidencia (la caída del backend la cubre
+    # AlertingRulesError). Con el backend vivo y valkey caído la serie del gate está fresca
+    # y las reglas disparan igual.
     - name: shared-valkey.cache
       rules:
         - alert: SharedValkeyMetricsMissing
           expr: absent(redis_up{job="shared-valkey-headless"})
+            unless on() absent_over_time(vm_app_uptime_seconds{job="vmalert-vm-victoria-metrics-k8s-stack"}[10m])
           for: 5m
           labels:
             severity: critical
@@ -504,7 +598,7 @@ spec:
             component: shared-valkey
           annotations:
             summary: "shared-valkey metrics are missing"
-            description: "No redis_up series for shared-valkey for 5m. The exporter scrape is failing or the shared Valkey pods are down."
+            description: "No redis_up series for shared-valkey for 5m. The exporter scrape is failing or the shared Valkey pods are down. Does not fire when vmalert's own metrics are also absent (metrics-backend outage — covered by AlertingRulesError, SC-6692)."
         - alert: SharedValkeyScrapeTargetsLow
           expr: count(redis_up{job="shared-valkey-headless"}) < 3
           for: 5m
@@ -526,7 +620,8 @@ spec:
             summary: "shared-valkey exporter cannot reach Valkey"
             description: "Exporter target {{ $labels.pod }} reports redis_up=0 for 2m."
         - alert: SharedValkeyMasterCountInvalid
-          expr: (count(redis_instance_info{job="shared-valkey-headless",role="master"}) or vector(0)) != 1
+          expr: ((count(redis_instance_info{job="shared-valkey-headless",role="master"}) or vector(0)) != 1)
+            unless on() absent_over_time(vm_app_uptime_seconds{job="vmalert-vm-victoria-metrics-k8s-stack"}[10m])
           for: 2m
           labels:
             severity: critical
@@ -534,9 +629,10 @@ spec:
             component: shared-valkey
           annotations:
             summary: "shared-valkey master count is invalid"
-            description: "Expected exactly one shared-valkey master; current master count is {{ $value }}."
+            description: "Expected exactly one shared-valkey master; current master count is {{ $value }}. Silenced while vmalert's own metrics are absent (metrics-backend outage, SC-6692)."
         - alert: SharedValkeyReplicaCountLow
-          expr: (max(redis_connected_slaves{job="shared-valkey-headless"}) or vector(0)) < 2
+          expr: ((max(redis_connected_slaves{job="shared-valkey-headless"}) or vector(0)) < 2)
+            unless on() absent_over_time(vm_app_uptime_seconds{job="vmalert-vm-victoria-metrics-k8s-stack"}[10m])
           for: 5m
           labels:
             severity: critical
@@ -544,7 +640,7 @@ spec:
             component: shared-valkey
           annotations:
             summary: "shared-valkey master has fewer than two replicas"
-            description: "The current shared-valkey master reports {{ $value }} connected replica(s); expected 2."
+            description: "The current shared-valkey master reports {{ $value }} connected replica(s); expected 2. Silenced while vmalert's own metrics are absent (metrics-backend outage, SC-6692)."
         - alert: SharedValkeyMemoryHigh
           expr: max(redis_memory_used_bytes{job="shared-valkey-headless"} / redis_memory_max_bytes{job="shared-valkey-headless"}) > 0.80
           for: 10m
