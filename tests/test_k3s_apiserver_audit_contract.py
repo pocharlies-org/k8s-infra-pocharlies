@@ -179,5 +179,24 @@ class K3sApiserverAuditContractTest(unittest.TestCase):
                 self.assertEqual(config["token"], token)
 
 
+class K3sWorkerTokenTest(unittest.TestCase):
+    # INFRA-1778: same fix as the control plane (INFRA-1735) on the worker template.
+    def test_worker_token_renders_quoted_once_even_if_env_already_quoted(self):
+        tmpl = Template(
+            (ROOT / "ansible/roles/k3s_worker/templates/config.yaml.j2").read_text(),
+            undefined=StrictUndefined,
+        )
+        token = "K10abc123::server:deadbeef"
+        for env in (token, f'"{token}"'):
+            with self.subTest(env=env):
+                rendered = tmpl.render(
+                    lookup=lambda *a, **k: env,
+                    k3s_join_server_ip="100.107.21.89",
+                    ansible_host="192.168.1.10",
+                    k3s_flannel_iface="tailscale0",
+                )
+                self.assertEqual(yaml.safe_load(rendered)["token"], token)
+
+
 if __name__ == "__main__":
     unittest.main()
