@@ -146,7 +146,9 @@ metadata:
       (SC-5299) necesita además SSH al x86: sólo :22 a 100.83.56.98, el :19900
       sigue cerrado. arc-k8s-atlantic y arc-k8s-sauvage son el mismo pool
       (`runs-on: arc-k8s` partido por nodo, INFRA-1397), así que llevan lo
-      mismo (SC-5631).
+      mismo (SC-5631). El job gate-imagen de k8s-litellm (INFRA-1783) hace un
+      kubectl wait read-only sobre el canario de LiteLLM: sólo los tres
+      endpoints del API server en 6443, como arc-openclaw.
 spec:
   podSelector:
     matchExpressions:
@@ -166,6 +168,19 @@ spec:
             cidr: 100.83.56.98/32
       ports:
         - { protocol: TCP, port: 22 }
+    # INFRA-1783: `kubernetes.default:443` se traduce a los endpoints hostNetwork del
+    # API server antes de que kube-router evalúe la regla, y 10/8 no los cubre (medido
+    # 14-12: «connect: connection refused» desde el runner). Sólo esos /32 en 6443; el
+    # SA del runner no tiene más permiso que el Role gate-imagen-lectura (ns litellm).
+    - to:
+        - ipBlock:
+            cidr: 100.107.21.89/32
+        - ipBlock:
+            cidr: 100.71.117.127/32
+        - ipBlock:
+            cidr: 100.75.189.75/32
+      ports:
+        - { protocol: TCP, port: 6443 }
 ---
 # `arc-openclaw` no usa DinD, pero kube-router también evalúa su tráfico contra
 # la ClusterIP del Service antes de las reglas namespaceSelector de arriba. Por
