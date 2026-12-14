@@ -72,6 +72,7 @@ resources:
   - networking/traefik-edge/sauvage-bot-public.yaml
   - networking/traefik-edge/s3-media-public.yaml
   - networking/traefik-edge/skirmshop-s3-public.yaml
+  - networking/traefik-edge/s3-skirmshop-public.yaml
   - networking/traefik-edge/artifacts-public.yaml
   - networking/traefik-edge/objectstore-edge-ext.yaml
   - networking/traefik-edge/labs-public.yaml
