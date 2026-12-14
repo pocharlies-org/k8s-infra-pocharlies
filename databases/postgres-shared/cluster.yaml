@@ -248,10 +248,14 @@ spec:
       # 60 = ~2× el p95 con margen de rollout (las dos réplicas al máximo no lo tocan en
       # uso normal); patrón `hindsight`/`catalogo`. Cubre además al rol en la alerta
       # `PostgresSharedRoleConnectionsHigh`. Para revertir: quitar el campo.
+      # INFRA-1781 (14-12): 60 -> 100. Desde la celda OVH son 4 réplicas (casa 2 + ovh 2) y la
+      # base 1.115 sostiene ~15-20 conexiones por pod (medido: 20/16/14); el pod de surge del
+      # rolling moria en arranque con «too many connections for role "litellm"» y el rollout
+      # quedaba bloqueado. 100 = 4 réplicas + 2 de surge a ~17. Clúster medido: 366/500.
       - name: litellm
         ensure: present
         login: true
-        connectionLimit: 60
+        connectionLimit: 100
         passwordSecret:
           name: litellm-db-credentials
         comment: "LiteLLM router (repo: pocharlies/k8s-litellm-pocharlies). CONNECTION LIMIT 60 (SC-6824)."
