@@ -5,6 +5,21 @@ metadata:
   name: coredns-custom
   namespace: kube-system
 data:
+  orca-cloudblue.server: |
+    # INFRA-1779 (Dani 13-12 y 14-12): el Orca de empresa de CloudBlue (wss://orca.com.int.zone) solo se alcanza por el
+    # VPN de mac-cb; dentro del clúster su nombre es el Service del túnel (Deployment orca-tunel-cloudblue de
+    # k8s-orca-pocharlies, ssh -L por mac-cb). Así el cliente emparejado (orca-atlantic) valida el TLS contra el
+    # certificado público *.com.int.zone y el endpoint del emparejamiento sirve tal cual. Solo este nombre exacto;
+    # la NetworkPolicy del túnel solo deja entrar al pod de Orca.
+    orca.com.int.zone:53 {
+      errors
+      rewrite name exact orca.com.int.zone orca-tunel-cloudblue.paseo.svc.cluster.local
+      kubernetes cluster.local in-addr.arpa ip6.arpa {
+        pods insecure
+        fallthrough in-addr.arpa ip6.arpa
+      }
+      cache 30
+    }
   edani-public-lan.server: |
     e-dani.com:53 {
       errors
