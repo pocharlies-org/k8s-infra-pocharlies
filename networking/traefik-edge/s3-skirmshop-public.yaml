@@ -1,0 +1,43 @@
+---
+# INFRA-1786: ficheros de clientes de Skirmshop (tickets de compra, facturas) en
+#   https://s3.skirmshop.es/skirmshop-drive/clientes/<uuid>/<fichero>
+# Nunca por e-dani.com (Dani, 14-12-2026). Bucket privado `skirmshop-drive` de OVH servido por el
+# gateway objectstore-edge (INFRA-1175; prefijo en su GATEWAY_ALLOW): solo objetos, sin listado.
+# Solo `clientes/`: cualquier otra ruta de este host no casa y Traefik da 404. La clave lleva un
+# uuid por envío (no adivinable) y el prefijo caduca por lifecycle del bucket.
+# Certificado y DNS como affiliate-public.yaml: DNS-01 en la zona skirmshop.es (solver de
+# letsencrypt-prod) y registro por external-dns, Cloudflare proxied, al VIP del edge.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: s3-skirmshop-es-tls
+  namespace: traefik-edge
+spec:
+  secretName: s3-skirmshop-es-tls
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+  dnsNames:
+    - "s3.skirmshop.es"
+  renewBefore: 720h
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: s3-skirmshop-public
+  namespace: traefik-edge
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: s3.skirmshop.es
+    external-dns.alpha.kubernetes.io/target: 141.94.73.52,141.94.73.50,145.239.194.168
+    external-dns.alpha.kubernetes.io/cloudflare-proxied: 'true'
+spec:
+  entryPoints: [websecure]
+  ingressClassName: traefik-edge
+  routes:
+    - kind: Rule
+      match: Host(`s3.skirmshop.es`) && PathPrefix(`/skirmshop-drive/clientes/`)
+      services:
+        - name: objectstore-edge-ext
+          port: 8000
+  tls:
+    secretName: s3-skirmshop-es-tls
