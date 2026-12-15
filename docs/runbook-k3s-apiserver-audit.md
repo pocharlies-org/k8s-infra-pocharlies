@@ -18,9 +18,12 @@ comprobación **posterior** por nodo.
 
 ## Techo de disco y preflight (C5)
 
-`k3s_audit_log_maxsize=100` MiB × (`k3s_audit_log_maxbackup=10` + fichero
-vivo) = **1100 MiB** de máximo + **1024 MiB** de margen = **2124 MiB**
-(`k3s_audit_required_mb`). El rol mide `df --output=avail -m` sobre
+`k3s_audit_log_maxsize=100` MiB × (`k3s_audit_log_maxbackup=150` + fichero
+vivo) = **15100 MiB** de máximo + **1024 MiB** de margen = **16124 MiB**
+(`k3s_audit_required_mb`). El número de backups viene del consumo real medido
+tras activar la auditoría (INFRA-1735, 2026-12-14): ks5-cp-1 ~15 GiB/día,
+ks5-cp-2 ~8, ks5-cp-3 ~3; con 150 backups el nodo peor guarda ≥ 24 h de
+historial y el techo cabe con holgura en los tres (libre medido: 511/218/327 GiB). El rol mide `df --output=avail -m` sobre
 `/var/lib/rancher/k3s/server/logs` y **falla el nodo** si el espacio libre no
 cabe con holgura. ks5-cp-3 ya venía apurado (INFRA-1729): si el preflight lo
 para, primero se libera espacio (o se baja la rotación en

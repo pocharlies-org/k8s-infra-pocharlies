@@ -7,7 +7,10 @@ k3s_audit_log_dir: /var/lib/rancher/k3s/server/logs
 k3s_audit_policy_path: /var/lib/rancher/k3s/server/audit.yaml
 k3s_audit_log_path: /var/lib/rancher/k3s/server/logs/audit.log
 k3s_audit_log_maxage: 30      # days
-k3s_audit_log_maxbackup: 10   # rotated files kept in addition to the live one
+# Measured cost after activation (INFRA-1735, 2026-12-14): ks5-cp-1 ~15 GiB/day,
+# ks5-cp-2 ~8 GiB/day, ks5-cp-3 ~3 GiB/day. With 10 backups the worst node kept
+# only ~1.6 h of history; 150 keeps >= 24 h everywhere (cp-1 ~24.8 h).
+k3s_audit_log_maxbackup: 150  # rotated files kept in addition to the live one
 k3s_audit_log_maxsize: 100    # MiB per file
 # Hard disk ceiling for the audit logs: (maxbackup + 1) files of maxsize
 # plus headroom. The preflight in tasks/main.yml refuses to enable audit
