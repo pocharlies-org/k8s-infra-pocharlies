@@ -951,6 +951,90 @@ spec:
                 operator: Equals
                 value: false
 ---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: mac-dedicated-only
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: Only Explicitly Authorized Pods On The Macs
+    # The rule judges pods by their creator; autogen would apply it to Deployments too.
+    pod-policies.kyverno.io/autogen-controllers: none
+    policies.kyverno.io/category: Placement
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >
+      The MacBooks (mac-casa, mac-air, mac-cb) are k3s nodes inside a Colima VM with taint
+      dedicated=mac:NoSchedule. Dani (15-12-2026): nothing runs there unless he asks for it.
+      A pod that targets a Mac (tolerates dedicated=mac or is bound to one by nodeName) is
+      admitted only if it is a kube-system/monitoring DaemonSet pod, the local-path
+      provisioner's helper, or an Orca workspace created by its orca-pods daemon with label
+      orca-pods/mac-workspace=true (the daemon checks the panel's per-Mac switch and cap).
+      INFRA-1794.
+spec:
+  admission: true
+  background: false
+  emitWarning: false
+  validationFailureAction: Enforce
+  webhookConfiguration:
+    failurePolicy: Ignore
+  rules:
+    - name: mac-pods-only-when-authorized
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              operations: [CREATE]
+      skipBackgroundRequests: true
+      context:
+        - name: podspec
+          variable:
+            jmesPath: request.object.spec
+        # A tolerate-everything toleration (key null) is not counted: today only pinned
+        # blackbox exporters and DaemonSets carry it, and a DaemonSet pod is allowed below.
+        - name: mac
+          variable:
+            jmesPath: >-
+              length(podspec.tolerations[?key=='dedicated' && (value=='mac' || operator=='Exists')] || `[]`) > `0`
+              || contains(['mac-casa','mac-air','mac-cb'], podspec.nodeName || '')
+        - name: allowed
+          variable:
+            jmesPath: >-
+              (
+                (request.userInfo.username == 'system:kube-controller-manager' || starts_with(request.userInfo.username, 'system:serviceaccount:kube-system:'))
+                && (request.object.metadata.ownerReferences[0].kind || '') == 'DaemonSet'
+                && contains(['kube-system','monitoring'], request.namespace)
+              )
+              || (
+                request.namespace == 'local-path-storage'
+                && request.userInfo.username == 'system:serviceaccount:local-path-storage:local-path-provisioner-service-account'
+                && starts_with(request.object.metadata.name, 'helper-pod-')
+              )
+              || (
+                starts_with(request.userInfo.username, join('', ['system:serviceaccount:', request.namespace, ':']))
+                && ends_with(request.userInfo.username, '-daemon')
+                && request.object.metadata.labels."app.kubernetes.io/name" == 'orca-pods-workspace'
+                && request.object.metadata.labels."orca-pods/mac-workspace" == 'true'
+              )
+      preconditions:
+        all:
+          - key: "{{ mac }}"
+            operator: Equals
+            value: true
+      validate:
+        allowExistingViolations: true
+        message: >-
+          INFRA-1794: the Macs only run what Dani enables. A pod on a dedicated=mac node must be
+          an Orca workspace launched on that Mac from Orca (the Mac switched on in the Orca
+          panel of /model-routing and under its cap), a system DaemonSet or the local-path
+          helper. Anything else is refused.
+        deny:
+          conditions:
+            all:
+              - key: "{{ allowed }}"
+                operator: Equals
+                value: false
+---
 # POLICY: rtx-gpu-tenants-only (SC-7014, 01-12-2026)
 # The RTX 3080 Ti of `ubuntu` (11.6 GiB usable) is shared by time-slicing with NO memory
 # isolation: whoever gets onto it can take the whole card. Origin: SC-6997, an in-process

@@ -1,0 +1,12 @@
+#!/bin/sh
+# ExecStartPre of k3s-agent: refuse to start until Colima's data disk is mounted
+# (Restart=always retries), then bind kubelet and local-path onto it.
+set -e
+D=/mnt/lima-colima-k3s
+mountpoint -q "$D" || { echo "$D not mounted yet"; exit 1; }
+for p in /var/lib/kubelet:kubelet /opt/local-path-provisioner:local-path; do
+  dst=${p%%:*}; src=$D/${p##*:}
+  mkdir -p "$src" "$dst"
+  mountpoint -q "$dst" || mount --bind "$src" "$dst"
+  mount --make-rshared "$dst"
+done

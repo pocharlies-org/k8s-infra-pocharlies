@@ -1,0 +1,13 @@
+# user: dibanez
+apiVersion: v1
+kind: Pod
+metadata:
+  name: prueba2
+  namespace: default
+spec:
+  tolerations:
+  - key: dedicated
+    operator: Exists
+  containers:
+  - name: c
+    image: x
