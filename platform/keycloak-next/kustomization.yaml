@@ -61,6 +61,10 @@ resources:
   # en el de escritura; contrasena desde el item 1Password
   # keycloak-next-agent-jake, lo escribe security).
   - agent-jake-user-job.yaml
+  # INFRA-1736 C4 (decision pm 13-12): fixture humano del mando del panel
+  # (qa-con-rol@e-dani.com en /company-operator, adoptado de SC-479; contrasena
+  # desde el item 1Password keycloak-next-qa-con-rol, lo escribe security).
+  - qa-con-rol-fixture-user-job.yaml
   - keycloak-role-drift-cron.yaml
 configMapGenerator:
   - name: keycloak-hindsight-leila-grants
@@ -329,6 +333,19 @@ configMapGenerator:
   # agent-jake@e-dani.com, re-aplica la contrasena, concede el grupo de lectura
   # del panel y quita el de escritura (ambos ya existen en el realm; ninguno se
   # crea aqui).
+  # INFRA-1736 C4: patron qa-admin-fixture-user (mismas librerias compartidas):
+  # adopta qa-con-rol@e-dani.com, re-aplica la contrasena y concede la
+  # membresia /company-operator (grupo ya existente en el realm: lo exige el
+  # backend del panel; nadie lo crea aqui).
+  - name: keycloak-qa-con-rol-fixture-user
+    files:
+      - qa-con-rol-fixture-user.sh=scripts/qa-con-rol-fixture-user.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - fixture-user-common.sh=scripts/fixture-user-common.sh
+      - group-fixture-user-common.sh=scripts/group-fixture-user-common.sh
+    options:
+      labels:
+        app.kubernetes.io/component: qa-con-rol-fixture-user
   - name: keycloak-agent-jake-user
     files:
       - agent-jake-user.sh=scripts/agent-jake-user.sh
