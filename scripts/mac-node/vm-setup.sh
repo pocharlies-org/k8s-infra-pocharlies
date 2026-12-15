@@ -20,4 +20,5 @@ node-label:
 node-taint:
   - dedicated=mac:NoSchedule
 CFG
-curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=v1.36.2+k3s1 INSTALL_K3S_EXEC=agent sh -
+curl -sfL https://get.k3s.io -o /tmp/k3s-install.sh
+INSTALL_K3S_VERSION=v1.36.2+k3s1 INSTALL_K3S_EXEC=agent sh /tmp/k3s-install.sh
