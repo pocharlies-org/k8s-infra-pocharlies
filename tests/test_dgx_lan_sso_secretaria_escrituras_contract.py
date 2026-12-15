@@ -53,6 +53,9 @@ PERFILES = ("secretaria", "secretaria-dani", "secretaria-leila", "secretaria-cas
 
 ESCRITURAS = [("POST", p) for p in ("/api/activity/power", "/api/llm/uncensored",
                                      "/api/llm/dgx3/mode",
+                                     # DGX-2254: el selector de los tres modos de los Sparks (ESCRITURA_CLUSTER), lo
+                                     # cubre PathPrefix(/api/cluster/) tras sso-chain (nota-security-cluster-modo.md C-5).
+                                     "/api/cluster/mode",
                                      # DGX-1575: el quiosco web escribe el ConfigMap kiosco y el backend
                                      # lo protege con ESCRITURA_CLUSTER (JWT /edani-admins) — como el mando
                                      # dgx3 web, va tras sso-chain también por casa; solo sus /machine (HMAC)
