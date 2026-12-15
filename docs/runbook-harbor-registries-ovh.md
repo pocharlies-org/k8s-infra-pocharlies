@@ -47,6 +47,13 @@ usuario y contraseña de la entrada `harbor.e-dani.com` (variable
 `harbor_registries_auth_host` en `ansible/group_vars/ovh_nodes.yml`).
 La tarea va con `no_log: true`: el valor no se imprime ni va a git.
 
+### MacBooks (INFRA-1794)
+
+Los Macs del clúster (`mac-casa`, `mac-air`, `mac-cb`) llevan el mismo fichero, con la misma plantilla y el mismo
+robot, pero no están en el inventario de Ansible (el nodo es una VM de Colima, sin SSH propio):
+`scripts/mac-node/registries.sh <ssh-host del Mac>` lo escribe y lo relanza `join-mac.sh`. Al rotar el robot,
+se pasa también por los tres (`mbpro`, `mbair`, `mbcb`).
+
 ### sauvage (nodo sin sudo sin contraseña)
 
 `ubuntu@sauvage` no tiene sudo sin contraseña (la clave no está en 1Password;

@@ -3,7 +3,7 @@
 # usage: scripts/mac-node/join-mac.sh <ssh-host> <node-name> <cpu> <mem-GiB> <disk-GiB>
 # The VM size is the hard limit of what the cluster may take from the Mac; the disk is sparse
 # (a cap, not a reservation). Needs: ssh to the Mac and to x86 (sudo -n, for the join token),
-# and the Tailscale OAuth client files read by scripts/ts_mint_authkey.py.
+# the Tailscale OAuth client files read by scripts/ts_mint_authkey.py, and op-secret (registries.sh).
 set -euo pipefail
 H=$1 NODE=$2 CPU=$3 MEM=$4 DISK=$5
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -21,6 +21,8 @@ TS_AUTHKEY_REUSABLE=false TS_AUTHKEY_EXPIRY_SECONDS=600 TAILSCALE_TAGS=tag:k8s p
 ssh -o BatchMode=yes x86 'sudo -n sed -n "s/^K3S_TOKEN=//p" /etc/systemd/system/k3s-agent.service.env | tr -d "\"'"'"'"' \
   | ssh "$H" "$R $VM sh -c 'sudo mkdir -p /etc/rancher/k3s && sudo install -m 600 /dev/stdin /etc/rancher/k3s/token'"
 ssh "$H" "$R $VM sudo sh /Users/$U/.colima/k3s-node/vm-setup.sh $NODE $U"
+# Harbor pull credentials (homelab is private): same registries.yaml as the OVH nodes.
+"$HERE/registries.sh" "$H"
 sed "s#/Users/usuario/#/Users/$U/#" "$HERE/com.e-dani.colima-k3s.plist" | ssh "$H" "cat > ~/Library/LaunchAgents/com.e-dani.colima-k3s.plist"
 # The LaunchAgent owns the VM from now on (starts it at login, restarts it if it dies).
 ssh "$H" "$R colima stop k3s; launchctl bootstrap gui/\$(id -u) ~/Library/LaunchAgents/com.e-dani.colima-k3s.plist"
