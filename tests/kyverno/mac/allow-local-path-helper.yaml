@@ -1,0 +1,11 @@
+# user: system:serviceaccount:local-path-storage:local-path-provisioner-service-account
+apiVersion: v1
+kind: Pod
+metadata:
+  name: helper-pod-create-pvc-1
+  namespace: local-path-storage
+spec:
+  nodeName: mac-cb
+  containers:
+  - name: c
+    image: x

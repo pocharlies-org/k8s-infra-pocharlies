@@ -1,0 +1,15 @@
+# user: dibanez
+apiVersion: v1
+kind: Pod
+metadata:
+  name: prueba
+  namespace: default
+spec:
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: mac
+    effect: NoSchedule
+  containers:
+  - name: c
+    image: x

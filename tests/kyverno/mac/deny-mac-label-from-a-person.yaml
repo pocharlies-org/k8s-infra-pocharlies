@@ -1,0 +1,18 @@
+# user: dibanez
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-ws3
+  namespace: orca-pods-test
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    orca-pods/mac-workspace: "true"
+spec:
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: mac
+    effect: NoSchedule
+  containers:
+  - name: c
+    image: x

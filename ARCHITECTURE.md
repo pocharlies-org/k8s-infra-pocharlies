@@ -112,6 +112,13 @@ Nº de casos: **pendiente de medir**.
 
 ## 8. Decisiones y trampas
 
+- **Los MacBooks son nodos del cluster** (INFRA-1794, Dani 15-12-2026): `mac-casa`, `mac-air` y `mac-cb`, cada uno una
+  VM Linux de Colima (vz) con Tailscale dentro y `k3s agent`, taint `dedicated=mac:NoSchedule`, sin GPU. El alta es
+  `scripts/mac-node/join-mac.sh` (labels y taint los declara el propio agente en su `config.yaml`, no `labels-job.yaml`).
+  El tamaño de la VM es el tope de lo que el cluster puede quitarle al Mac. Solo entra lo que admite la ClusterPolicy
+  `mac-dedicated-only` (DaemonSets de sistema, el helper de local-path y los workspaces de Orca con
+  `orca-pods/mac-workspace=true` creados por su daemon). Trampa: en Colima el disco de datos lo monta Lima, sin unidad
+  systemd; `k3s-mac-mounts` (ExecStartPre del agente) falla hasta que esta montado y `Restart=always` reintenta.
 - `README`/`docs/architecture.md` aún dicen k3s v1.32.5 y «ubuntu único control-plane»: el cluster real tiene `ks5-cp-1/2/3`
   (README desfasado).
 - El edge no ve namespaces fuera de su allowlist: una ruta pública «en el namespace de la app» no funciona

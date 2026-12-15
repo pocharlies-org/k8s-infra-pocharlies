@@ -1,0 +1,11 @@
+# user: dibanez
+apiVersion: v1
+kind: Pod
+metadata:
+  name: prueba3
+  namespace: default
+spec:
+  nodeName: mac-air
+  containers:
+  - name: c
+    image: x

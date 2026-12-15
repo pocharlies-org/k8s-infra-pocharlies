@@ -1,0 +1,12 @@
+# user: system:serviceaccount:kube-system:replicaset-controller
+apiVersion: v1
+kind: Pod
+metadata:
+  name: blackbox
+  namespace: monitoring
+spec:
+  tolerations:
+  - operator: Exists
+  containers:
+  - name: c
+    image: x

@@ -1,0 +1,12 @@
+# user: dibanez
+apiVersion: v1
+kind: Pod
+metadata:
+  name: normal
+  namespace: default
+spec:
+  nodeSelector:
+    kubernetes.io/hostname: ubuntu
+  containers:
+  - name: c
+    image: x

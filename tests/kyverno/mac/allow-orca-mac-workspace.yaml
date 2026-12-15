@@ -1,0 +1,20 @@
+# user: system:serviceaccount:orca-pods-test:orca-pods-test-daemon
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-ws1
+  namespace: orca-pods-test
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    orca-pods/mac-workspace: "true"
+spec:
+  tolerations:
+  - key: dedicated
+    operator: Equal
+    value: mac
+    effect: NoSchedule
+  nodeSelector:
+    kubernetes.io/hostname: mac-casa
+  containers:
+  - name: c
+    image: x
