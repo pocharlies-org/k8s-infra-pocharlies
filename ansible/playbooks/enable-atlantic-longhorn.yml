@@ -5,7 +5,7 @@
 # core landed there without the Longhorn CSI driver (pattern copied from
 # enable-sauvage-longhorn-attach-only.yml, INFRA-679). INFRA-1103 (01-11, Dani):
 # Atlantic is prepared and stores replicas; disk `default-disk-atlantic` with 60 %
-# reserved, because the rest of the node (Paseo included) already used 46 % of
+# reserved, because the rest of the node (its pods included) already used 46 % of
 # that filesystem.
 #
 # Required order:

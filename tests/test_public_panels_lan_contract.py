@@ -88,7 +88,7 @@ def test_jarvis_preserves_hud_rewrite_and_trusted_catchall_without_client_identi
 
 
 def test_no_route_serves_or_points_at_openchamber():
-    # INFRA-824: OpenChamber se retiro el 10-10-2026 (lo sustituye Paseo). Ninguna ruta sirve sus
+    # INFRA-824: OpenChamber se retiro el 10-10-2026. Ninguna ruta sirve sus
     # hosts (chamber, chamber-beta, chamber.lan) ni el redirect /openchamber, y ninguna apunta a un
     # Service, middleware o ServersTransport `openchamber*` que ya no existe.
     assert "openchamber" not in (ROOT / "kustomization.yaml").read_text(encoding="utf-8")
@@ -102,52 +102,6 @@ def test_no_route_serves_or_points_at_openchamber():
                 assert not any(
                     "openchamber" in ref[key] for ref in refs for key in ("name", "serversTransport") if key in ref
                 ), (path, item["metadata"]["name"])
-
-
-SSO_CHAIN = {"name": "sso-chain", "namespace": "keycloak"}
-PASEOCB_HOST = "Host(`paseocb.e-dani.com`)"
-
-
-def assert_paseo_rules_are_sso_gated_outside_trusted_networks(route, service, host):
-    # INFRA-825: Paseo ejecuta agentes con shell en el x86. Solo LAN/tailnet entra directo; todo lo
-    # demas (y la regla comodin del host, que cubre tambien el WebSocket /ws) pasa por sso-chain.
-    rules = route["spec"]["routes"]
-    for rule in rules:
-        assert host in rule["match"]
-        assert rule["services"] == [service]
-        if SSO_CHAIN not in rule.get("middlewares", []):
-            assert all(f"ClientIP(`{cidr}`)" in rule["match"] for cidr in TRUSTED), rule["match"]
-            assert "middlewares" not in rule
-    [catchall] = [rule for rule in rules if rule["match"] == host]
-    assert catchall["middlewares"] == [SSO_CHAIN]
-
-
-def test_paseocb_public_route_requires_sso_chain_outside_trusted_networks():
-    path = "networking/traefik-edge/paseo-public.yaml"
-    route = ingress(path, "edge-paseocb-public")
-    assert route["metadata"]["annotations"] == {
-        "external-dns.alpha.kubernetes.io/hostname": "paseocb.e-dani.com",
-        "external-dns.alpha.kubernetes.io/target": "141.94.73.52,141.94.73.50,145.239.194.168,57.129.17.172",
-        "external-dns.alpha.kubernetes.io/cloudflare-proxied": "true",
-    }
-    assert route["spec"]["ingressClassName"] == "traefik-edge"
-    assert_paseo_rules_are_sso_gated_outside_trusted_networks(
-        route, {"name": "paseo-edge-maccb", "namespace": "traefik-edge", "port": 6767}, PASEOCB_HOST
-    )
-
-
-def test_paseocb_lan_route_points_at_the_mac_cb_externalname_on_6767():
-    path = "networking/traefik-lan/paseo-lan.yaml"
-    route = ingress(path, "lan-paseocb")
-    assert "ingressClassName" not in route["spec"]
-    assert_paseo_rules_are_sso_gated_outside_trusted_networks(route, {"name": "paseo-lan-maccb", "port": 6767}, PASEOCB_HOST)
-    assert route["spec"]["tls"] == {"secretName": "wildcard-edani-tls"}
-    [service] = [
-        item for item in documents(path) if item.get("kind") == "Service" and item["metadata"]["name"] == "paseo-lan-maccb"
-    ]
-    assert service["spec"]["type"] == "ExternalName"
-    assert service["spec"]["externalName"] == "mac-cb.taile0ad27.ts.net"
-    assert [(port["port"], port["targetPort"]) for port in service["spec"]["ports"]] == [(6767, 6767)]
 
 
 def test_coredns_pins_the_x86_tailnet_name():

@@ -13,8 +13,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "networking" / "traefik-edge" / "dot-segments-404.yaml"
 
 BLOCKED = [
-    "/api/paseo-sync/..%2F..%2Fhealthz",
-    "/api/paseo-sync/..%2f..%2fstatic%2fentregas.html",
+    "/api/messages/..%2F..%2Fhealthz",
+    "/api/messages/..%2f..%2fstatic%2fentregas.html",
     "/api%2F..%2Fstatic",
     "/x/.%2Fy",
     "/..%2F",

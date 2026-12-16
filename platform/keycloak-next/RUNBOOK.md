@@ -352,7 +352,7 @@ read matrix:
 - SC-6113 (20-11-2026, decision of Dani, owner of the bank `personal`): every
   Claude session reads `personal` too, so `agentgateway-read:hindsight-personal`
   rides the `agentgateway-mcp` plane (the JWT of the auth-proxy 127.0.0.1:8790
-  of paseo-0 and company-0) — granted to its service account, mapped into its
+  of orca-atlantic-0 and company-0) — granted to its service account, mapped into its
   client scope and pinned in the exact minted token (`PERSONAL_READ_ROLE_NAME`)
   — but it is NOT a matrix role: this reconciler never creates it, never
   checks its holder set (owned by `agentgateway-hindsight-personal-grants`,

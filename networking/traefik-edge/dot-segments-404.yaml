@@ -1,8 +1,8 @@
 ---
 # INFRA-1767 (security, 13-12): todo segmento `.` o `..` es 404 en el borde, en TODOS los hosts públicos.
 # Traefik v3.7.1 casa los routers con la ruta de enrutado: decodifica los no reservados (%2e -> .) y su sanitizePath
-# limpia los `..` literales, pero `%2F` sigue codificado, así que `/api/paseo-sync/..%2f..%2fstatic` casaba el router
-# sin sso-chain de /api/paseo-sync y el nginx de dgx-dashboard-ui lo colapsaba a /static (200 sin login).
+# limpia los `..` literales, pero `%2F` sigue codificado, así que `/api/<ruta-sin-sso-chain>/..%2f..%2fstatic` casaba el
+# router sin sso-chain de esa ruta y el nginx de dgx-dashboard-ui lo colapsaba a /static (200 sin login).
 # Un único router SIN Host, por encima de cualquier otro del borde (máximo vivo: 2500), corta la ruta antes de elegir
 # backend. Separadores: `/`, `%2F` y `\` (%5C llega decodificado); no toca puntos dentro de un nombre (/static/app.js,
 # /.well-known/). replacePath a `/` porque edge-static-server da 403 (no 404) a `..` bajo sus prefijos de ficheros.
