@@ -44,7 +44,7 @@ class TestRtxGpuPolicyContract(unittest.TestCase):
         context = {c["name"]: c["variable"] for c in policy()["spec"]["rules"][0]["context"]}
         tenants = context["tenants"]["value"]
         for tenant in ("hindsight/hindsight-decision", "llm/bge-m3-embedding",
-                       "llm/bge-reranker", "llm/stt-parakeet"):
+                       "llm/bge-reranker", "llm/omnivoice-tts-nvfp4"):
             self.assertIn(tenant, tenants)
 
     def test_incident_and_bypass_fixtures_exist(self):
