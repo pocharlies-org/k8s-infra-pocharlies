@@ -4,10 +4,10 @@ regla 420 tras sso-chain por encima de la 300 sin login (Dani, 10-11: DGX-807 de
 ESCRITURA_CLUSTER también en el GET (la transcripción de la reunión) y en el DELETE (sacar a Nova), y sin sso-chain
 el JWT no llega y hasta un admin recibe 403 (security, INFRA-1247).
 dgx.cine.producciones.v1 (DGX-1676): /cine y /api/cine van igual, en las mismas reglas (el backend pone ESCRITURA_CLUSTER
-en todo el router: crea y conduce agentes en paseo-0). El tablero Backlot no sale por aquí: es cine.lan
+en todo el router: crea y conduce agentes en Orca). El tablero Backlot no sale por aquí: es cine.lan
 (tests/test_cine_lan_route_contract.py).
 dgx.arreglar.auditoria.v1 (DGX-1751): POST /api/arreglar/auditoria (el botón «Arreglar con Claude» de /skirmshop, que
-lanza una sesión bypass en paseo-0) va en las mismas reglas: su ruta también está tras ESCRITURA_CLUSTER."""
+lanza una sesión bypass en Orca) va en las mismas reglas: su ruta también está tras ESCRITURA_CLUSTER."""
 import pathlib
 import unittest
 

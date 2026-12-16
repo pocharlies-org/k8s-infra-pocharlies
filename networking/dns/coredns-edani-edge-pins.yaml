@@ -18,4 +18,4 @@
 #     reason: por qué se fija al edge del DC y no a traefik-lan
 pins:
   - name: harbor.e-dani.com
-    reason: 'Harbor corre en los ks5-cp del DC y traefik-edge ya sirve el Host (harbor-public); fijarlo a traefik-lan hairpina cada capa de imagen OVH->casa->OVH (SKIRM-621: 42 MB en 170 s por casa vs 4 s por el edge, medido 24-11 desde paseo-0 en atlantic)'
+    reason: 'Harbor corre en los ks5-cp del DC y traefik-edge ya sirve el Host (harbor-public); fijarlo a traefik-lan hairpina cada capa de imagen OVH->casa->OVH (SKIRM-621: 42 MB en 170 s por casa vs 4 s por el edge, medido 24-11 desde un pod en atlantic)'

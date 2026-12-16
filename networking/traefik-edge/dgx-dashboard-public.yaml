@@ -113,26 +113,6 @@ spec:
       services:
         - name: edge-static-server
           port: 8080
-    # paseo-sync (11-2026): POST/GET máquina-a-máquina de los Macs
-    # (repo ~/Workspace/paseo-sync). La credencial es la cabecera X-API-Key que
-    # valida el backend (api/routes_paseo.py); no lleva identidad, por eso no va
-    # tras sso-chain: sin esta regla cae en la pública (100) → sso-chain → 302 a
-    # Keycloak y el curl de los Macs no puede iniciar sesión. Prioridad 460: por
-    # debajo de /api/interno (500), que debe seguir respondiendo 404 en el borde,
-    # y por encima de /messages (450). dgx-edge-proof estampa la prueba (el
-    # forwardAuth siempre responde 200) para cumplir el contrato DGX-729.
-    - kind: Rule
-      match: Host(`dgx.e-dani.com`) && PathPrefix(`/api/paseo-sync`)
-      priority: 460
-      middlewares:
-        - name: dgx-strip-identity-headers
-          namespace: traefik-edge
-        - name: dgx-edge-proof
-          namespace: traefik-edge
-      services:
-        - name: dgx-dashboard-ui
-          namespace: control-nexus
-          port: 80
     # DGX-1742 (security S-3, nota-security-cine-panel.md §15.8 de dgx-infra): Backlot
     # (https://cine.lan.e-dani.com) escribe en /api/cine con fetch(credentials: 'include') y el
     # navegador manda antes un preflight OPTIONS, que nunca lleva cookie: tras sso-chain recibía
@@ -211,10 +191,10 @@ spec:
     # POST /api/secretaria/despacho[/<perfil>]/escalar (maquina a maquina, HMAC V2 propio): cae en el bypass.
     # INFRA-1247: /api/nova (panel de Nova: crea un pod que entra en un Meet con la cuenta de Google de Nova, y su
     # estado es la transcripción de la reunión) entra entero, todos los métodos, como /api/plaud.
-    # DGX-1676: /api/cine (producciones de OpenMontage: lanza y conduce agentes en paseo-0, lee sus guiones)
+    # DGX-1676: /api/cine (producciones de OpenMontage: lanza y conduce agentes en Orca, lee sus guiones)
     # entra entero, todos los métodos, como /api/nova. El tablero Backlot no sale por aquí: solo cine.lan.
     # DGX-1751: POST /api/arreglar/auditoria (el botón «Arreglar con Claude» de /skirmshop: lanza una sesión bypass en
-    # paseo-0) entra igual: el backend la pone tras ESCRITURA_CLUSTER y sin sso-chain el JWT no llega.
+    # Orca) entra igual: el backend la pone tras ESCRITURA_CLUSTER y sin sso-chain el JWT no llega.
     # INFRA-380: /plaud y /api/plaud (grabaciones privadas: audio, transcript, hablantes) entran en el
     # control-set igual que /entregas; sus assets viven en /static/inferencia* compartido y no llevan datos.
     - kind: Rule

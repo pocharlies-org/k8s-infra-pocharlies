@@ -71,7 +71,7 @@ NOVA_WRITE_ROLE_NAME="${NOVA_WRITE_ROLE_NAME:-agentgateway-write:nova}"
 # SC-6113 (2026-11-20, decision of Dani, owner of the bank `personal`: «el personal
 # quiero que se pueda consultar» — every Claude session reads claude-personal AND
 # personal): the route role of /hindsight-personal rides the shared plane. The SA
-# is the one the auth-proxy (127.0.0.1:8790) of the Claude CLI sessions in paseo-0
+# is the one the auth-proxy (127.0.0.1:8790) of the Claude CLI sessions in orca-atlantic-0
 # and company-0 uses; until now /hindsight-personal answered it 403. Like
 # agentgateway-write:nova, this hook grants it to the shared SA, maps it into the
 # client scope (fullScopeAllowed=false: without the mapping the grant does not

@@ -37,7 +37,7 @@ LEGACY = {
         "jarvis.e-dani.com", "keep-api.e-dani.com", "keep.e-dani.com", "libreplay.e-dani.com",
         "longhorn.e-dani.com", "longhorn.lan.e-dani.com", "minio.e-dani.com",
         "oficinas.e-dani.com", "openclaw-k8s-webhooks.e-dani.com", "openclaw.e-dani.com",
-        "paseocb.e-dani.com", "s3.e-dani.com",
+        "s3.e-dani.com",
         "skirmshop-s3-console.e-dani.com", "synapse.e-dani.com", "synapse.lan.e-dani.com",
         "teslamate.e-dani.com", "vm.e-dani.com", "whatsapp-pro.e-dani.com",
     },

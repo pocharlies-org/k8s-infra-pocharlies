@@ -36,7 +36,7 @@ umask 077
 #     socialmedia-hindsight: the client is created at wave 24 by
 #     hindsight-reader-client.sh, so the account exists when this wave runs;
 #   * service-account-agentgateway-mcp — the shared session plane: the JWT the
-#     local auth-proxy (127.0.0.1:8790) of the Claude CLI sessions in paseo-0
+#     local auth-proxy (127.0.0.1:8790) of the Claude CLI sessions in orca-atlantic-0
 #     and company-0 sends to the gateway. Decision of Dani, owner of the bank,
 #     of 20-11-2026 (SC-6113): "el personal quiero que se pueda consultar" —
 #     every Claude session reads `claude-personal` and `personal`. It replaces,

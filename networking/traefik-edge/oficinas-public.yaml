@@ -1,6 +1,6 @@
 ---
 # SC-5375: bunker navegable de proyectos y agentes, servido por la app ArgoCD oficinas.
-# Backend independiente: no monta el home ni reinicia los pods de Paseo o company.
+# Backend independiente: no monta el home ni reinicia los pods de Orca o company.
 #
 # Service ExternalName al DNS del svc (patrón de SC-5091). NO EndpointSlice:
 # argocd-cm excluye EndpointSlice/Endpoints de todo el clúster, así que ArgoCD no lo aplica y Traefik da 503.
