@@ -167,6 +167,21 @@ ships this entry, and `keycloak-role-drift` reports it until the hook finishes.
 Security copies the Keycloak-generated secret to the 1Password item
 `orca-pods-test-agentgateway` after the first sync.
 
+INFRA-1776 (16-12-2026, security's verdict on INFRA-1776, comment 70703) adds
+`service-account-orca-atlantic-pods-agentgateway`: the AgentGateway identity of
+the orca-pods PRODUCTION instance (ns `orca`, chart `pocharlies-org/orca-pods`),
+with the same grants as the test instance above. The Claude sessions of its
+workspace pods reach the MCP routes through the vendored auth-proxy sidecar with
+this client instead of the shared `agentgateway-mcp` secret, so rotating or
+revoking the production instance never touches the rest of the platform. It
+holds the 28 reads of the agentgateway-read-grants matrix plus
+`agentgateway-read:hindsight-personal` (SC-6113) and no `agentgateway-write*`.
+Like the test instance it is NOT adopted: its PostSync
+(`orca-atlantic-pods-agentgateway-client.yaml`) creates it in the same sync that
+ships this entry, and `keycloak-role-drift` reports it until the hook finishes.
+Security copies the Keycloak-generated secret to the 1Password item
+`orca-atlantic-pods-agentgateway` after the first sync.
+
 ## Rules
 
 - **One entry per live principal, and no entry without one.** A new user or
@@ -247,6 +262,7 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
 | `service-account-nova-hindsight-tienda` | sa | DevOps | activo | Identidad de solo lectura de Nova (el agente de voz, ns nova) ante AgentGateway: banco `tienda` por /hindsight-tienda (veredicto INFRA-1248: la PII de clientes no sale del clúster — C1, k8s-nova-pocharlies#40 — y el TTS/STT de Nova son locales; la denegación del 05-11 sigue en pie para jarvis/Alexa). Exactamente agentgateway-read:hindsight-tienda y ningún agentgateway-write. Creada por su PostSync (hindsight-reader-clients.yaml), nunca a mano. |
 | `service-account-openclaw-readonly-agentgateway` | sa | DevOps | activo | Identidad de solo lectura de OpenClaw ante AgentGateway, más cto-office-send. |
 | `service-account-openwebui-ios-owui` | sa | DevOps | activo | SA derivada del cliente confidencial `openwebui-ios-owui` (OWU-116, S1 de OWU-95): la identidad con la que Open WebUI se autentica ante Keycloak para validar el token del usuario (userinfo/introspección) en el exchange nativo de la app. Sin roles de realm. |
+| `service-account-orca-atlantic-pods-agentgateway` | sa | DevOps | activo | Identidad de la instancia de producción de orca-pods (ns orca) ante AgentGateway: las 28 lecturas de la matriz agentgateway-read-grants más agentgateway-read:hindsight-personal y ningún agentgateway-write*. Creada por su PostSync, nunca a mano. (INFRA-1776) |
 | `service-account-orca-pods-test-agentgateway` | sa | DevOps | activo | Identidad de la instancia de prueba de orca-pods (ns orca-pods-test) ante AgentGateway: las 28 lecturas de la matriz agentgateway-read-grants más agentgateway-read:hindsight-personal y ningún agentgateway-write*. Creada por su PostSync, nunca a mano. (INFRA-1748) |
 | `service-account-synapse-draft-orchestrator` | sa | DevOps | activo | M2M de los borradores de Synapse; porta synapse-draft-m2m. |
 | `service-account-synapse-hindsight-personal` | sa | DevOps | activo | Identidad de solo lectura de synapse-adapter-brain-summary (ns synapse) ante AgentGateway: brain.summarize del tenant family lee el banco `personal` por /hindsight-personal (ruta MCP fija de synapse_shared.hindsight_reader, synapse#337), veredicto SC-5237 que levanta la contención SC-4823/SC-4304. Exactamente agentgateway-read:hindsight-personal y ningún agentgateway-write. Creada por su PostSync (hindsight-reader-clients.yaml), nunca a mano. |
@@ -900,6 +916,47 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "owner": "DevOps",
       "source": "INFRA-1748 (veredicto de security sobre INFRA-1748, 13-12-2026); creado por platform/keycloak-next/orca-pods-test-agentgateway-client.yaml, nunca a mano; el secreto lo genera Keycloak y security lo copia al item de 1Password orca-pods-test-agentgateway (vault k8s-pocharlies, campo KC_CLIENT_SECRET), que lee el ExternalSecret del chart orca-pods (values-test.yaml)",
       "purpose": "Identidad M2M de la instancia de prueba de orca-pods (ns orca-pods-test): el sidecar auth-proxy de cada pod de workspace acuña con ella el token de las rutas MCP de AgentGateway para las sesiones de Claude, sin compartir el secreto de agentgateway-mcp con producción. Solo lectura: las 28 lecturas de la matriz agentgateway-read-grants y agentgateway-read:hindsight-personal (SC-6113, titular revisado del PostSync agentgateway-hindsight-personal-grants), ningún agentgateway-write.",
+      "realm_roles": [
+        "agentgateway-read:alphalink",
+        "agentgateway-read:analytics",
+        "agentgateway-read:atlassian",
+        "agentgateway-read:dgx-control",
+        "agentgateway-read:gsc",
+        "agentgateway-read:hindsight-arquitectura",
+        "agentgateway-read:hindsight-claude-personal",
+        "agentgateway-read:hindsight-codigo",
+        "agentgateway-read:hindsight-personal",
+        "agentgateway-read:hindsight-shopify-contenido",
+        "agentgateway-read:hindsight-tienda",
+        "agentgateway-read:image",
+        "agentgateway-read:merchant",
+        "agentgateway-read:photos",
+        "agentgateway-read:picqer",
+        "agentgateway-read:plaud",
+        "agentgateway-read:shopify",
+        "agentgateway-read:shopify-admin",
+        "agentgateway-read:skills",
+        "agentgateway-read:skirmshop-plugins",
+        "agentgateway-read:social",
+        "agentgateway-read:stt",
+        "agentgateway-read:studio",
+        "agentgateway-read:synapse",
+        "agentgateway-read:synapse-sre",
+        "agentgateway-read:synapse-tools",
+        "agentgateway-read:tts",
+        "agentgateway-read:weight",
+        "agentgateway-read:workspace",
+        "default-roles-edani"
+      ],
+      "status": "activo"
+    },
+    {
+      "username": "service-account-orca-atlantic-pods-agentgateway",
+      "type": "sa",
+      "client": "orca-atlantic-pods-agentgateway",
+      "owner": "DevOps",
+      "source": "INFRA-1776 (veredicto de security sobre INFRA-1776, 16-12-2026, comentario 70703); creado por platform/keycloak-next/orca-atlantic-pods-agentgateway-client.yaml, nunca a mano; el secreto lo genera Keycloak y security lo copia al item de 1Password orca-atlantic-pods-agentgateway (vault k8s-pocharlies, campo KC_CLIENT_SECRET), que lee el ExternalSecret del chart orca-pods en los values de la instancia de producción",
+      "purpose": "Identidad M2M de la instancia de producción de orca-pods (ns orca): el sidecar auth-proxy de cada pod de workspace acuña con ella el token de las rutas MCP de AgentGateway para las sesiones de Claude, sin compartir el secreto de agentgateway-mcp. Solo lectura: las 28 lecturas de la matriz agentgateway-read-grants y agentgateway-read:hindsight-personal (SC-6113, titular revisado del PostSync agentgateway-hindsight-personal-grants), ningún agentgateway-write*.",
       "realm_roles": [
         "agentgateway-read:alphalink",
         "agentgateway-read:analytics",

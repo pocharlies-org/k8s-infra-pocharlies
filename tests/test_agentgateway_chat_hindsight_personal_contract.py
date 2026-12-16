@@ -56,6 +56,8 @@ HOLDERS = {
     "service-account-agentgateway-mcp",
     # INFRA-1748: the orca-pods test instance (its own Claude sessions).
     "service-account-orca-pods-test-agentgateway",
+    # INFRA-1776: the orca-pods production instance (its own Claude sessions).
+    "service-account-orca-atlantic-pods-agentgateway",
 }
 CHAT_SA = "service-account-chat-agentgateway"
 
@@ -169,7 +171,8 @@ class HindsightPersonalGrantsContractTest(unittest.TestCase):
         self.assertIn(
             'service-account-socialmedia-hindsight,service-account-nova-hindsight-personal,'
             'service-account-synapse-hindsight-personal,service-account-agentgateway-mcp,'
-            'service-account-orca-pods-test-agentgateway"',
+            'service-account-orca-pods-test-agentgateway,'
+            'service-account-orca-atlantic-pods-agentgateway"',
             script,
         )
         # SC-6113: the shared session plane is a reviewed holder by decision of
@@ -221,6 +224,7 @@ case "$line" in
     printf 'id-synapse,service-account-synapse-hindsight-personal\\n'
     printf 'id-mcp,service-account-agentgateway-mcp\\n'
     printf 'id-orca,service-account-orca-pods-test-agentgateway\\n'
+    printf 'id-orca-atl,service-account-orca-atlantic-pods-agentgateway\\n'
     exit 0 ;;
   *"roles/$ROLE --fields id"*) echo role-uuid; exit 0 ;;
   *"users/e51253a7-c137-4c6c-9fb9-af9cecd3b147/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
@@ -230,6 +234,7 @@ case "$line" in
   *"users/id-synapse/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
   *"users/id-mcp/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
   *"users/id-orca/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
+  *"users/id-orca-atl/role-mappings/realm"*) echo "$ROLE"; exit 0 ;;
   *"users/id-chat/role-mappings/realm"*) exit 0 ;;
   *"users/e51253a7-c137-4c6c-9fb9-af9cecd3b147 --fields username"*) echo me@e-dani.com; exit 0 ;;
   *"users/e51253a7-c137-4c6c-9fb9-af9cecd3b147 --fields enabled"*) echo true; exit 0 ;;
@@ -250,6 +255,7 @@ case "$line" in
   *"get users -q username=service-account-synapse-hindsight-personal"*) echo id-synapse; exit 0 ;;
   *"get users -q username=service-account-agentgateway-mcp"*) echo id-mcp; exit 0 ;;
   *"get users -q username=service-account-orca-pods-test-agentgateway"*) echo id-orca; exit 0 ;;
+  *"get users -q username=service-account-orca-atlantic-pods-agentgateway"*) echo id-orca-atl; exit 0 ;;
   *"get users -q username=service-account-chat-agentgateway"*) echo id-chat; exit 0 ;;
   *"get clients -q clientId=chat-agentgateway"*) echo chat-uuid; exit 0 ;;
   *"clients/chat-uuid/scope-mappings/realm"*) exit 0 ;;
