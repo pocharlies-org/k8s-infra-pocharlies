@@ -4,8 +4,11 @@ metadata:
   name: lan-pool
   namespace: metallb-system
 spec:
+  # DNS-DGX3: .241 (adguard-dns) tiene su propio pool, dns-pool, mas abajo. Los pools no
+  # pueden solaparse (el webhook de MetalLB lo rechaza), asi que .241 sale de este.
   addresses:
-    - 192.168.50.240-192.168.50.250
+    - 192.168.50.240/32
+    - 192.168.50.242-192.168.50.250
   autoAssign: true
   avoidBuggyIPs: true
 ---
@@ -22,3 +25,39 @@ spec:
   nodeSelectors:
     - matchLabels:
         kubernetes.io/hostname: ubuntu
+---
+# DNS-DGX3: VIP del DNS de la casa (adguard-dns, 192.168.50.241) en su propio pool, que
+# solo se anuncia desde dgx3 (192.168.50.143, en SAI; el x86 ubuntu tuvo reinicios sucios
+# el 10, 11, 14 y 16-12). autoAssign false: solo lo usa quien lo pide por
+# `metallb.io/address-pool: dns-pool` (el Service adguard-dns, k8s-adguard-pocharlies).
+# sync-wave 1: lan-pool tiene que perder .241 ANTES de que exista este pool, o el
+# webhook rechaza el solape y el sync falla (la app no reintenta: retry.limit 0).
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: dns-pool
+  namespace: metallb-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  addresses:
+    - 192.168.50.241/32
+  autoAssign: false
+  avoidBuggyIPs: true
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: dns-l2
+  namespace: metallb-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  ipAddressPools:
+    - dns-pool
+  # adguard-dns usa externalTrafficPolicy=Local y su pod corre en dgx3 (hostPath
+  # /var/lib/adguard): solo dgx3 anuncia .241. Hasta que el pod se mueva, el speaker de
+  # dgx3 no anuncia nada (sin endpoint local) y sigue contestando ubuntu.
+  nodeSelectors:
+    - matchLabels:
+        kubernetes.io/hostname: dgx3
