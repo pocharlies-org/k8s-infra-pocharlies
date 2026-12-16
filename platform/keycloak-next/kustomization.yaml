@@ -32,6 +32,7 @@ resources:
   - hindsight-leila-grants.yaml
   - agentgateway-smoke-operator-client.yaml
   - orca-pods-test-agentgateway-client.yaml
+  - orca-atlantic-pods-agentgateway-client.yaml
   - agentgateway-mcp-token-ttl-job.yaml
   - admin-keycloack-impersonation-grant-job.yaml
   - agentgateway-write-grant-daniel-job.yaml
@@ -180,6 +181,15 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: orca-pods-test-agentgateway-client
+  - name: keycloak-orca-atlantic-pods-agentgateway-client
+    files:
+      - orca-atlantic-pods-agentgateway-client.sh=scripts/orca-atlantic-pods-agentgateway-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+      - keycloak-scoped-client-lib.sh=scripts/keycloak-scoped-client-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: orca-atlantic-pods-agentgateway-client
   - name: keycloak-agentgateway-mcp-token-ttl
     files:
       - agentgateway-mcp-token-ttl.sh=scripts/agentgateway-mcp-token-ttl.sh
