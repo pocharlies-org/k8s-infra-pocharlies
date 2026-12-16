@@ -46,7 +46,10 @@ ESCRITURAS = [("POST", p) for p in (
     "/api/litellm/background-consumers/aurora-rca/unblock",
     # DGX-1950 P1.1: cron/run y connectors/restart (ESCRITURA_CLUSTER), en los dos hosts.
     "/api/cron/run", "/api/connectors/restart/telegram-sync",
-)]
+)] + [
+    # DGX-2276: el interruptor de los workers Mac del mapa (PUT /api/mac-workers/<mac>), en los dos hosts.
+    ("GET", "/api/mac-workers"), ("PUT", "/api/mac-workers/mac-casa"),
+]
 # Máquina a máquina con HMAC propio: debe seguir cayendo en el bypass en los dos hosts.
 MAQUINA = [
     ("POST", "/api/kiosco/vista/machine"),

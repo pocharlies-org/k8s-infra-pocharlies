@@ -259,7 +259,7 @@ spec:
     # (JWT /edani-admins) y sin sso-chain no hay Bearer: el guarda siempre daría 403 al Watch.
     # DGX-1950: cron/run y connectors/restart (ESCRITURA_CLUSTER, dgx-infra #2498) tras sso-chain también por casa.
     - kind: Rule
-      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && ((PathPrefix(`/api/cluster/`) || Path(`/api/cron/run`) || PathPrefix(`/api/connectors/restart`) || Path(`/api/compute/mode`) || Path(`/api/orca/sesion`) || Path(`/api/kiosco/vista`) || Path(`/api/kiosco/escritorio`) || Path(`/api/llm/dgx3/mode`) || Path(`/api/activity/power`) || Path(`/api/llm/uncensored`) || PathRegexp(`^/api/litellm/background-consumers/[^/]+/(block|unblock)$`)) && Method(`POST`))
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && (((PathPrefix(`/api/cluster/`) || Path(`/api/cron/run`) || PathPrefix(`/api/connectors/restart`) || Path(`/api/compute/mode`) || Path(`/api/orca/sesion`) || Path(`/api/kiosco/vista`) || Path(`/api/kiosco/escritorio`) || Path(`/api/llm/dgx3/mode`) || Path(`/api/activity/power`) || Path(`/api/llm/uncensored`) || PathRegexp(`^/api/litellm/background-consumers/[^/]+/(block|unblock)$`)) && Method(`POST`)) || (PathPrefix(`/api/mac-workers`) && (Method(`GET`) || Method(`PUT`))))
       priority: 350
       middlewares:
         - name: dgx-strip-identity-headers
@@ -337,7 +337,7 @@ spec:
     # DGX-2031: /api/orca/sesion (POST) tras sso-chain, como en la regla dgx de arriba (espejo del mismo backend).
     # DGX-1950: cron/run y connectors/restart (ESCRITURA_CLUSTER, dgx-infra #2498) tras sso-chain también por casa.
     - kind: Rule
-      match: Host(`s3.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && ((PathPrefix(`/api/cluster/`) || Path(`/api/cron/run`) || PathPrefix(`/api/connectors/restart`) || Path(`/api/compute/mode`) || Path(`/api/orca/sesion`) || Path(`/api/kiosco/vista`) || Path(`/api/kiosco/escritorio`) || Path(`/api/llm/dgx3/mode`) || Path(`/api/activity/power`) || Path(`/api/llm/uncensored`) || PathRegexp(`^/api/litellm/background-consumers/[^/]+/(block|unblock)$`)) && Method(`POST`))
+      match: Host(`s3.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && (((PathPrefix(`/api/cluster/`) || Path(`/api/cron/run`) || PathPrefix(`/api/connectors/restart`) || Path(`/api/compute/mode`) || Path(`/api/orca/sesion`) || Path(`/api/kiosco/vista`) || Path(`/api/kiosco/escritorio`) || Path(`/api/llm/dgx3/mode`) || Path(`/api/activity/power`) || Path(`/api/llm/uncensored`) || PathRegexp(`^/api/litellm/background-consumers/[^/]+/(block|unblock)$`)) && Method(`POST`)) || (PathPrefix(`/api/mac-workers`) && (Method(`GET`) || Method(`PUT`))))
       priority: 350
       middlewares:
         - name: dgx-strip-identity-headers
