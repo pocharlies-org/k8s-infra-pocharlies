@@ -15,3 +15,20 @@
 
 Altas hechas el 15-12-2026: `mbpro mac-casa 8 16 100`, `mbair mac-air 4 6 40`, `mbcb mac-cb 4 8 30`.
 Que corre en ellos lo decide la ClusterPolicy `mac-dedicated-only` (`platform/kyverno/policies.yaml`).
+
+## Encender y apagar el worker desde el dashboard (DGX-2276)
+
+El mapa del clúster escribe el deseado en el ConfigMap de runtime `control-nexus/mac-workers` (clave
+`desired`, `workers.<mac>.enabled`). Cada Mac lleva el LaunchAgent `com.pocharlies.mac-worker-agent`
+(`mac-worker-agent.py`), que lo vigila con un watch de kubectl y aplica su entrada: `true` habilita y
+arranca `com.e-dani.colima-k3s` (la VM del nodo); `false` lo deshabilita y para `colima k3s`. Sin
+entrada para ese Mac no toca nada.
+
+Instalación (kubeconfig del token de la SA `mac-worker-agents` de `k8s/control-nexus/mac-workers-rbac.yaml`
+de dgx-infra, 0600 en el Mac, nunca en git):
+
+```bash
+scripts/mac-node/install-mac-worker-agent.sh mbpro mac-casa /tmp/kubeconfig-mac-casa
+scripts/mac-node/install-mac-worker-agent.sh mbair mac-air /tmp/kubeconfig-mac-air
+scripts/mac-node/install-mac-worker-agent.sh mbcb mac-cb /tmp/kubeconfig-mac-cb
+```
