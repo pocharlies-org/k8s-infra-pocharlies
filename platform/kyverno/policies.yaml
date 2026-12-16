@@ -1115,14 +1115,12 @@ spec:
         - name: tenants
           variable:
             # <namespace>/<app label>: peak GiB on the card. The four that hold a slot
-            # reach ~12.2 of 11.6 GiB only if all peak together (~9.3 at rest): Dani took
-            # that overcommit on 16-12-2026 (DGX-2240) to bring OmniVoice off dgx1, in the
-            # place of stt-parakeet, which stays off. There is no room for a fifth.
+            # reach ~11.5 of 11.6 GiB together at peak: there is no room for a fifth.
             value:
               - hindsight/hindsight-decision  # 5: 1.75 at rest, 5 at peak (SC-5995)
               - llm/bge-m3-embedding          # 2.5 measured (mem-cost-gib 3)
               - llm/bge-reranker              # 1.5 measured (mem-cost-gib 3)
-              - llm/omnivoice-tts-nvfp4       # 3.2 bf16 peak (compute_mode.py memory_gib 4)
+              - llm/stt-parakeet              # 2.4 peak (compute_mode.py memory_gib 3)
               # No slot: runtimeClassName nvidia, eviction-policy for the dashboard's
               # gpu_arbiter; 0 MiB on the card on 01-12, budget = their mem-cost-gib, which
               # does not fit on top of the four at peak.
