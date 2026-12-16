@@ -4,7 +4,7 @@
 #   1) busybox (docker.io) no extraíble en atlantic — la política restrict-image-registries
 #      (Audit) del cluster estandariza en harbor/registry.k8s.io/gcr.io/quay.io.
 #   2) al YAML le faltaba el volumen hostPath: sin /host montado, "chroot /host" habría
-#      fallado igualmente. Corregido: imagen de la casa (digest paseo-atlantic, ya presente
+#      fallado igualmente. Corregido: imagen de la casa (digest atlantic-runtime, ya presente
 #      en atlantic → 0 descargas) + /host montado + espera por status.phase=Running.
 # Reintentos por nodo al poner y verificar (3 intentos, ssh ConnectTimeout=10); se aborta
 # solo tras agotarlos, retirando todo.
@@ -23,7 +23,7 @@ NODOS="ks5-cp-1 ks5-cp-2 ks5-cp-3 atlantic alphalink"
 # Solo para el registro: la lista que corta es SOURCES de ca8-cut.sh (la misma).
 ORIGENES="100.82.12.28 100.73.153.70 100.93.188.99 100.83.56.98 192.168.50.0/24"
 HELPER=ca8-atlantic-helper
-IMG=harbor.lan.e-dani.com/homelab/paseo-atlantic@sha256:6e94762849d4c95b1cb85677c32ab7367022d2cd4f4208a994125b8a0a1d34a1
+IMG=harbor.lan.e-dani.com/homelab/atlantic-runtime@sha256:6e94762849d4c95b1cb85677c32ab7367022d2cd4f4208a994125b8a0a1d34a1
 JR="python3 $HOME/.local/libexec/x86-host-runtime/jira_rest.py"
 LOG=/tmp/ca8-20261113c.log
 VM=http://vmsingle-vm-victoria-metrics-k8s-stack.monitoring.svc:8428

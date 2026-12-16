@@ -19,8 +19,9 @@
 #     aborta; medir unidades desde aquí es pérdida acotada y conocida del pase.
 #   - nodeSelector atlantic: paseo-home es RWO (local-path) y company-0 lo tiene
 #     montado; el Job ha de caer en el mismo nodo (co-mount RWO permitido).
-#   - imagen: la misma que la sts company (k8s-paseo-pocharlies) — python3, bash, grep
-#     y el home completo. Si la sts sube de imagen, subir aquí el digest a la par.
+#   - imagen: la misma que supervisor-0 (k8s-paseo-pocharlies, atlantic-runtime) — python3, bash, grep
+#     y el home completo. Si el sts sube de imagen, subir aquí el digest a la par (SC-8113: el digest de antes,
+#     e8f28fe9…, ya no existía en Harbor y se quedó atrás del de supervisor-0; ahora es el mismo).
 #
 # Visibilidad (lo que justificó el paso a k8s en SC-1209, intacto): historial de Jobs
 # en kubectl, métricas de CronJob/Job vía kube-state-metrics y ArgoCD dueño del
@@ -87,7 +88,7 @@ spec:
                 claimName: paseo-home
           containers:
             - name: dreaming
-              image: harbor.lan.e-dani.com/homelab/paseo-atlantic@sha256:e8f28fe9c08c9274bc9c1f28ac0c5c0776d806604f87df4bdfb6adc26f3bc8e3
+              image: harbor.lan.e-dani.com/homelab/atlantic-runtime@sha256:6e94762849d4c95b1cb85677c32ab7367022d2cd4f4208a994125b8a0a1d34a1
               imagePullPolicy: IfNotPresent
               securityContext:
                 allowPrivilegeEscalation: false
