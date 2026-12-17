@@ -1,0 +1,56 @@
+# DGX-2300 (veredicto de security sobre dgx-infra#2836): el panel (SA control-nexus/dgx-dashboard) puede
+# hacer `patch` de los nodos mac-casa, mac-air y mac-cb (RBAC por resourceNames, dgx-infra
+# k8s/control-nexus/dashboard-cluster-rbac.yaml) solo para el cordon/uncordon del Mapa del clúster.
+# resourceNames limita QUÉ nodos, no QUÉ campos: con ese patch podría quitar el taint/label
+# `dedicated=mac` y saltarse mac-dedicated-only (INFRA-1794). Esta política deja a ese SA cambiar
+# SOLO spec.unschedulable de un Node: labels, anotaciones, dueños, finalizers, taints y el resto
+# de spec tienen que quedar iguales. kubectl cordon/uncordon manda un strategic-merge patch que
+# solo toca spec.unschedulable. Falla cerrada (failurePolicy Fail).
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: dgx-dashboard-solo-cordon
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["nodes"]
+  matchConditions:
+    - name: el-panel
+      expression: request.userInfo.username == 'system:serviceaccount:control-nexus:dgx-dashboard'
+  validations:
+    - expression: >-
+        has(object.metadata.labels) == has(oldObject.metadata.labels) &&
+        (!has(object.metadata.labels) || object.metadata.labels == oldObject.metadata.labels) &&
+        has(object.metadata.annotations) == has(oldObject.metadata.annotations) &&
+        (!has(object.metadata.annotations) || object.metadata.annotations == oldObject.metadata.annotations) &&
+        has(object.metadata.ownerReferences) == has(oldObject.metadata.ownerReferences) &&
+        (!has(object.metadata.ownerReferences) || object.metadata.ownerReferences == oldObject.metadata.ownerReferences) &&
+        has(object.metadata.finalizers) == has(oldObject.metadata.finalizers) &&
+        (!has(object.metadata.finalizers) || object.metadata.finalizers == oldObject.metadata.finalizers)
+      message: el panel solo puede hacer cordon/uncordon de un Mac (spec.unschedulable); labels, anotaciones, dueños y finalizers no
+    - expression: >-
+        has(object.spec.taints) == has(oldObject.spec.taints) &&
+        (!has(object.spec.taints) || object.spec.taints == oldObject.spec.taints) &&
+        has(object.spec.podCIDR) == has(oldObject.spec.podCIDR) &&
+        (!has(object.spec.podCIDR) || object.spec.podCIDR == oldObject.spec.podCIDR) &&
+        has(object.spec.podCIDRs) == has(oldObject.spec.podCIDRs) &&
+        (!has(object.spec.podCIDRs) || object.spec.podCIDRs == oldObject.spec.podCIDRs) &&
+        has(object.spec.providerID) == has(oldObject.spec.providerID) &&
+        (!has(object.spec.providerID) || object.spec.providerID == oldObject.spec.providerID) &&
+        has(object.spec.configSource) == has(oldObject.spec.configSource) &&
+        (!has(object.spec.configSource) || object.spec.configSource == oldObject.spec.configSource) &&
+        has(object.spec.externalID) == has(oldObject.spec.externalID) &&
+        (!has(object.spec.externalID) || object.spec.externalID == oldObject.spec.externalID)
+      message: el panel solo puede hacer cordon/uncordon de un Mac (spec.unschedulable); taints y el resto de spec no
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: dgx-dashboard-solo-cordon
+spec:
+  policyName: dgx-dashboard-solo-cordon
+  validationActions: [Deny]
