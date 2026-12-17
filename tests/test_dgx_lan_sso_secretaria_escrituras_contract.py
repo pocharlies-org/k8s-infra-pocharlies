@@ -70,7 +70,10 @@ ESCRITURAS = [("POST", p) for p in ("/api/activity/power", "/api/llm/uncensored"
                                      # kubectl y el backend las protege con ESCRITURA_CLUSTER (JWT
                                      # /edani-admins) — sin sso-chain por casa no llega el Bearer y el
                                      # guarda siempre daba 403 «sin el grupo /edani-admins» (qa, 08-12).
-                                     "/api/cron/run", "/api/connectors/restart/telegram-sync")] + [
+                                     "/api/cron/run", "/api/connectors/restart/telegram-sync",
+                                     # DGX-1951 P2.4: cron/run-reported también lleva ESCRITURA_CLUSTER
+                                     # (guarda dictada por security en DGX-1603 §4); Path exacto, no prefijo.
+                                     "/api/cron/run-reported")] + [
     # DGX-2276: el interruptor de los workers Mac del mapa (PUT /api/mac-workers/<mac>),
     # /company-operator por identidad del panel; sin sso-chain no llega la identidad.
     ("GET", "/api/mac-workers"), ("PUT", "/api/mac-workers/mac-casa")]
