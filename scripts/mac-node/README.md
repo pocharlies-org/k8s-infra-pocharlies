@@ -31,6 +31,11 @@ Instalación (kubeconfig del token de la SA de ESE Mac, `mac-worker-agent-<mac>`
 `k8s/control-nexus/mac-workers-rbac.yaml` de dgx-infra: lee el CM y solo puede borrar su propio Node;
 0600 en el Mac, nunca en git):
 
+El kubeconfig apunta a `https://100.107.21.89:6443` por el tailnet. `mac-cb` lleva `tailscaled` en
+`--tun=userspace-networking` (sin ruta al tailnet para el host, SOCKS5 en `localhost:1055`): su kubeconfig
+necesita `proxy-url: socks5://localhost:1055` en el cluster, o el watch del agente se queda colgado sin
+log (DGX-2328).
+
 ```bash
 scripts/mac-node/install-mac-worker-agent.sh mbpro mac-casa /tmp/kubeconfig-mac-casa
 scripts/mac-node/install-mac-worker-agent.sh mbair mac-air /tmp/kubeconfig-mac-air
