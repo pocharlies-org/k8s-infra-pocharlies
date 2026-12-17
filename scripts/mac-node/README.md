@@ -21,11 +21,15 @@ Que corre en ellos lo decide la ClusterPolicy `mac-dedicated-only` (`platform/ky
 El mapa del clúster escribe el deseado en el ConfigMap de runtime `control-nexus/mac-workers` (clave
 `desired`, `workers.<mac>.enabled`). Cada Mac lleva el LaunchAgent `com.pocharlies.mac-worker-agent`
 (`mac-worker-agent.py`), que lo vigila con un watch de kubectl y aplica su entrada: `true` habilita y
-arranca `com.e-dani.colima-k3s` (la VM del nodo); `false` lo deshabilita y para `colima k3s`. Sin
-entrada para ese Mac no toca nada.
+arranca `com.e-dani.colima-k3s` (la VM del nodo); `false` lo deshabilita, para `colima k3s` y, con la
+VM ya parada, borra el Node de su Mac (DGX-2328: apagado = sin nodo; un Node NotReady contaba como caído
+en la salud de /vivo y en Keep). Al encender, el `k3s agent` registra el Node de nuevo con los labels y el
+taint de su `config.yaml` (y vuelve programable: el cordon no sobrevive a apagar y encender). Sin entrada
+para ese Mac no toca nada.
 
-Instalación (kubeconfig del token de la SA `mac-worker-agents` de `k8s/control-nexus/mac-workers-rbac.yaml`
-de dgx-infra, 0600 en el Mac, nunca en git):
+Instalación (kubeconfig del token de la SA de ESE Mac, `mac-worker-agent-<mac>` de
+`k8s/control-nexus/mac-workers-rbac.yaml` de dgx-infra: lee el CM y solo puede borrar su propio Node;
+0600 en el Mac, nunca en git):
 
 ```bash
 scripts/mac-node/install-mac-worker-agent.sh mbpro mac-casa /tmp/kubeconfig-mac-casa

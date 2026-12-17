@@ -4,7 +4,9 @@
 Vigila la clave `desired` del ConfigMap `control-nexus/mac-workers` (watch de kubectl, sin sondeo) y aplica
 el valor de `workers.<mac>.enabled`:
   true  -> enable + bootstrap del LaunchAgent `com.e-dani.colima-k3s` (arranca la VM Colima del nodo k3s)
-  false -> disable + bootout del LaunchAgent y `colima stop k3s`
+  false -> disable + bootout del LaunchAgent, `colima stop k3s` y, con la VM ya parada, borra el Node de este
+           Mac (DGX-2328: apagado = sin nodo; un Node NotReady contaba como caído en la salud y en Keep). Al
+           encender, el k3s agent lo registra de nuevo con los labels y el taint de su config.yaml.
 Sin entrada para este Mac no toca nada. Uso: /usr/bin/python3 -I mac-worker-agent.py --mac mac-casa
 """
 import argparse
@@ -50,15 +52,24 @@ def enciende(uid):
     log("worker encendido (colima %s)" % PERFIL)
 
 
-def apaga(uid):
+def apaga(uid, mac, kubeconfig):
     run(["launchctl", "disable", "gui/%d/%s" % (uid, LABEL)])
     run(["launchctl", "bootout", "gui/%d/%s" % (uid, LABEL)])
     if colima_arriba():
         run([COLIMA, "stop", PERFIL])
-    log("worker apagado (colima %s)" % PERFIL)
+    if colima_arriba():
+        log("la VM sigue arriba tras colima stop: el nodo %s se queda" % mac)
+        return
+    try:
+        p = subprocess.run([KUBECTL, "--kubeconfig", kubeconfig, "delete", "node", mac, "--ignore-not-found"],
+                           capture_output=True, text=True, timeout=60)
+        nodo = "borrado" if p.returncode == 0 else "NO borrado: " + (p.stderr.strip() or "rc=%d" % p.returncode)
+    except Exception as e:
+        nodo = "NO borrado: %s" % e
+    log("worker apagado (colima %s); nodo %s %s" % (PERFIL, mac, nodo))
 
 
-def aplica(raw, mac, uid, aplicado):
+def aplica(raw, mac, uid, aplicado, kubeconfig):
     try:
         datos = json.loads(raw)
         w = (datos.get("workers") or {}).get(mac) if isinstance(datos, dict) else None
@@ -72,7 +83,7 @@ def aplica(raw, mac, uid, aplicado):
     if w["enabled"]:
         enciende(uid)
     else:
-        apaga(uid)
+        apaga(uid, mac, kubeconfig)
     return w["enabled"]
 
 
@@ -93,7 +104,7 @@ def main():
             for linea in p.stdout:
                 linea = linea.strip()
                 if linea:
-                    aplicado = aplica(linea, a.mac, uid, aplicado)
+                    aplicado = aplica(linea, a.mac, uid, aplicado, a.kubeconfig)
             p.wait()
             if a.una_vez:
                 return 0 if p.returncode == 0 else 1

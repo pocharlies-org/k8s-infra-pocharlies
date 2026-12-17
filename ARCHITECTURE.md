@@ -119,6 +119,9 @@ Nº de casos: **pendiente de medir**.
   `mac-dedicated-only` (DaemonSets de sistema, el helper de local-path y los workspaces de Orca con
   `orca-pods/mac-workspace=true` creados por su daemon). Trampa: en Colima el disco de datos lo monta Lima, sin unidad
   systemd; `k3s-mac-mounts` (ExecStartPre del agente) falla hasta que esta montado y `Restart=always` reintenta.
+- **Un Mac apagado no tiene Node** (DGX-2328, Dani 17-12-2026): su `mac-worker-agent` (DGX-2276) lo borra tras parar la
+  VM con la SA de ese Mac (`mac-worker-agent-<mac>` de dgx-infra, delete solo de su Node), y el `k3s agent` lo registra
+  de nuevo al encender. Así la salud de /vivo y Keep cuentan como caído solo un Mac encendido que deja de responder.
 - `README`/`docs/architecture.md` aún dicen k3s v1.32.5 y «ubuntu único control-plane»: el cluster real tiene `ks5-cp-1/2/3`
   (README desfasado).
 - El edge no ve namespaces fuera de su allowlist: una ruta pública «en el namespace de la app» no funciona
