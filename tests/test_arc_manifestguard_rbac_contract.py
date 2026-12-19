@@ -12,11 +12,13 @@ Dos guardas, ambas leídas del YAML (sin clúster, como tests/test_arc_openclaw_
 """
 
 import unittest
+import sys
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from arc_rbac_testlib import by_kind, documents, egress_by_cidr  # noqa: E402
+
 RBAC_PATH = ROOT / "platform" / "arc" / "rbac-manifestguard.yaml"
 POLICY_PATH = ROOT / "networking" / "arc-runners" / "networkpolicy.yaml"
 
@@ -25,24 +27,13 @@ API_ENDPOINTS = {"100.107.21.89/32", "100.71.117.127/32", "100.75.189.75/32"}
 WRITE_VERBS = {"create", "update", "patch", "delete", "deletecollection", "*"}
 
 
-def _documents(path):
-    return [doc for doc in yaml.safe_load_all(path.read_text()) if doc]
-
-
-def _by_kind(kind, name=None):
-    for doc in _documents(RBAC_PATH):
-        if doc.get("kind") == kind and (name is None or doc["metadata"]["name"] == name):
-            return doc
-    raise AssertionError(f"{kind} {name} no existe en {RBAC_PATH.relative_to(ROOT)}")
-
-
 class ArcManifestguardRbacContractTest(unittest.TestCase):
     def test_service_account_lives_in_arc_runners(self):
-        sa = _by_kind("ServiceAccount", SA_NAME)
+        sa = by_kind(RBAC_PATH, "ServiceAccount", SA_NAME)
         self.assertEqual(sa["metadata"]["namespace"], "arc-runners")
 
     def test_cluster_role_is_read_only_on_the_crd_resource_alone(self):
-        role = _by_kind("ClusterRole", SA_NAME)
+        role = by_kind(RBAC_PATH, "ClusterRole", SA_NAME)
         rules = role["rules"]
         self.assertEqual(len(rules), 1, "el guard no necesita ningún otro recurso")
         rule = rules[0]
@@ -52,7 +43,7 @@ class ArcManifestguardRbacContractTest(unittest.TestCase):
         self.assertFalse(set(rule["verbs"]) & WRITE_VERBS)
 
     def test_cluster_role_binding_binds_only_that_service_account(self):
-        binding = _by_kind("ClusterRoleBinding", SA_NAME)
+        binding = by_kind(RBAC_PATH, "ClusterRoleBinding", SA_NAME)
         self.assertEqual(
             binding["roleRef"],
             {
@@ -76,7 +67,7 @@ class ArcManifestguardNetworkPolicyContractTest(unittest.TestCase):
     def _policy(self):
         return next(
             doc
-            for doc in _documents(POLICY_PATH)
+            for doc in documents(POLICY_PATH)
             if doc.get("kind") == "NetworkPolicy"
             and doc.get("metadata", {}).get("name") == "arc-manifestguard-cluster-egress"
         )
@@ -90,12 +81,7 @@ class ArcManifestguardNetworkPolicyContractTest(unittest.TestCase):
         self.assertEqual(policy["spec"]["policyTypes"], ["Egress"])
 
     def test_policy_opens_only_the_kubernetes_api(self):
-        by_cidr = {}
-        for rule in self._policy()["spec"]["egress"]:
-            ports = {(port["protocol"], port["port"]) for port in rule.get("ports", [])}
-            for target in rule["to"]:
-                cidr = target["ipBlock"]["cidr"]
-                by_cidr.setdefault(cidr, set()).update(ports)
+        by_cidr = egress_by_cidr(self._policy())
         self.assertEqual(
             by_cidr,
             {

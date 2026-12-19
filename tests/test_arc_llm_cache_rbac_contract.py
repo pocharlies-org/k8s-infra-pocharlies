@@ -11,12 +11,14 @@ Dos guardas, ambas leidas del YAML (sin cluster, como tests/test_arc_manifestgua
    servicios del cluster: eso es lo que la NetworkPolicy de arc-runners existe para evitar.
 """
 
+import sys
 import unittest
 from pathlib import Path
 
-import yaml
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from arc_rbac_testlib import by_kind, documents, egress_by_cidr  # noqa: E402
+
 RBAC_PATH = ROOT / "platform" / "arc" / "rbac-llm-cache-warm.yaml"
 POLICY_PATH = ROOT / "networking" / "arc-runners" / "networkpolicy.yaml"
 
@@ -24,24 +26,13 @@ SA_NAME = "arc-llm-cache-warm"
 API_ENDPOINTS = {"100.107.21.89/32", "100.71.117.127/32", "100.75.189.75/32"}
 
 
-def _documents(path):
-    return [doc for doc in yaml.safe_load_all(path.read_text()) if doc]
-
-
-def _by_kind(kind, name=None):
-    for doc in _documents(RBAC_PATH):
-        if doc.get("kind") == kind and (name is None or doc["metadata"]["name"] == name):
-            return doc
-    raise AssertionError(f"{kind} {name} no existe en {RBAC_PATH.relative_to(ROOT)}")
-
-
 class ArcLlmCacheRbacContractTest(unittest.TestCase):
     def test_service_account_lives_in_arc_runners(self):
-        sa = _by_kind("ServiceAccount", SA_NAME)
+        sa = by_kind(RBAC_PATH, "ServiceAccount", SA_NAME)
         self.assertEqual(sa["metadata"]["namespace"], "arc-runners")
 
     def test_role_is_only_pods_create_get_delete_in_llm(self):
-        role = _by_kind("Role", SA_NAME)
+        role = by_kind(RBAC_PATH, "Role", SA_NAME)
         self.assertEqual(role["metadata"]["namespace"], "llm")
         rules = role["rules"]
         self.assertEqual(len(rules), 1, "el calentamiento no necesita ningun otro recurso")
@@ -53,7 +44,7 @@ class ArcLlmCacheRbacContractTest(unittest.TestCase):
         self.assertFalse({"list", "watch", "update", "patch", "*"} & set(rule["verbs"]))
 
     def test_role_binding_binds_only_that_service_account(self):
-        binding = _by_kind("RoleBinding", SA_NAME)
+        binding = by_kind(RBAC_PATH, "RoleBinding", SA_NAME)
         self.assertEqual(binding["metadata"]["namespace"], "llm")
         self.assertEqual(
             binding["roleRef"],
@@ -71,7 +62,7 @@ class ArcLlmCacheRbacContractTest(unittest.TestCase):
     def test_rbac_does_not_touch_the_shared_arc_k8s_identity(self):
         subjects = {
             subject["name"]
-            for doc in _documents(RBAC_PATH)
+            for doc in documents(RBAC_PATH)
             for subject in doc.get("subjects", [])
         }
         self.assertEqual(subjects, {SA_NAME})
@@ -86,7 +77,7 @@ class ArcLlmCacheNetworkPolicyContractTest(unittest.TestCase):
     def _policy(self):
         return next(
             doc
-            for doc in _documents(POLICY_PATH)
+            for doc in documents(POLICY_PATH)
             if doc.get("kind") == "NetworkPolicy"
             and doc.get("metadata", {}).get("name") == "arc-llm-cache-cluster-egress"
         )
@@ -100,12 +91,7 @@ class ArcLlmCacheNetworkPolicyContractTest(unittest.TestCase):
         self.assertEqual(policy["spec"]["policyTypes"], ["Egress"])
 
     def test_policy_opens_only_the_kubernetes_api(self):
-        by_cidr = {}
-        for rule in self._policy()["spec"]["egress"]:
-            ports = {(port["protocol"], port["port"]) for port in rule.get("ports", [])}
-            for target in rule["to"]:
-                cidr = target["ipBlock"]["cidr"]
-                by_cidr.setdefault(cidr, set()).update(ports)
+        by_cidr = egress_by_cidr(self._policy())
         self.assertEqual(
             by_cidr,
             {
