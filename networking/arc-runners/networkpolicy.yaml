@@ -341,3 +341,49 @@ spec:
             cidr: 100.75.189.75/32
       ports:
         - { protocol: TCP, port: 6443 }
+
+---
+# `arc-llm-cache` (INFRA-1814, 19-12-2026): el runner del calentamiento de digest crea, lee y borra
+# el pod de un solo uso en `llm` (Role arc-llm-cache-warm, k8s-infra
+# platform/arc/rbac-llm-cache-warm.yaml). Necesita la API de Kubernetes y nada mas: mismo modo de
+# fallo y misma solucion que `arc-hermes` y `arc-manifestguard` arriba (kube-router evalua el
+# destino pre-DNAT y post-DNAT, y la regla namespaceSelector no cubre ninguno).
+#
+# No abre Harbor (el pull de 16,6 GB lo hace kubelet en nvidia-dgx, no el runner), ni BuildKit, ni
+# la tailnet, ni el x86. Los tres /32 son los endpoints actuales del service `kubernetes`
+# (kubectl get endpoints kubernetes -n default, 19-12-2026); si un control-plane cambia de IP, esta
+# lista se actualiza con el.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: arc-llm-cache-cluster-egress
+  namespace: arc-runners
+  annotations:
+    e-dani.com/motivo: >-
+      El runner arc-llm-cache necesita la API de Kubernetes para crear/leer/borrar el pod de
+      calentamiento en llm (INFRA-1814); solo el service CIDR en 443 y los tres endpoints reales
+      del API en 6443. El :19900 del x86, Harbor, BuildKit y el resto de la tailnet siguen
+      cerrados para el pool.
+spec:
+  podSelector:
+    matchLabels:
+      actions.github.com/scale-set-name: arc-llm-cache
+  policyTypes:
+    - Egress
+  egress:
+    # Destino pre-DNAT: la ClusterIP del service `kubernetes`.
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.0/16
+      ports:
+        - { protocol: TCP, port: 443 }
+    # Destino post-DNAT: los endpoints hostNetwork del API server.
+    - to:
+        - ipBlock:
+            cidr: 100.107.21.89/32
+        - ipBlock:
+            cidr: 100.71.117.127/32
+        - ipBlock:
+            cidr: 100.75.189.75/32
+      ports:
+        - { protocol: TCP, port: 6443 }

@@ -1,0 +1,65 @@
+# INFRA-1814 (security, 19-12-2026): identidad del pool ARC dedicado `arc-llm-cache`, que calienta
+# en `nvidia-dgx` el digest recien subido de `omnivoice` antes de que llegue el pin al Deployment.
+#
+# QUE ES. Un pod de un solo uso en el namespace `llm` (nodeSelector nvidia-dgx, imagen por digest,
+# restartPolicy Never): kubelet baja y guarda el digest en containerd. El runner solo necesita
+# crear ese pod, leer su estado por nombre y borrarlo.
+#
+# QUIEN LO USA. El runner del scale set `arc-llm-cache` (Application en
+# k8s-gitops-pocharlies@deploy/prod:infra/arc.yaml, `githubConfigUrl` acotado al repo dgx-infra).
+# Su `template.spec.serviceAccountName` es este SA, asi que el token que monta el pod del runner es
+# el de esta identidad: rota solo (proyectado por kubelet), sin kubeconfig ni secreto que repartir.
+# El chart NO crea este SA: al fijar `template.spec.serviceAccountName`,
+# no_permission_serviceaccount.yaml queda fuera de la release y el SA lo posee ArgoCD aqui, junto a
+# su RBAC (asi se revisan juntos).
+#
+# POR QUE NO SE LO DAMOS AL SA GLOBAL arc-k8s-gha-rs-no-permission. `arc-k8s` es el runner de TODA
+# la org: cualquier workflow de cualquier repo obtendria crear pods en `llm`, y crear un pod en un
+# namespace permite montar CUALQUIERA de sus Secrets (harbor-pull, hf-token, omnivoice-litellm,
+# voicelab-s3...) o usar cualquiera de sus SA sin leerlos por API. Con scale set propio y acotado al
+# repo dgx-infra, el privilegio lo recibe solo esa CI. Precedentes del mismo patron:
+# platform/arc/rbac-hermes-despliegue.yaml (SC-5371) y platform/arc/rbac-manifestguard.yaml
+# (INFRA-1407).
+#
+# ALCANCE EXACTO (medido en nota-devops-rbac-arc-k8s.md): un namespace (`llm`), un recurso
+# (`pods`), tres verbos (`create`, `get`, `delete`). Ni `list`/`watch`, ni `pods/log`, ni
+# `pods/exec`, ni `secrets`, `deployments`, `batch/jobs` ni ArgoCD. `get`/`delete` van sobre pods
+# por nombre (el pod se nombra por digest); RBAC no acota `create` por nombre ni por spec.
+# Residual aceptado: quien controle un workflow de `dgx-infra` puede crear cualquier pod en `llm`
+# (misma confianza que quien puede mergear en ese repo); por eso el pool NO es de ambito org.
+#
+# EGRESO: networking/arc-runners/networkpolicy.yaml, policy `arc-llm-cache-cluster-egress` (solo la
+# API de Kubernetes; sin Harbor, BuildKit, tailnet ni x86).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: arc-llm-cache-warm
+  namespace: arc-runners
+  annotations:
+    e-dani.com/motivo: >-
+      Identidad del runner arc-llm-cache: crear, leer y borrar el pod de calentamiento del digest
+      de omnivoice en nvidia-dgx (INFRA-1814).
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: arc-llm-cache-warm
+  namespace: llm
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "get", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: arc-llm-cache-warm
+  namespace: llm
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: arc-llm-cache-warm
+subjects:
+  - kind: ServiceAccount
+    name: arc-llm-cache-warm
+    namespace: arc-runners
