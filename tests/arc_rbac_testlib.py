@@ -27,3 +27,20 @@ def egress_by_cidr(policy):
             cidr = target["ipBlock"]["cidr"]
             by_cidr.setdefault(cidr, set()).update(ports)
     return by_cidr
+
+
+def assert_only_kubernetes_api_egress(test, policy, api_endpoints):
+    by_cidr = egress_by_cidr(policy)
+    test.assertEqual(
+        by_cidr,
+        {
+            # pre-DNAT: la ClusterIP del service `kubernetes`.
+            "10.43.0.0/16": {("TCP", 443)},
+            # post-DNAT: los endpoints hostNetwork del API server.
+            **{cidr: {("TCP", 6443)} for cidr in api_endpoints},
+        },
+    )
+    test.assertNotIn("0.0.0.0/0", by_cidr)
+    test.assertNotIn("100.64.0.0/10", by_cidr)
+    # El x86 (el :19900 sin auth que motivó la baseline) sigue fuera del pool.
+    test.assertNotIn("100.83.56.98/32", by_cidr)

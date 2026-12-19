@@ -17,7 +17,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from arc_rbac_testlib import by_kind, documents, egress_by_cidr  # noqa: E402
+from arc_rbac_testlib import (  # noqa: E402
+    assert_only_kubernetes_api_egress,
+    by_kind,
+    documents,
+)
 
 RBAC_PATH = ROOT / "platform" / "arc" / "rbac-manifestguard.yaml"
 POLICY_PATH = ROOT / "networking" / "arc-runners" / "networkpolicy.yaml"
@@ -81,21 +85,7 @@ class ArcManifestguardNetworkPolicyContractTest(unittest.TestCase):
         self.assertEqual(policy["spec"]["policyTypes"], ["Egress"])
 
     def test_policy_opens_only_the_kubernetes_api(self):
-        by_cidr = egress_by_cidr(self._policy())
-        self.assertEqual(
-            by_cidr,
-            {
-                # pre-DNAT: la ClusterIP del service `kubernetes`.
-                "10.43.0.0/16": {("TCP", 443)},
-                # post-DNAT: los endpoints hostNetwork del API server.
-                **{cidr: {("TCP", 6443)} for cidr in API_ENDPOINTS},
-            },
-        )
-        self.assertNotIn("0.0.0.0/0", by_cidr)
-        self.assertNotIn("100.64.0.0/10", by_cidr)
-        # El x86 (el :19900 sin auth que motivó la baseline) sigue fuera del pool.
-        self.assertNotIn("100.83.56.98/32", by_cidr)
-
+        assert_only_kubernetes_api_egress(self, self._policy(), API_ENDPOINTS)
 
 if __name__ == "__main__":
     unittest.main()
