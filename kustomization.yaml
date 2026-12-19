@@ -26,7 +26,6 @@ resources:
   - networking/traefik-lan/artifacts-lan.yaml
   - networking/traefik-lan/labs-lan.yaml
   - networking/traefik-lan/instagram-callback-lan.yaml
-  - networking/traefik-lan/correo-lan.yaml
   - networking/traefik-lan/cine-lan.yaml
   - networking/traefik-lan/pypi-lan.yaml
   - networking/traefik-alphalink/namespace.yaml
@@ -113,8 +112,6 @@ resources:
   - platform/external-secrets/cluster-secret-store-onepassword-connect.yaml
   - platform/external-secrets/cluster-secret-store-control-nexus-pagos.yaml
   - platform/external-secrets/cluster-secret-store-control-nexus-ezviz.yaml
-  - platform/external-secrets/cluster-secret-store-correo-hermes.yaml
-  - platform/external-secrets/cluster-secret-store-correo-synapse.yaml
   - platform/external-secrets/change-detector
   - platform/guarda-pins
   - platform/external-secrets/x86-1password-master.yaml
