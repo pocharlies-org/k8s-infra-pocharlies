@@ -14,11 +14,11 @@ tests pin the Job, its kustomization wiring and the oauth2-proxy extra
 audience (the proxy accepts Bearer tokens from casa-ios).
 """
 
+import re
+import subprocess
 import sys
 import unittest
 from pathlib import Path
-
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from keycloak_hook_testlib import (BASE, COMMON, hook_code, run_hook)  # noqa: E402
@@ -329,6 +329,10 @@ class CasaAppClientFunctionalTest(unittest.TestCase):
 
 
 class CasaAppClientStaticContractTest(unittest.TestCase):
+    def test_script_passes_posix_syntax_check(self):
+        result = subprocess.run(["/bin/sh", "-n", str(SCRIPT)], capture_output=True, text=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+
     def test_script_sources_shared_bootstrap_and_lib(self):
         code = SCRIPT.read_text()
         self.assertIn('. "${0%/*}/kc-admin-common.sh"', code)
@@ -372,16 +376,14 @@ class CasaAppClientStaticContractTest(unittest.TestCase):
         self.assertIn("keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh", block)
 
     def test_oauth2_proxy_accepts_casa_app_audience(self):
-        docs = [d for d in yaml.safe_load_all(PROXY.read_text()) if d]
-        cm = next(d for d in docs
-                  if d.get("kind") == "ConfigMap" and d["metadata"]["name"] == "oauth2-proxy-config")
-        cfg = cm["data"]["oauth2_proxy.cfg"]
-        lines = [l.strip() for l in cfg.splitlines() if l.strip().startswith("oidc_extra_audiences")]
-        self.assertEqual(lines, ['oidc_extra_audiences = [ "dgx-app", "casa-app" ]'])
-        self.assertIn("casa-ios", cfg)
-        dep = next(d for d in docs if d.get("kind") == "Deployment")
-        rev = dep["spec"]["template"]["metadata"]["annotations"]["e-dani.com/config-rev"]
-        self.assertIn("casa-app", rev, "config-rev must be bumped so oauth2-proxy reloads the cfg")
+        text = PROXY.read_text()
+        audiences = re.findall(r"^\s*oidc_extra_audiences\s*=\s*(\[[^\]]*\])", text, re.MULTILINE)
+        self.assertEqual(audiences, ['[ "dgx-app", "casa-app" ]'])
+        self.assertIn("casa-ios", text)
+        rev = re.search(r'e-dani\.com/config-rev:\s*"([^"]+)"', text)
+        self.assertIsNotNone(rev)
+        self.assertIn("casa-app", rev.group(1),
+                      "config-rev must be bumped so oauth2-proxy reloads the cfg")
 
 
 if __name__ == "__main__":
