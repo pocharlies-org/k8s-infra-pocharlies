@@ -6,7 +6,8 @@
 #   agentgateway-domain-roles.sh, chat-agentgateway-client.sh,
 #   agentgateway-chat-mcp-client.sh, jarvis-echo-client.sh,
 #   correo-agente-client.sh, photos-app-client.sh,
-#   openwebui-ios-client.sh and oauth2-proxy-social-audience.sh,
+#   openwebui-ios-client.sh, casa-app-client.sh and
+#   oauth2-proxy-social-audience.sh,
 # which mount it in their ConfigMap next to the entrypoint. Every helper
 # resolves its configuration (KCADM, ADMIN_CONFIG, CLIENT_CONFIG, KEYCLOAK_URL,
 # REALM, CLIENT_ID, CLIENT_UUID, MAPPER_NAME, AGENTGATEWAY_AUDIENCE) at CALL
@@ -94,14 +95,28 @@ filter_mapper_id() {
   done
 }
 
-# Mapper uuid of MAPPER_NAME under CLIENT_UUID, or empty; two mappers with
-# the same name is drift, not something to guess about.
+# Mapper uuid of $1 (default MAPPER_NAME) under CLIENT_UUID, or empty; two
+# mappers with the same name is drift, not something to guess about.
 mapper_uuid_optional() {
+  expected="${1:-${MAPPER_NAME}}"
   rows="$(kget "clients/${CLIENT_UUID}/protocol-mappers/models" \
     --fields id,name --format csv --noquotes | \
-    filter_mapper_id "${MAPPER_NAME}" | nonempty_lines)"
-  [ "$(printf '%s\n' "${rows}" | line_count)" -le 1 ] || fail "duplicate mapper ${MAPPER_NAME}"
+    filter_mapper_id "${expected}" | nonempty_lines)"
+  [ "$(printf '%s\n' "${rows}" | line_count)" -le 1 ] || fail "duplicate mapper ${expected}"
   printf '%s' "${rows}"
+}
+
+# Generic protocol mapper upsert on CLIENT_UUID. $1 = mapper name,
+# $2 = protocolMapper, rest = kcadm -s config flags. Re-reads to fail loud.
+upsert_client_mapper() {
+  name="$1"; kind="$2"; shift 2
+  uuid="$(mapper_uuid_optional "${name}")"
+  action=create; endpoint="clients/${CLIENT_UUID}/protocol-mappers/models"
+  if [ -n "${uuid}" ]; then action=update; endpoint="${endpoint}/${uuid}"; fi
+  "${KCADM}" "${action}" "${endpoint}" --config "${ADMIN_CONFIG}" -r "${REALM}" \
+    -s "name=${name}" -s protocol=openid-connect -s "protocolMapper=${kind}" "$@" \
+    >/dev/null 2>&1 || fail "failed to reconcile mapper ${name}"
+  [ -n "$(mapper_uuid_optional "${name}")" ] || fail "mapper ${name} missing after reconcile"
 }
 
 # House audience-mapper pattern: the reviewed MCP resource audience goes into

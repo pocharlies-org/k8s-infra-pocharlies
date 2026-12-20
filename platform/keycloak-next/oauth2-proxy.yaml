@@ -103,11 +103,13 @@ data:
 
     # DGX-409: la app nativa DGX (iPhone, iPad, Mac) inicia sesión con OIDC estándar
     # (Authorization Code + PKCE en el navegador del sistema, cliente público Keycloak
-    # `dgx-app`) y llama con `Authorization: Bearer <access token>`. Se valida con el
-    # mismo emisor y JWKS de arriba (sin discovery); solo se aceptan tokens cuya aud
-    # sea el cliente de este proxy o `dgx-app`, y siguen aplicando allowed_groups.
+    # `dgx-app`) y llama con `Authorization: Bearer <access token>`. DGX-2363: la app
+    # casa-ios (bundle com.e-dani.casa) hace lo mismo con el cliente público `casa-app`.
+    # Se valida con el mismo emisor y JWKS de arriba (sin discovery); solo se aceptan
+    # tokens cuya aud sea el cliente de este proxy, `dgx-app` o `casa-app`, y siguen
+    # aplicando allowed_groups.
     skip_jwt_bearer_tokens = true
-    oidc_extra_audiences = [ "dgx-app" ]
+    oidc_extra_audiences = [ "dgx-app", "casa-app" ]
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -128,7 +130,7 @@ spec:
         app: oauth2-proxy
       annotations:
         # oauth2-proxy solo lee el .cfg al arrancar: subir esto con cada cambio del ConfigMap.
-        e-dani.com/config-rev: "2026-11-10-refresh-4m"
+        e-dani.com/config-rev: "2026-12-20-casa-app-audience"
     spec:
       enableServiceLinks: false
       nodeSelector:

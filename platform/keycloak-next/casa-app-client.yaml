@@ -1,0 +1,116 @@
+# DGX-2363 (casa-ios): el cliente OIDC PUBLICO `casa-app` del realm `edani`
+# que abre la app iOS casa-ios (pocharlies-org/casa-ios, bundle
+# com.e-dani.casa):
+#   - Authorization Code + PKCE S256, redirect EXACTO y unico
+#     dgx://oauth/callback (DGXAuth.configure(clientID: "casa-app",
+#     redirectURI: "dgx://oauth/callback")), webOrigins=[];
+#   - mapper `aud-casa-app` → aud = casa-app en access e introspección (mismo
+#     patron que aud-dgx-app del cliente dgx-app; oauth2-proxy.yaml acepta la
+#     audiencia por oidc_extra_audiences y el dashboard en dgx-infra);
+#   - mappers `email` y `groups` (full.path) en el access token: el dashboard
+#     autoriza por email y oauth2-proxy aplica allowed_groups por grupos;
+#   - fullScopeAllowed=false; sin roles ni concesiones de AgentGateway.
+# Sin secreto: client publico, no hay ExternalSecret (como photos-app-client).
+# Forma: Job PostSync (patron photos-app-client.yaml / openwebui-ios-client.yaml;
+# librerias de la casa kc-admin-common.sh + keycloak-reconcile-lib.sh — el hook
+# no llama a kcadm a mano desde el YAML ni copia helpers de la libreria).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-casa-app-client
+  namespace: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: casa-app-client
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    # Wave 21: cliente aislado, sin roles ni dependencias de las matrices de
+    # concesiones (mismo tier que dgx-messages / openwebui-ios).
+    argocd.argoproj.io/sync-wave: "21"
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 900
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: keycloak
+        app.kubernetes.io/component: casa-app-client
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: reconcile-casa-app-client
+          image: quay.io/keycloak/keycloak:26.6.2@sha256:f9ba7b2af90db8dc749a57ca9aedca51e840cb9224441ab546a968da941da900
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "/opt/bootstrap/casa-app-client.sh"]
+          envFrom:
+            - secretRef:
+                name: keycloak-bootstrap
+          env:
+            - { name: MODE, value: ensure }
+            - { name: KEYCLOAK_URL, value: http://keycloak.keycloak.svc.cluster.local }
+            - { name: REALM, value: edani }
+            - { name: HOME, value: /tmp }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "2", memory: 512Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - { name: bootstrap, mountPath: /opt/bootstrap, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: bootstrap
+          configMap:
+            name: keycloak-casa-app-client
+            defaultMode: 0555
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keycloak-casa-app-client-egress
+  namespace: keycloak
+  labels:
+    app.kubernetes.io/name: keycloak
+    app.kubernetes.io/component: casa-app-client
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: casa-app-client
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: keycloak
+      ports:
+        - protocol: TCP
+          port: 8080
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
