@@ -47,6 +47,9 @@ resources:
   # INFRA-1180: client publico photos-app (app nativa photos-ios, INFRA-403) +
   # el grant humano agentgateway-read:photos que su token exige.
   - photos-app-client.yaml
+  # DGX-2363: client publico casa-app (app nativa casa-ios); sin roles ni
+  # concesiones de AgentGateway.
+  - casa-app-client.yaml
   # INFRA-1522: grant humano agentgateway-read:photos a qa-sso-test (segundo
   # usuario de la app photos-ios; sin photos-confirm-delete: QA solo propone).
   - photos-read-grant-qa-job.yaml
@@ -300,6 +303,16 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: photos-app-client
+  # DGX-2363: patron photos-app-client sobre las librerias de la casa (sin
+  # ExternalSecret: el client es PUBLICO, no tiene secreto que sembrar).
+  - name: keycloak-casa-app-client
+    files:
+      - casa-app-client.sh=scripts/casa-app-client.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: casa-app-client
   # INFRA-1522: grant simple (solo kc-admin-common.sh + la lib de grants
   # humanos): concede agentgateway-read:photos a qa-sso-test, sin crear el rol
   # (lo posee la matriz de lectura, wave 20).
