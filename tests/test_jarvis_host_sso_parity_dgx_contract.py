@@ -42,6 +42,7 @@ ESCRITURAS = [("POST", p) for p in (
     "/api/llm/uncensored", "/api/llm/dgx3/mode", "/api/kiosco/vista", "/api/kiosco/escritorio",
     "/api/cluster/mode",  # DGX-2254: el selector de los tres modos de los Sparks (ESCRITURA_CLUSTER), en los dos hosts
     "/api/orca/sesion",  # DGX-2031: la sesión de Orca desde el navegador (ESCRITURA_CLUSTER), en los dos hosts
+    "/api/estudio/higgsfield/conectar", "/api/estudio/higgsfield/desconectar",  # DGX-2378: OAuth de Higgsfield (ESCRITURA_CLUSTER), como /api/orca/sesion.
     "/api/litellm/background-consumers/aurora-rca/block",
     "/api/litellm/background-consumers/aurora-rca/unblock",
     # DGX-1950 P1.1: cron/run y connectors/restart (ESCRITURA_CLUSTER), en los dos hosts.

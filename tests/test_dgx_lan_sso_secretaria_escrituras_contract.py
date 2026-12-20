@@ -65,6 +65,7 @@ ESCRITURAS = [("POST", p) for p in ("/api/activity/power", "/api/llm/uncensored"
                                      # de Dani); el backend la protege con ESCRITURA_CLUSTER (JWT /edani-admins)
                                      # — sin sso-chain no hay Bearer y el guarda siempre daría 403.
                                      "/api/orca/sesion",
+                                     "/api/estudio/higgsfield/conectar", "/api/estudio/higgsfield/desconectar",  # DGX-2378: OAuth de Higgsfield (ESCRITURA_CLUSTER), como /api/orca/sesion.
                                      # DGX-1950 P1.1: «Ejecutar ahora» de /crontab y «Reiniciar» de
                                      # /connectors (dgx-infra #2498) crean Jobs / reinician deployments con
                                      # kubectl y el backend las protege con ESCRITURA_CLUSTER (JWT
