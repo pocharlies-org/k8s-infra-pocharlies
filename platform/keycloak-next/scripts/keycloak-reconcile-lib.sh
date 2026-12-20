@@ -106,6 +106,24 @@ mapper_uuid_optional() {
   printf '%s' "${rows}"
 }
 
+# Public PKCE client (Authorization Code + S256, one exact redirect, empty
+# webOrigins, fullScopeAllowed=false): create-or-update CLIENT_ID and resolve
+# CLIENT_UUID. $1 = redirect URI (immutable for the caller's reconciler).
+upsert_public_pkce_client() {
+  uuid="$(resolve_client_optional)"
+  endpoint=clients; action=create
+  if [ -n "${uuid}" ]; then endpoint="clients/${uuid}"; action=update; fi
+  "${KCADM}" "${action}" "${endpoint}" --config "${ADMIN_CONFIG}" -r "${REALM}" \
+    -s "clientId=${CLIENT_ID}" -s enabled=true -s publicClient=true \
+    -s standardFlowEnabled=true -s implicitFlowEnabled=false \
+    -s directAccessGrantsEnabled=false -s serviceAccountsEnabled=false \
+    -s fullScopeAllowed=false -s protocol=openid-connect \
+    -s "redirectUris=[\"$1\"]" -s 'webOrigins=[]' \
+    -s 'attributes."pkce.code.challenge.method"=S256' >/dev/null 2>&1 || \
+    fail "failed to ${action} client ${CLIENT_ID}"
+  CLIENT_UUID="$(require_client)"
+}
+
 # Generic protocol mapper upsert on CLIENT_UUID. $1 = mapper name,
 # $2 = protocolMapper, rest = kcadm -s config flags. Re-reads to fail loud.
 upsert_client_mapper() {
