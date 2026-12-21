@@ -117,9 +117,22 @@ spec:
       labels:
         app.kubernetes.io/name: dgx-edge-proof
     spec:
-      # la gema del traefik-lan vive en el x86, como el propio Traefik LAN
+      # la gema del traefik-lan vive en dgx3 (SAI), como el propio Traefik LAN
       nodeSelector:
-        kubernetes.io/hostname: ubuntu
+        kubernetes.io/hostname: dgx3
+      priorityClassName: system-node-critical
+      tolerations:
+        # Taint de los Spark: dgx3 es el unico nodo de casa que esta en el SAI.
+        - key: dedicated
+          operator: Equal
+          value: llm
+          effect: NoSchedule
+        - key: node.kubernetes.io/disk-pressure
+          operator: Exists
+          effect: NoSchedule
+        - key: node.kubernetes.io/memory-pressure
+          operator: Exists
+          effect: NoSchedule
       containers:
         - name: proof
           image: docker.io/library/python:3.12-alpine

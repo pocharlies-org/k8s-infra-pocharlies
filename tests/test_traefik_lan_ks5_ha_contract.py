@@ -28,17 +28,25 @@ class TraefikLanKs5HaContractTest(unittest.TestCase):
                 )
             )
         )
-        self.l2_advertisement = next(
-            document
+        self.l2 = {
+            document["metadata"]["name"]: document["spec"]
             for document in metallb_documents
             if document["kind"] == "L2Advertisement"
-        )
+        }
+        self.pools = {
+            document["metadata"]["name"]: document["spec"]
+            for document in metallb_documents
+            if document["kind"] == "IPAddressPool"
+        }
 
-    def test_traefik_lan_runs_only_on_x86_infrastructure(self) -> None:
+    def test_traefik_lan_runs_only_on_dgx3_behind_the_ups(self) -> None:
         self.assertEqual(self.values["deployment"]["replicas"], 1)
         self.assertEqual(
             self.values["nodeSelector"],
-            {"kubernetes.io/hostname": "ubuntu"},
+            {"kubernetes.io/hostname": "dgx3"},
+        )
+        self.assertEqual(
+            self.values["priorityClassName"], "system-node-critical"
         )
         self.assertEqual(
             self.values["podDisruptionBudget"],
@@ -51,11 +59,21 @@ class TraefikLanKs5HaContractTest(unittest.TestCase):
             self.values["tolerations"],
             [
                 {
-                    "key": "pool",
+                    "key": "dedicated",
                     "operator": "Equal",
-                    "value": "dev",
-                    "effect": "PreferNoSchedule",
-                }
+                    "value": "llm",
+                    "effect": "NoSchedule",
+                },
+                {
+                    "key": "node.kubernetes.io/disk-pressure",
+                    "operator": "Exists",
+                    "effect": "NoSchedule",
+                },
+                {
+                    "key": "node.kubernetes.io/memory-pressure",
+                    "operator": "Exists",
+                    "effect": "NoSchedule",
+                },
             ],
         )
         self.assertEqual(
@@ -69,7 +87,7 @@ class TraefikLanKs5HaContractTest(unittest.TestCase):
                                     {
                                         "key": "kubernetes.io/hostname",
                                         "operator": "In",
-                                        "values": ["ubuntu"],
+                                        "values": ["dgx3"],
                                     }
                                 ]
                             }
@@ -81,10 +99,40 @@ class TraefikLanKs5HaContractTest(unittest.TestCase):
         self.assertEqual(self.values["topologySpreadConstraints"], [])
 
     def test_lan_vips_are_announced_only_from_physical_lan_nodes(self) -> None:
+        host = lambda name: {"matchLabels": {"kubernetes.io/hostname": name}}
+        self.assertEqual(self.l2["lan-l2"]["nodeSelectors"], [host("ubuntu")])
+        self.assertEqual(self.l2["dns-l2"]["nodeSelectors"], [host("dgx3")])
         self.assertEqual(
-            self.l2_advertisement["spec"]["nodeSelectors"],
-            [{"matchLabels": {"kubernetes.io/hostname": "ubuntu"}}],
+            self.l2["traefik-l2"]["nodeSelectors"], [host("dgx3"), host("ubuntu")]
         )
+        self.assertEqual(
+            self.pools["traefik-pool"]["addresses"], ["192.168.50.240/32"]
+        )
+        self.assertFalse(self.pools["traefik-pool"]["autoAssign"])
+        self.assertNotIn("192.168.50.240/32", self.pools["lan-pool"]["addresses"])
+
+    def test_home_egress_and_edge_proof_live_on_dgx3(self) -> None:
+        for path in (
+            "platform/casa-egress/deployment.yaml",
+            "networking/traefik-lan/dgx-edge-proof.yaml",
+        ):
+            deploy = next(
+                d
+                for d in yaml.safe_load_all((ROOT / path).read_text(encoding="utf-8"))
+                if d and d["kind"] == "Deployment"
+            )
+            pod = deploy["spec"]["template"]["spec"]
+            self.assertEqual(pod["nodeSelector"], {"kubernetes.io/hostname": "dgx3"})
+            self.assertEqual(pod["priorityClassName"], "system-node-critical")
+            self.assertIn(
+                {
+                    "key": "dedicated",
+                    "operator": "Equal",
+                    "value": "llm",
+                    "effect": "NoSchedule",
+                },
+                pod["tolerations"],
+            )
 
     def test_harbor_lan_resolves_to_the_cluster_service(self) -> None:
         self.assertNotIn("harbor-lan.override", self.coredns["data"])

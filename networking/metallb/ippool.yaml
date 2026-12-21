@@ -4,10 +4,10 @@ metadata:
   name: lan-pool
   namespace: metallb-system
 spec:
-  # DNS-DGX3: .241 (adguard-dns) tiene su propio pool, dns-pool, mas abajo. Los pools no
-  # pueden solaparse (el webhook de MetalLB lo rechaza), asi que .241 sale de este.
+  # .240 (traefik-lan) y .241 (adguard-dns) tienen su propio pool, traefik-pool y dns-pool,
+  # mas abajo. Los pools no pueden solaparse (el webhook de MetalLB lo rechaza), asi que
+  # las dos salen de este.
   addresses:
-    - 192.168.50.240/32
     - 192.168.50.242-192.168.50.250
   autoAssign: true
   avoidBuggyIPs: true
@@ -20,9 +20,44 @@ metadata:
 spec:
   ipAddressPools:
     - lan-pool
-  # RFC1918 VIPs are an x86 infrastructure responsibility. Both LoadBalancer
-  # services use externalTrafficPolicy=Local and keep their endpoint on ubuntu.
+  # Resto de VIPs de casa (hoy mosquitto-lan, .242): su pod sigue en ubuntu y su
+  # NetworkPolicy solo admite al x86, asi que solo las anuncia ubuntu.
   nodeSelectors:
+    - matchLabels:
+        kubernetes.io/hostname: ubuntu
+---
+# VIP de la entrada LAN (traefik-lan, 192.168.50.240) en su propio pool para que la anuncie
+# dgx3 (SAI) sin arrastrar a mosquitto-lan. autoAssign false: solo la usa el Service que la
+# pide con `metallb.io/loadBalancerIPs`. sync-wave 1 por lo mismo que dns-pool.
+apiVersion: metallb.io/v1beta1
+kind: IPAddressPool
+metadata:
+  name: traefik-pool
+  namespace: metallb-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  addresses:
+    - 192.168.50.240/32
+  autoAssign: false
+  avoidBuggyIPs: true
+---
+apiVersion: metallb.io/v1beta1
+kind: L2Advertisement
+metadata:
+  name: traefik-l2
+  namespace: metallb-system
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  ipAddressPools:
+    - traefik-pool
+  # traefik-lan usa externalTrafficPolicy=Local: solo anuncia el nodo que tiene el pod. Van
+  # los dos porque la app traefik-lan se sincroniza a mano: entre este sync y aquel el pod
+  # sigue en ubuntu, y sin ubuntu en la lista nadie anunciaria .240.
+  nodeSelectors:
+    - matchLabels:
+        kubernetes.io/hostname: dgx3
     - matchLabels:
         kubernetes.io/hostname: ubuntu
 ---
