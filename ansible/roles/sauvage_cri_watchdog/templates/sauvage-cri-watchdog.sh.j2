@@ -13,6 +13,10 @@
 # This unit lives on the host and restarts k3s-agent, which clears the stuck
 # embedded containerd without touching running pods. Rate-limited: at most one
 # restart every {{ sauvage_cri_watchdog_min_gap_seconds }} seconds.
+#
+# INFRA-1902: a CRI failure burst caused by disk saturation is not fixed by a
+# restart (and makes the node stay NotReady longer). Before restarting, skip
+# if I/O PSI avg10 is high or the data filesystem has too little free space.
 set -eu
 
 failures="$(journalctl -u k3s-agent --since '-{{ sauvage_cri_watchdog_window }}' --no-pager 2>/dev/null \
@@ -25,6 +29,37 @@ fi
 
 if ! systemctl is-active --quiet k3s-agent.service; then
   echo '{"msg":"cri-watchdog.skip-not-active","failures":'"${failures}"'}'
+  exit 0
+fi
+
+# INFRA-1902: disk saturation (PSI or almost-full filesystem) is not a CRI
+# leak; restarting k3s-agent here worsens the outage. Skip without touching the
+# rate-limit state file so a later healthy scan can still act.
+psi_file='{{ sauvage_cri_watchdog_io_psi_file }}'
+psi_max='{{ sauvage_cri_watchdog_io_psi_avg10_max }}'
+disk_path='{{ sauvage_cri_watchdog_disk_path }}'
+disk_min='{{ sauvage_cri_watchdog_disk_avail_min_percent }}'
+disk_reason=""
+
+if [ -r "${psi_file}" ]; then
+  io_some_avg10="$(awk '$1 == "some" { for (i = 2; i <= NF; i++) { split($i, a, "="); if (a[1] == "avg10") { print a[2]; exit } } }' "${psi_file}" 2>/dev/null || true)"
+  io_full_avg10="$(awk '$1 == "full" { for (i = 2; i <= NF; i++) { split($i, a, "="); if (a[1] == "avg10") { print a[2]; exit } } }' "${psi_file}" 2>/dev/null || true)"
+  if [ -n "${io_some_avg10}" ] && awk -v v="${io_some_avg10}" -v m="${psi_max}" 'BEGIN { exit !(v + 0 >= m + 0) }'; then
+    disk_reason="psi_some_avg10=${io_some_avg10}"
+  fi
+  if [ -n "${io_full_avg10}" ] && awk -v v="${io_full_avg10}" -v m="${psi_max}" 'BEGIN { exit !(v + 0 >= m + 0) }'; then
+    disk_reason="${disk_reason:+${disk_reason},}psi_full_avg10=${io_full_avg10}"
+  fi
+fi
+
+if [ -z "${disk_reason}" ] && df_out="$(df -Pk "${disk_path}" 2>/dev/null | awk 'NR == 2 { if ($2 + 0 > 0) printf "%.1f", 100 * $4 / $2 }')" && [ -n "${df_out}" ]; then
+  if awk -v v="${df_out}" -v m="${disk_min}" 'BEGIN { exit !(v + 0 < m + 0) }'; then
+    disk_reason="disk_avail_percent=${df_out}"
+  fi
+fi
+
+if [ -n "${disk_reason}" ]; then
+  echo "{\"msg\":\"cri-watchdog.skip-disk-pressure\",\"failures\":${failures},\"reason\":\"${disk_reason}\"}"
   exit 0
 fi
 

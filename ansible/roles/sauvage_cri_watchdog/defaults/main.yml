@@ -10,3 +10,10 @@ sauvage_cri_watchdog_min_gap_seconds: 3600
 sauvage_cri_watchdog_state_file: /run/sauvage-cri-watchdog.last-restart
 sauvage_cri_watchdog_timer_on_boot: 5min
 sauvage_cri_watchdog_timer_interval: 5min
+# INFRA-1902: do not restart k3s-agent while the disk is saturated. On
+# 2026-12-22 17:34Z the RAID1 had ~1.8 TB free but high I/O pressure; the
+# restart made the node stay NotReady six more minutes. Check PSI (not only df).
+sauvage_cri_watchdog_io_psi_file: /proc/pressure/io
+sauvage_cri_watchdog_io_psi_avg10_max: 30.0
+sauvage_cri_watchdog_disk_path: /var/lib/rancher
+sauvage_cri_watchdog_disk_avail_min_percent: 5
