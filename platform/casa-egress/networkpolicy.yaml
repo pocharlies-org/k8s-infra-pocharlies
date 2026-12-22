@@ -26,7 +26,8 @@ metadata:
       compartido (INFRA-1353: el checkout de Stripe necesita IP residencial; el
       pod navega por atlantic/sauvage y sin esto saldría por el ASN del cloud) y
       LiteLLM (INFRA-1746: su celda OVH sale por el ABI de casa; el selector es
-      por namespace, así que ambas celdas pueden alcanzar el proxy).
+      por namespace, así que ambas celdas pueden alcanzar el proxy) y los conectores de
+      WhatsApp (INFRA-1746).
 spec:
   podSelector:
     matchLabels:
@@ -40,6 +41,19 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: litellm
+        # WhatsApp marca las IP de centros de datos: sus conectores corren en sauvage y salen por
+        # casa. Solo esos pods; el resto del namespace no lo necesita (INFRA-1746).
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: whatsapp-mcp
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - whatsapp-connector
+                  - whatsapp-connector-professional
+                  - whatsapp-pairing
       ports:
         - port: 3128
           protocol: TCP
