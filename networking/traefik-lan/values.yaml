@@ -3,6 +3,39 @@ deployment:
   # La entrada LAN vive en dgx3 (192.168.50.143), el unico nodo de casa en el SAI: el
   # 21-12 un corte de luz apago el x86 y con el todo *.lan.e-dani.com, Orca incluido.
   replicas: 1
+  # Prueba de borde X-Edge-Proof (networking/traefik-lan/dgx-edge-proof.yaml): sidecar que solo
+  # escucha en 127.0.0.1 del pod, fuera del alcance de la red del nodo.
+  additionalContainers:
+    - name: dgx-edge-proof
+      image: docker.io/library/python:3.12-alpine
+      imagePullPolicy: IfNotPresent
+      command: ["python", "/app/proof.py"]
+      env:
+        - name: EDGE_PROOF
+          valueFrom:
+            secretKeyRef:
+              name: dgx-edge-proof
+              key: proof
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 96Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - { name: dgx-edge-proof, mountPath: /app, readOnly: true }
+  additionalVolumes:
+    - name: dgx-edge-proof
+      configMap:
+        name: dgx-edge-proof
 
 podDisruptionBudget:
   enabled: false

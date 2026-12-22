@@ -111,10 +111,19 @@ class TraefikLanKs5HaContractTest(unittest.TestCase):
         self.assertFalse(self.pools["traefik-pool"]["autoAssign"])
         self.assertNotIn("192.168.50.240/32", self.pools["lan-pool"]["addresses"])
 
-    def test_home_egress_and_edge_proof_live_on_dgx3(self) -> None:
+    def test_home_egress_rejects_the_node_network(self) -> None:
+        config = yaml.safe_load(
+            (ROOT / "platform/casa-egress/squid-config.yaml").read_text(encoding="utf-8")
+        )["data"]["squid.conf"]
+        self.assertIn("acl red_del_nodo src 10.42.7.0/31", config)
+        self.assertLess(
+            config.index("http_access deny red_del_nodo"),
+            config.index("http_access allow clientes_cluster"),
+        )
+
+    def test_home_egress_lives_on_dgx3(self) -> None:
         for path in (
             "platform/casa-egress/deployment.yaml",
-            "networking/traefik-lan/dgx-edge-proof.yaml",
         ):
             deploy = next(
                 d
