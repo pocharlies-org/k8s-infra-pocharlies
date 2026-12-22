@@ -1,4 +1,8 @@
 from pathlib import Path
+import os
+import re
+import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -6,6 +10,19 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLE = ROOT / "ansible/roles/sauvage_cri_watchdog"
+
+
+def render_script(defaults: dict, **overrides: str) -> str:
+    text = (ROLE / "templates/sauvage-cri-watchdog.sh.j2").read_text(
+        encoding="utf-8"
+    )
+    values = dict(defaults)
+    values.update(overrides)
+    return re.sub(
+        r"\{\{\s*([A-Za-z0-9_]+)\s*\}\}",
+        lambda m: str(values[m.group(1)]),
+        text,
+    )
 
 
 class SavageCriWatchdogContractTest(unittest.TestCase):
@@ -62,6 +79,117 @@ class SavageCriWatchdogContractTest(unittest.TestCase):
         self.assertIn(
             "systemctl is-active --quiet k3s-agent.service", self.script_text
         )
+
+    def test_script_skips_restart_when_io_psi_is_saturated(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            psi = tmp / "psi"
+            psi.write_text(
+                "some avg10=55.00 avg60=40.00 avg300=20.00 total=1\n"
+                "full avg10=45.00 avg60=30.00 avg300=10.00 total=2\n",
+                encoding="utf-8",
+            )
+            state = tmp / "watchdog.state"
+            fakebin = tmp / "bin"
+            fakebin.mkdir()
+            log = tmp / "systemctl.log"
+            (fakebin / "journalctl").write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' 'Failed to create pod sandbox' 'Failed to create pod sandbox' "
+                "'Failed to create pod sandbox' 'Failed to create pod sandbox' "
+                "'Failed to create pod sandbox' 'Failed to create pod sandbox' "
+                "'Failed to create pod sandbox' 'Failed to create pod sandbox'\n",
+                encoding="utf-8",
+            )
+            (fakebin / "systemctl").write_text(
+                "#!/bin/sh\n"
+                f"printf '%s\\n' \"$*\" >> '{log}'\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            for p in fakebin.iterdir():
+                p.chmod(0o755)
+            script = tmp / "watchdog.sh"
+            script.write_text(
+                render_script(
+                    self.defaults,
+                    sauvage_cri_watchdog_state_file=str(state),
+                    sauvage_cri_watchdog_io_psi_file=str(psi),
+                    sauvage_cri_watchdog_disk_path="/",
+                ),
+                encoding="utf-8",
+            )
+            env = dict(os.environ)
+            env["PATH"] = f"{fakebin}:{env['PATH']}"
+            proc = subprocess.run(
+                ["bash", str(script)],
+                text=True,
+                capture_output=True,
+                env=env,
+                timeout=10,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("cri-watchdog.skip-disk-pressure", proc.stdout)
+            calls = log.read_text(encoding="utf-8") if log.exists() else ""
+            self.assertIn("is-active --quiet k3s-agent.service", calls)
+            self.assertNotIn("restart k3s-agent.service", calls)
+            self.assertFalse(state.exists())
+
+    def test_script_still_restarts_when_disk_is_healthy(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            psi = tmp / "psi"
+            psi.write_text(
+                "some avg10=0.50 avg60=0.50 avg300=0.50 total=1\n"
+                "full avg10=0.00 avg60=0.00 avg300=0.00 total=2\n",
+                encoding="utf-8",
+            )
+            state = tmp / "watchdog.state"
+            fakebin = tmp / "bin"
+            fakebin.mkdir()
+            log = tmp / "systemctl.log"
+            (fakebin / "journalctl").write_text(
+                "#!/bin/sh\n"
+                "printf '%s\\n' 'Failed to create pod sandbox' 'Failed to create pod sandbox' "
+                "'Failed to create pod sandbox' 'Failed to create pod sandbox' "
+                "'Failed to create pod sandbox' 'Failed to create pod sandbox' "
+                "'Failed to create pod sandbox' 'Failed to create pod sandbox'\n",
+                encoding="utf-8",
+            )
+            (fakebin / "systemctl").write_text(
+                "#!/bin/sh\n"
+                f"printf '%s\\n' \"$*\" >> '{log}'\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            for p in fakebin.iterdir():
+                p.chmod(0o755)
+            script = tmp / "watchdog.sh"
+            script.write_text(
+                render_script(
+                    self.defaults,
+                    sauvage_cri_watchdog_state_file=str(state),
+                    sauvage_cri_watchdog_io_psi_file=str(psi),
+                    sauvage_cri_watchdog_disk_path="/",
+                ),
+                encoding="utf-8",
+            )
+            env = dict(os.environ)
+            env["PATH"] = f"{fakebin}:{env['PATH']}"
+            proc = subprocess.run(
+                ["bash", str(script)],
+                text=True,
+                capture_output=True,
+                env=env,
+                timeout=10,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertIn("cri-watchdog.restart", proc.stdout)
+            self.assertIn(
+                "restart k3s-agent.service",
+                log.read_text(encoding="utf-8"),
+            )
+            self.assertTrue(state.exists())
 
     def test_units_wire_timer_to_script_and_run_as_oneshot(self) -> None:
         self.assertIn(
