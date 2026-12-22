@@ -1,0 +1,37 @@
+# INFRA-1894: contexto offline para el CLI de Kyverno (resource.Get). Es una muestra del
+# ConfigMap no secreto que publica el chart de orca-pods en produccion,
+# `orca-atlantic-pods-admission` (chart `<release>-admission`), derivado de sus values. La
+# fuente de verdad es el chart; este fichero solo alimenta el CLI en los tests de fixtures.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Context
+metadata:
+  name: orca-pods-admission
+spec:
+  resources:
+    - apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: orca-atlantic-pods-admission
+        namespace: orca
+      data:
+        jira-accounts: "maker cto tech-lead architect qa it security pm secretaria supervisor"
+        jira-secrets: >-
+          maker=orca-atlantic-pods-jira-maker
+          cto=orca-atlantic-pods-jira-cto
+          tech-lead=orca-atlantic-pods-jira-tech-lead
+          architect=orca-atlantic-pods-jira-architect
+          qa=orca-atlantic-pods-jira-qa
+          it=orca-atlantic-pods-jira-it
+          security=orca-atlantic-pods-jira-security
+          pm=orca-atlantic-pods-jira-pm
+          secretaria=orca-atlantic-pods-jira-secretaria
+          supervisor=orca-atlantic-pods-jira-supervisor
+        workspace-secrets: "orca-atlantic-pods-git orca-atlantic-litellm orca-atlantic-pods-agentgateway orca-atlantic-pods-hindsight orca-atlantic-estado-s3"
+        project-secrets: >-
+          dgx-messages=orca-ws-litellm-messages
+          skirmshop-mails=orca-ws-litellm-soporte-skirmshop
+          skirmshop-mails=orca-atlantic-turno
+        aux-secrets: "orca-atlantic-estado-s3"
+        git-secret-prefix: "orca-ws-git-"
+        git-write-secret-prefix: "orca-ws-gitw-"
+        repo-owner: "pocharlies-org"

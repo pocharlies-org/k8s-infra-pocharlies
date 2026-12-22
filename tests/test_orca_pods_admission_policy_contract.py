@@ -3,13 +3,17 @@
 Security's condition on pocharlies-org/orca-pods#40: in namespace orca, the two daemons
 (system:serviceaccount:paseo:orca-atlantic and
 system:serviceaccount:orca:orca-atlantic-pods-daemon) may only create recipe-shaped pods
-(workspace label, workspace ServiceAccount, Pod Security restricted, project Secrets only,
-never an orca-atlantic-pods-* outside the exact list the recipe mounts), and may only
-patch/delete/exec the pods carrying the workspace label. `pods/log` cannot be constrained by
-admission (GET never reaches a webhook), as noted in the policy header.
+(workspace label, workspace ServiceAccount, Pod Security restricted, project Secrets only),
+and may only patch/delete/exec the pods carrying the workspace label. The accounts and allowed
+Secrets are not copied here: the chart orca-pods publishes them in the non-secret ConfigMap
+orca-atlantic-pods-admission and the policy reads it with resource.Get (fail closed if it is
+missing or incomplete). `pods/log` cannot be constrained by admission (GET never reaches a
+webhook), as noted in the policy header.
 
 The behaviour of the CREATE rules is exercised offline by tests/kyverno/orca-pods/run-offline.sh
-(Kyverno CLI v1.18.x); this file pins the shape that must not drift and the fixtures.
+(Kyverno CLI v1.18.x, with context.yaml mocking the chart ConfigMap); UPDATE, DELETE and
+pods/exec are tested after merge by tests/kyverno/orca-pods/run-live.sh. This file pins the
+shape that must not drift and the fixtures.
 """
 import pathlib
 import unittest
@@ -21,21 +25,16 @@ POLICY_FILE = ROOT / "platform" / "kyverno" / "orca-pods-admission.yaml"
 FIXTURES = ROOT / "tests" / "kyverno" / "orca-pods"
 SA_PASEO = "system:serviceaccount:paseo:orca-atlantic"
 SA_DAEMON = "system:serviceaccount:orca:orca-atlantic-pods-daemon"
-# Los `orca-atlantic-pods-*` que la receta monta de verdad con
-# k8s-orca-pocharlies/values/orca-atlantic-pods.yaml (pod_manifest + estado_pod_manifest).
-# Si cambian, este test obliga a actualizar la lista exacta de la policy y a avisar a security.
-NEEDED_PODS_SECRETS = (
-    "orca-atlantic-pods-git",
-    "orca-atlantic-pods-agentgateway",
-    "orca-atlantic-pods-hindsight",
-)
-JIRA_ACCOUNTS = (
-    "maker", "cto", "tech-lead", "architect", "qa",
-    "it", "security", "pm", "secretaria", "supervisor",
-)
-NOT_MOUNTED_PODS_SECRETS = (
-    "orca-atlantic-pods-github-app-key",
-    "orca-atlantic-pods-github-write-app-key",
+ADMISSION_CM = "orca-atlantic-pods-admission"
+ADMISSION_CM_KEYS = (
+    "jira-accounts",
+    "jira-secrets",
+    "workspace-secrets",
+    "project-secrets",
+    "aux-secrets",
+    "git-secret-prefix",
+    "git-write-secret-prefix",
+    "repo-owner",
 )
 
 
@@ -70,6 +69,7 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             spec = pol["spec"]
             self.assertEqual(spec["validationActions"], ["Deny"], name)
             self.assertEqual(spec["failurePolicy"], "Fail", name)
+            self.assertEqual(spec.get("webhookConfiguration"), {"timeoutSeconds": 5}, name)
             self.assertIs(spec["evaluation"]["background"]["enabled"], False, name)
             self.assertEqual(spec["autogen"]["podControllers"]["controllers"], [], name)
             selector = spec["matchConstraints"]["namespaceSelector"]["matchExpressions"]
@@ -113,33 +113,55 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
         ):
             self.assertIn(needle, texto, needle)
 
-    def test_allowed_secrets_list_is_exact_and_project_bound(self):
-        allowed = variable(self.create, "allowedSecrets")
-        for secret in NEEDED_PODS_SECRETS:
-            self.assertIn(secret, allowed, secret)
-        cuentas = variable(self.create, "jiraCuentas")
-        for cuenta in JIRA_ACCOUNTS:
-            self.assertIn(f"'{cuenta}'", cuentas, cuenta)
-        self.assertIn("'orca-atlantic-pods-jira-' + variables.jiraCuenta", allowed)
-        for secret in NOT_MOUNTED_PODS_SECRETS:
-            self.assertNotIn(secret, allowed, secret)
-        self.assertNotIn("orca-atlantic-pods-*", allowed)
-        for needle in (
-            "'orca-ws-git-' + variables.repo",
-            "'orca-ws-gitw-' + variables.repo",
-            "orca-ws-litellm-messages",
-            "orca-ws-litellm-soporte-skirmshop",
-            "orca-atlantic-turno",
-            "orca-atlantic-litellm",
-            "orca-atlantic-estado-s3",
-            "orca-atlantic-pods-jira-' + variables.jiraCuenta",
-            "'orca-atlantic-estado-s3'",
+    def test_create_reads_chart_configmap_and_does_not_copy_lists(self):
+        self.assertIn(
+            "resource.Get('v1', 'configmaps', 'orca', 'orca-atlantic-pods-admission')",
+            variable(self.create, "admission"),
+        )
+        ready = variable(self.create, "admissionReady")
+        for key in ADMISSION_CM_KEYS:
+            self.assertIn(f"'{key}'", ready, key)
+        validations = [v["expression"] for v in self.create["spec"]["validations"]]
+        self.assertIn("variables.admissionReady", validations)
+
+        for name, key in (
+            ("jiraAccounts", "jira-accounts"),
+            ("jiraEntries", "jira-secrets"),
+            ("workspaceSecrets", "workspace-secrets"),
+            ("projectEntries", "project-secrets"),
+            ("auxSecrets", "aux-secrets"),
+            ("gitSecret", "git-secret-prefix"),
+            ("gitWriteSecret", "git-write-secret-prefix"),
+            ("repoPrefix", "repo-owner"),
         ):
-            self.assertIn(needle, allowed, needle)
-        # El repo (y con él los Secrets por proyecto) sale del REPO_URL del Pod.
+            self.assertIn(f"variables.admissionData['{key}']", variable(self.create, name), name)
+        self.assertIn("variables.jiraAccounts", variable(self.create, "jiraMatch"))
+
+        allowed = variable(self.create, "allowedSecrets")
+        for name in (
+            "variables.auxSecrets",
+            "variables.workspaceSecrets",
+            "variables.gitSecret",
+            "variables.gitWriteSecret",
+            "variables.projectSecrets",
+            "variables.jiraSecret",
+        ):
+            self.assertIn(name, allowed, name)
+        # El repo (y con él los Secrets de git por proyecto) sale del REPO_URL del Pod.
         self.assertIn("REPO_URL", variable(self.create, "repoUrl"))
-        self.assertIn("https://github.com/pocharlies-org/", variable(self.create, "repoRaw"))
         self.assertIn("orca-pods/copia-de", variable(self.create, "aux"))
+
+        source = POLICY_FILE.read_text()
+        for literal in (
+            "'maker'",
+            "'cto'",
+            "'supervisor'",
+            "'orca-atlantic-pods-git'",
+            "'orca-ws-litellm-messages'",
+            "'orca-atlantic-turno'",
+            "'orca-atlantic-pods-jira-'",
+        ):
+            self.assertNotIn(literal, source, literal)
 
     def test_update_and_delete_only_touch_workspace_labeled_pods(self):
         upd = self.pols["orca-pods-workspace-update"]
@@ -173,11 +195,28 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
         self.assertIn("pods/log", texto)
         self.assertIn("GET", texto)
 
-    def test_fixtures_cover_both_service_accounts_and_both_aux_pods(self):
+    def test_infra_1892_is_documented_as_denied_today(self):
+        texto = POLICY_FILE.read_text()
+        self.assertIn("INFRA-1892", texto)
+        self.assertIn("hoy esta policy deniega ese pod", texto)
+
+    def test_offline_context_mocks_the_chart_configmap(self):
+        ctx = yaml.safe_load((FIXTURES / "context.yaml").read_text())
+        cm = ctx["spec"]["resources"][0]
+        self.assertEqual(cm["kind"], "ConfigMap")
+        self.assertEqual(
+            (cm["metadata"]["namespace"], cm["metadata"]["name"]),
+            ("orca", ADMISSION_CM),
+        )
+        for key in ADMISSION_CM_KEYS:
+            self.assertIn(key, cm["data"], key)
+
+    def test_fixtures_cover_both_service_accounts_both_aux_pods_and_local_disk(self):
         names = {p.stem for p in FIXTURES.glob("*.yaml")}
         for expected in (
             "allow-recipe-workspace-paseo-sa",
             "allow-recipe-workspace-daemon-sa",
+            "allow-recipe-workspace-atlantic-local-disk",
             "allow-aux-subir",
             "allow-aux-borrar",
             "deny-pod-other-sa",
@@ -195,9 +234,26 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
         users = {
             p.read_text().splitlines()[0].removeprefix("# user: ")
             for p in FIXTURES.glob("*.yaml")
+            if p.read_text().startswith("# user: ")
         }
         self.assertIn(SA_PASEO, users)
         self.assertIn(SA_DAEMON, users)
+
+    def test_atlantic_local_disk_fixture_has_expected_shape(self):
+        doc = yaml.safe_load((FIXTURES / "allow-recipe-workspace-atlantic-local-disk.yaml").read_text())
+        spec = doc["spec"]
+        self.assertEqual(spec["nodeSelector"]["kubernetes.io/hostname"], "atlantic")
+        self.assertEqual(spec["priorityClassName"], "resident")
+        self.assertEqual(spec["initContainers"][0]["name"], "restaurar")
+        self.assertNotIn("orca-pods/mac-workspace", doc["metadata"].get("labels", {}))
+
+    def test_live_test_script_is_versioned(self):
+        live = FIXTURES / "run-live.sh"
+        self.assertTrue(live.is_file())
+        self.assertTrue(live.stat().st_mode & 0o111)
+        text = live.read_text()
+        for needle in ("--as=", "--dry-run=server", "exec", "patch", "delete", ADMISSION_CM):
+            self.assertIn(needle, text)
 
 
 if __name__ == "__main__":

@@ -16,10 +16,24 @@
 # llama a los webhooks en operaciones de lectura. Queda como está en el Role
 # `orca-atlantic-pods-workspace-creator` (RBAC, sin selector de etiquetas en Kubernetes).
 #
+# Fuente única de cuentas Jira, Secrets permitidos y dueño de GitHub de los repos: el chart de
+# orca-pods publica en orca el ConfigMap no secreto `orca-atlantic-pods-admission`
+# (`<release>-admission` en el chart) derivado de los mismos values/helpers que generan
+# `ORCA_PODS_JIRA_ACCOUNTS`, `ORCA_PODS_FIXED_*_SECRETS`, `ORCA_PODS_REPO_OWNER` y los nombres de
+# los Secrets de instancia. Esta policy lo lee con resource.Get; si falta o le faltan claves,
+# no admite pods (fallo cerrado). Las claves de las Apps de GitHub y cualquier otro
+# `orca-atlantic-pods-*` fuera de las listas del ConfigMap siguen fuera hasta que security lo
+# decida.
+#
+# INFRA-1892 (pod del proyecto k8s): hoy esta policy deniega ese pod (SA orca-pods-k8s-read,
+# volumen projected serviceAccountToken, Secret orca-ws-git-k8s). Dani aún no la ha aprobado;
+# la ampliación de la policy para ese pod pertenece a INFRA-1892, no a este cambio.
+#
 # Modo: Deny (la condición de security es la puerta del paso 2 del corte, INFRA-1776) y
 # failurePolicy Fail: si Kyverno no puede evaluar, no se admiten pods. Para pasar a auditoría
 # mientras se ensaya, cambiar validationActions a [Audit]; para dejarlo abierto ante una caída
-# de Kyverno, failurePolicy: Ignore.
+# de Kyverno, failurePolicy: Ignore. webhookConfiguration.timeoutSeconds: 5 acota la espera de
+# la Admisión (sobre todo en exec) si Kyverno se pone lento.
 ---
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
@@ -43,6 +57,8 @@ metadata:
 spec:
   validationActions: [Deny]
   failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 5
   # Solo pods creados directamente por los daemons, nunca workloads generados.
   autogen:
     podControllers:
@@ -91,51 +107,103 @@ spec:
       expression: "has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : []"
     - name: allContainers
       expression: "variables.containers + variables.initContainers + variables.ephemeralContainers"
+    # Fuente única (chart orca-pods, ConfigMap <release>-admission): si falta o no trae todas
+    # las claves, admissionReady es false y la primera validación deniega (fallo cerrado).
+    - name: admission
+      expression: "resource.Get('v1', 'configmaps', 'orca', 'orca-atlantic-pods-admission')"
+    - name: admissionData
+      expression: "has(variables.admission.data) ? variables.admission.data : {}"
+    - name: admissionReady
+      expression: >-
+        has(variables.admission.data) &&
+        ['jira-accounts', 'jira-secrets', 'workspace-secrets', 'project-secrets',
+         'aux-secrets', 'git-secret-prefix', 'git-write-secret-prefix', 'repo-owner'].all(k,
+          k in variables.admissionData)
     # REPO_URL es la única fuente del repo del proyecto dentro del Pod; los Secrets de git del
-    # proyecto se atan a ese nombre (orca-ws-git-<repo> y orca-ws-gitw-<repo>).
+    # proyecto se atan a ese nombre con los prefijos que publica el chart.
     - name: repoUrl
       expression: >-
         variables.containers.exists(c, has(c.env) && c.env.exists(e, e.name == 'REPO_URL' && has(e.value))) ?
           variables.containers.filter(c, has(c.env) && c.env.exists(e, e.name == 'REPO_URL' && has(e.value)))[0]
             .env.filter(e, e.name == 'REPO_URL' && has(e.value))[0].value : ''
+    - name: repoPrefix
+      expression: >-
+        variables.admissionReady && variables.admissionData['repo-owner'] != '' ?
+          'https://github.com/' + variables.admissionData['repo-owner'] + '/' : ''
     - name: repoRaw
       expression: >-
-        variables.repoUrl.startsWith('https://github.com/pocharlies-org/') ?
+        variables.repoPrefix != '' && variables.repoUrl.startsWith(variables.repoPrefix) ?
           (variables.repoUrl.endsWith('.git') ?
-            variables.repoUrl.substring('https://github.com/pocharlies-org/'.size(), variables.repoUrl.size() - 4) :
-            variables.repoUrl.substring('https://github.com/pocharlies-org/'.size())) : ''
+            variables.repoUrl.substring(variables.repoPrefix.size(), variables.repoUrl.size() - 4) :
+            variables.repoUrl.substring(variables.repoPrefix.size())) : ''
     - name: repo
       expression: "variables.repoRaw != '' && !variables.repoRaw.contains('/') ? variables.repoRaw : ''"
-    - name: jiraCuentas
-      # Las cuentas de jira.accounts en values/orca-atlantic-pods.yaml; una cuenta nueva se
-      # añade aquí y en values.
-      expression: "['maker', 'cto', 'tech-lead', 'architect', 'qa', 'it', 'security', 'pm', 'secretaria', 'supervisor']"
-    # Lista exacta de Secrets que la receta monta de verdad con los values de producción.
-    # Ojo: security pidió literalmente «nunca orca-atlantic-pods-*»; la receta sí monta
-    # orca-atlantic-pods-git, -agentgateway, -hindsight y -jira-<cuenta>. Están aquí, por
-    # nombre exacto y acotados al proyecto / cuenta del Pod, para que la receta no deje de funcionar; cualquier otro
-    # orca-atlantic-pods-* (p. ej. las claves de las Apps de GitHub) se deniega. Decisión de
-    # security en la PR de INFRA-1894. Para ampliar (p. ej. INFRA-1892: SA orca-pods-k8s-read
-    # y Secret orca-ws-git-k8s) se añade a matchConditions y a esta lista si no es un
-    # orca-ws-git-* del proyecto.
+    - name: jiraAccounts
+      expression: >-
+        variables.admissionReady ?
+          variables.admissionData['jira-accounts'].split(' ').filter(a, a != '') : []
+    - name: jiraEntries
+      expression: >-
+        variables.admissionReady ?
+          variables.admissionData['jira-secrets'].split(' ').filter(e, e != '') : []
+    - name: jiraMatch
+      expression: >-
+        variables.jiraCuenta == '' || !(variables.jiraCuenta in variables.jiraAccounts) ? [] :
+          variables.jiraEntries.filter(e,
+            e.startsWith(variables.jiraCuenta + '=') &&
+            e.size() > variables.jiraCuenta.size() + 1)
+    - name: jiraSecret
+      expression: >-
+        size(variables.jiraMatch) == 1 ?
+          variables.jiraMatch[0].substring(variables.jiraCuenta.size() + 1) : ''
+    - name: workspaceSecrets
+      expression: >-
+        variables.admissionReady ?
+          variables.admissionData['workspace-secrets'].split(' ').filter(s, s != '') : []
+    - name: auxSecrets
+      expression: >-
+        variables.admissionReady ?
+          variables.admissionData['aux-secrets'].split(' ').filter(s, s != '') : []
+    - name: projectEntries
+      expression: >-
+        variables.admissionReady ?
+          variables.admissionData['project-secrets'].split(' ').filter(e, e != '') : []
+    - name: projectSecrets
+      expression: >-
+        variables.repo == '' ? [] :
+          variables.projectEntries.filter(e,
+            e.startsWith(variables.repo + '=') &&
+            e.size() > variables.repo.size() + 1).map(e,
+              e.substring(variables.repo.size() + 1))
+    - name: gitSecret
+      expression: >-
+        variables.repo == '' || !variables.admissionReady ? '' :
+          (variables.admissionData['git-secret-prefix'] != '' ?
+            variables.admissionData['git-secret-prefix'] + variables.repo : '')
+    - name: gitWriteSecret
+      expression: >-
+        variables.repo == '' || !variables.admissionReady ? '' :
+          (variables.admissionData['git-write-secret-prefix'] != '' ?
+            variables.admissionData['git-write-secret-prefix'] + variables.repo : '')
+    # Los auxiliares de estado_pod_manifest solo pueden montar los Secrets de aux-secrets.
+    # El resto de pods: los de instancia (workspace-secrets), los de git de su repo, los fijos
+    # de su repo (project-secrets) y el de la cuenta Jira del pod (jira-secrets). Cualquier
+    # otro nombre, incluido orca-atlantic-pods-* que no salga de aquí, se deniega.
     - name: allowedSecrets
       expression: >-
         variables.aux ?
-          ['orca-atlantic-estado-s3'] :
-          (
-            [
-              'orca-atlantic-pods-git',
-              'orca-atlantic-litellm',
-              'orca-atlantic-pods-agentgateway',
-              'orca-atlantic-pods-hindsight',
-              'orca-atlantic-estado-s3'
-            ]
-            + (variables.repo != '' ? ['orca-ws-git-' + variables.repo, 'orca-ws-gitw-' + variables.repo] : [])
-            + (variables.repo == 'dgx-messages' ? ['orca-ws-litellm-messages'] : [])
-            + (variables.repo == 'skirmshop-mails' ? ['orca-ws-litellm-soporte-skirmshop', 'orca-atlantic-turno'] : [])
-            + (variables.jiraCuenta in variables.jiraCuentas ? ['orca-atlantic-pods-jira-' + variables.jiraCuenta] : [])
-          )
+          variables.auxSecrets :
+          variables.workspaceSecrets
+            + (variables.gitSecret != '' ? [variables.gitSecret] : [])
+            + (variables.gitWriteSecret != '' ? [variables.gitWriteSecret] : [])
+            + variables.projectSecrets
+            + (variables.jiraSecret != '' ? [variables.jiraSecret] : [])
   validations:
+    - message: >-
+        INFRA-1894: falta el ConfigMap orca-atlantic-pods-admission en orca (o le faltan
+        claves) con las cuentas Jira y los Secrets que publica el chart de orca-pods; sin esa
+        fuente no se admiten pods.
+      expression: "variables.admissionReady"
     - message: >-
         INFRA-1894: un pod creado por los daemons de Orca en orca debe llevar la etiqueta
         app.kubernetes.io/name=orca-pods-workspace.
@@ -257,6 +325,8 @@ metadata:
 spec:
   validationActions: [Deny]
   failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 5
   autogen:
     podControllers:
       controllers: []
@@ -321,6 +391,8 @@ metadata:
 spec:
   validationActions: [Deny]
   failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 5
   autogen:
     podControllers:
       controllers: []
@@ -379,6 +451,8 @@ metadata:
 spec:
   validationActions: [Deny]
   failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 5
   autogen:
     podControllers:
       controllers: []

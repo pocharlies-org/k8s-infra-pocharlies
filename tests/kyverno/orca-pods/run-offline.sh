@@ -4,9 +4,10 @@
 # v1.18.x). No cluster needed.
 # Each fixture's first line `# user: <username>` is the requester the API server would see.
 # Expectation: deny-* => exactly 1 policy fails; allow-* => 0 fail.
-# The CLI of the cluster's Kyverno only simulates CREATE on Pods offline; the pods/exec (CONNECT),
-# patch (UPDATE) and delete (DELETE) rules are pinned by
-# tests/test_orca_pods_admission_policy_contract.py and proven live with --dry-run=server.
+# The CLI of the cluster's Kyverno only simulates CREATE on Pods offline and needs context.yaml
+# to serve resource.Get('v1','configmaps','orca','orca-atlantic-pods-admission'); the
+# pods/exec (CONNECT), patch (UPDATE) and delete (DELETE) rules are pinned by
+# tests/test_orca_pods_admission_policy_contract.py and tested after merge by run-live.sh.
 # usage: ./run-offline.sh [path-to-kyverno-binary]
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -18,7 +19,7 @@ for f in "$HERE"/deny-*.yaml "$HERE"/allow-*.yaml; do
   name="$(basename "$f" .yaml)"
   user="$(sed -n '1s/^# user: //p' "$f")"
   printf 'apiVersion: cli.kyverno.io/v1alpha1\nkind: UserInfo\nmetadata:\n  name: u\nuserInfo:\n  username: "%s"\n' "$user" > "$TMP/user.yaml"
-  out="$("$K" apply "$POLICY" --resource "$f" --userinfo "$TMP/user.yaml" --values-file "$HERE/values.yaml" --detailed-results 2>&1)"
+  out="$("$K" apply "$POLICY" --resource "$f" --userinfo "$TMP/user.yaml" --values-file "$HERE/values.yaml" --context-file "$HERE/context.yaml" --detailed-results 2>&1)"
   summary="$(printf '%s\n' "$out" | grep -E 'pass:.*fail:' | tail -1)"
   passes="$(printf '%s' "$summary" | sed -E 's/.*pass: ([0-9]+).*/\1/')"
   fails="$(printf '%s' "$summary" | sed -E 's/.*fail: ([0-9]+).*/\1/')"
