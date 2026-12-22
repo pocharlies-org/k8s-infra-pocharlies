@@ -24,8 +24,12 @@ data:
     # tiene auth propia; esta acl es la frontera de uso junto con la
     # NetworkPolicy, que además limita QUÉ namespaces entran.
     acl clientes_cluster src 10.42.0.0/16
+    # La red del host de dgx3 se salta la NetworkPolicy en su propio nodo y llega con la IP del
+    # puente de pods (podCIDR 10.42.7.0/24): un pod hostNetwork de alli usaria la IP de casa.
+    acl red_del_nodo src 10.42.7.0/31
 
     http_access deny !Safe_ports
+    http_access deny red_del_nodo
     http_access allow clientes_cluster
     http_access deny all
 

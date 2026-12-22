@@ -1,16 +1,17 @@
 ---
-# El túnel de salida por casa (INFRA-1353): un squid en el nodo `ubuntu`.
+# El túnel de salida por casa (INFRA-1353): un squid en el nodo `dgx3`.
 #
 # POR QUE UN POD Y NO UN SERVICIO EN EL HOST. El egress de un pod es el del nodo
-# donde corre. Fijando este Deployment a `ubuntu` (x86 = casa) el cluster gana
+# donde corre. Fijando este Deployment a `dgx3` (casa, misma IP pública que el x86 y
+# único nodo de casa en el SAI) el cluster gana
 # una salida con IP residencial declarada en GitOps, con la misma vigilancia que
-# el resto del estate; un binario a mano en el x86 sería el incidente del mes
+# el resto del estate; un binario a mano en el host sería el incidente del mes
 # que viene. Lo consume quien lo declara en su manifest con --proxy-server
 # (hoy el playwright-mcp), y la NetworkPolicy de al lado decide quién más puede.
 #
-# NO LLEVA priorityClassName: preemptible. Si el x86 desaloja, este pod cae
-# último: es pequeño (128 Mi) y por detrás queda sin salida el navegador de toda
-# la compañía. Es el único pod del repo cuyo nodo es una decisión de red, no de
+# LLEVA priorityClassName: system-node-critical, como adguard en el mismo nodo: es
+# pequeño (128 Mi) y por detrás quedan sin IP de casa el navegador de toda la compañía
+# y LiteLLM; un LLM que agote la memoria de dgx3 no debe llevárselo. Es el único pod del repo cuyo nodo es una decisión de red, no de
 # capacidad: cambiar el nodeSelector cambia la IP con la que se ve internet.
 apiVersion: apps/v1
 kind: Deployment
@@ -32,7 +33,20 @@ spec:
         app.kubernetes.io/name: casa-egress
     spec:
       nodeSelector:
-        kubernetes.io/hostname: ubuntu
+        kubernetes.io/hostname: dgx3
+      priorityClassName: system-node-critical
+      tolerations:
+        # Taint de los Spark: dgx3 es el unico nodo de casa que esta en el SAI.
+        - key: dedicated
+          operator: Equal
+          value: llm
+          effect: NoSchedule
+        - key: node.kubernetes.io/disk-pressure
+          operator: Exists
+          effect: NoSchedule
+        - key: node.kubernetes.io/memory-pressure
+          operator: Exists
+          effect: NoSchedule
       securityContext:
         # `proxy` de la imagen (uid 13). Con fsGroup, los emptyDir montados
         # entran group-writable para él: squid escribe su spool y sus volcados.
@@ -44,7 +58,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: squid
-          # Digest del ÍNDICE multi-arch (amd64 incluido: el nodo es x86).
+          # Digest del ÍNDICE multi-arch (arm64 incluido: dgx3 es ARM).
           #   TOK=$(curl -s "https://public.ecr.aws/token/?scope=repository:ubuntu/squid:pull" | jq -r .token)
           #   curl -sI -H "Authorization: Bearer $TOK" -H "Accept: application/vnd.docker.distribution.manifest.list.v2+json" \
           #     https://public.ecr.aws/v2/ubuntu/squid/manifests/6.6-24.04_beta | grep -i docker-content-digest

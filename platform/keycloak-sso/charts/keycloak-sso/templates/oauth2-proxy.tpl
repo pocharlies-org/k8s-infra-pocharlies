@@ -80,12 +80,23 @@ spec:
       nodeSelector:
         kubernetes.io/arch: amd64
       # Stateless y en `edge`, no en el x86 de desarrollo, que se reinicia sin aviso.
+      # INFRA-1902: las réplicas de un proxy crítico no pueden caer en el mismo
+      # nodo; la segunda va a ks5-nvme (tolera el taint de control-plane).
       tolerations:
         - key: role
           operator: Equal
           value: edge
           effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: {{ $proxy }}
+              topologyKey: kubernetes.io/hostname
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:

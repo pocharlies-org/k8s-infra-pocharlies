@@ -13,9 +13,9 @@ Este test fija:
   * los dos manifiestos están en kustomization.yaml (sin ellos ArgoCD no crea el middleware y
     las 19 rutas que lo nombran caen todas);
   * el middleware forwardAuth existe UNA VEZ por instancia, con authResponseHeaders
-    [X-Edge-Proof]: en LAN apunta al Service de su ns; en EDGE (traefik-edge es hostNetwork en
-    4 nodos) a 127.0.0.1:19931, un DaemonSet hostNetwork en los mismos nodos que solo escucha
-    en loopback;
+    [X-Edge-Proof], siempre a 127.0.0.1:19931: en LAN un sidecar del pod de Traefik; en EDGE
+    (traefik-edge es hostNetwork en 4 nodos) un DaemonSet hostNetwork en los mismos nodos que
+    solo escucha en loopback;
   * el secreto no aparece en claro en ningún YAML del repo;
   * el servicio gemelo: Deployment + Service + ExternalSecret Connect (key=dgx-edge-proof,
     property=proof) por ns, env desde secretKeyRef dgx-edge-proof/proof;
@@ -48,6 +48,14 @@ def _docs(path):
     return [d for d in yaml.safe_load_all(path.read_text()) if d]
 
 
+LAN_VALUES = yaml.safe_load((ROOT / "networking" / "traefik-lan" / "values.yaml").read_text())
+
+
+def _sidecar_lan():
+    [c] = [c for c in LAN_VALUES["deployment"]["additionalContainers"] if c["name"] == "dgx-edge-proof"]
+    return c
+
+
 def _by_kind(docs, kind, name=None):
     return [d for d in docs if d.get("kind") == kind
             and (name is None or d["metadata"]["name"] == name)]
@@ -60,9 +68,7 @@ class DgxEdgeProofContract(unittest.TestCase):
             self.assertEqual(len(mws), 1, f"{ns}: dgx-edge-proof definido una sola vez")
             self.assertEqual(mws[0]["metadata"]["namespace"], ns)
             fa = mws[0]["spec"]["forwardAuth"]
-            esperado = ("http://127.0.0.1:19931/" if ns == "traefik-edge"
-                        else f"http://dgx-edge-proof.{ns}.svc.cluster.local:8080/")
-            self.assertEqual(fa["address"], esperado)
+            self.assertEqual(fa["address"], "http://127.0.0.1:19931/")
             self.assertEqual(fa["authResponseHeaders"], ["X-Edge-Proof"])
 
     def test_el_secreto_no_aparece_en_el_repo(self):
@@ -84,14 +90,16 @@ class DgxEdgeProofContract(unittest.TestCase):
     def test_servicio_gemelo_con_secret_desde_1password(self):
         for ns, path in TWINS.items():
             docs = _docs(path)
-            kind = "DaemonSet" if ns == "traefik-edge" else "Deployment"
-            dep = _by_kind(docs, kind, "dgx-edge-proof")
-            self.assertEqual(len(dep), 1, f"{ns}: {kind} dgx-edge-proof")
-            env = {e["name"]: e for e in dep[0]["spec"]["template"]["spec"]["containers"][0]["env"]}
+            if ns == "traefik-edge":
+                dep = _by_kind(docs, "DaemonSet", "dgx-edge-proof")
+                self.assertEqual(len(dep), 1, f"{ns}: DaemonSet dgx-edge-proof")
+                contenedor = dep[0]["spec"]["template"]["spec"]["containers"][0]
+            else:
+                contenedor = _sidecar_lan()
+            env = {e["name"]: e for e in contenedor["env"]}
             ref = env["EDGE_PROOF"]["valueFrom"]["secretKeyRef"]
             self.assertEqual((ref["name"], ref["key"]), ("dgx-edge-proof", "proof"))
-            servicios = 0 if ns == "traefik-edge" else 1
-            self.assertEqual(len(_by_kind(docs, "Service", "dgx-edge-proof")), servicios, f"{ns}: Service")
+            self.assertEqual(_by_kind(docs, "Service", "dgx-edge-proof"), [], f"{ns}: sin Service")
             es = _by_kind(docs, "ExternalSecret", "dgx-edge-proof")
             self.assertEqual(len(es), 1, f"{ns}: ExternalSecret")
             spec = es[0]["spec"]
@@ -131,7 +139,9 @@ class DgxEdgeProofContract(unittest.TestCase):
         """El servicio que publica el proof no puede ser alcanzable desde cualquier pod (leerlo
         por la respuesta equivale a forjarlo). En traefik-edge (Traefik en hostNetwork) solo
         escucha en el loopback del nodo, en los mismos nodos y con las mismas tolerancias que el
-        DaemonSet de Traefik; en traefik-lan (Traefik es un pod) una policy de su propio ns."""
+        DaemonSet de Traefik; en traefik-lan (Traefik es un pod) es un sidecar que solo escucha
+        en el loopback del pod: una NetworkPolicy no vale, la red del host se la salta en su
+        nodo (security, k8s-infra#734)."""
         edge = _docs(TWINS["traefik-edge"])
         ds = _by_kind(edge, "DaemonSet", "dgx-edge-proof")[0]["spec"]["template"]["spec"]
         values = yaml.safe_load((ROOT / "networking" / "traefik-edge" / "values.yaml").read_text())
@@ -144,11 +154,13 @@ class DgxEdgeProofContract(unittest.TestCase):
         script = _by_kind(edge, "ConfigMap", "dgx-edge-proof")[0]["data"]["proof.py"]
         self.assertIn('ThreadingHTTPServer(("127.0.0.1", 19931)', script)
         self.assertNotIn("0.0.0.0", script)
-        lan_pols = [d for d in _docs(TWINS["traefik-lan"]) if d.get("kind") == "NetworkPolicy"]
-        self.assertEqual([d["metadata"]["name"] for d in lan_pols], ["dgx-edge-proof-allow-traefik-only"])
-        pol = lan_pols[0]["spec"]
-        self.assertEqual(pol["podSelector"], {"matchLabels": {"app.kubernetes.io/name": "dgx-edge-proof"}})
-        self.assertEqual(pol["ingress"], [{"from": [{"podSelector": {}}]}])
+        lan = _docs(TWINS["traefik-lan"])
+        self.assertEqual({d["kind"] for d in lan}, {"ExternalSecret", "ConfigMap", "Middleware"})
+        script = _by_kind(lan, "ConfigMap", "dgx-edge-proof")[0]["data"]["proof.py"]
+        self.assertIn('ThreadingHTTPServer(("127.0.0.1", 19931)', script)
+        self.assertNotIn("0.0.0.0", script)
+        self.assertNotIn("ports", _sidecar_lan())
+        self.assertNotIn("hostNetwork", LAN_VALUES)
 
     def test_strip_intacto_y_sin_la_prueba(self):
         """dgx-strip-identity-headers vacía las 7 de identidad y SOLO esas: ni X-Edge-Proof

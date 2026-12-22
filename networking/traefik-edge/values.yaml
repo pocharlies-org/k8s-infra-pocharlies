@@ -107,7 +107,6 @@ providers:
       - n8n
       - harbor
       - cv
-      - blog
       - web
       - homeassistant
       - teslamate
@@ -151,7 +150,6 @@ providers:
       - n8n
       - harbor
       - cv
-      - blog
       - web
       - homeassistant
       - teslamate

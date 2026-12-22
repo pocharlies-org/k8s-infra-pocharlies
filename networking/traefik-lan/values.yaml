@@ -1,13 +1,46 @@
 # Traefik LAN values — internal ingress, exposed via MetalLB VIP 192.168.50.240
 deployment:
-  # LAN ingress is an x86 infrastructure responsibility. Keep GPU workers free
-  # for GPU workloads and serve the RFC1918 VIP from the physical LAN host.
+  # La entrada LAN vive en dgx3 (192.168.50.143), el unico nodo de casa en el SAI: el
+  # 21-12 un corte de luz apago el x86 y con el todo *.lan.e-dani.com, Orca incluido.
   replicas: 1
+  # Prueba de borde X-Edge-Proof (networking/traefik-lan/dgx-edge-proof.yaml): sidecar que solo
+  # escucha en 127.0.0.1 del pod, fuera del alcance de la red del nodo.
+  additionalContainers:
+    - name: dgx-edge-proof
+      image: docker.io/library/python:3.12-alpine
+      imagePullPolicy: IfNotPresent
+      command: ["python", "/app/proof.py"]
+      env:
+        - name: EDGE_PROOF
+          valueFrom:
+            secretKeyRef:
+              name: dgx-edge-proof
+              key: proof
+      resources:
+        requests:
+          cpu: 10m
+          memory: 32Mi
+        limits:
+          memory: 96Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - { name: dgx-edge-proof, mountPath: /app, readOnly: true }
+  additionalVolumes:
+    - name: dgx-edge-proof
+      configMap:
+        name: dgx-edge-proof
 
 podDisruptionBudget:
   enabled: false
 
-# Single pod pinned to ubuntu with pod anti-affinity: a surge pod can never
+# Single pod pinned to one node with pod anti-affinity: a surge pod can never
 # schedule, so a rolling update with maxSurge 1 / maxUnavailable 0 hangs forever
 # (01-10: the 1Gi rollout sat Pending). Same strategy as traefik-edge.
 updateStrategy:
@@ -129,9 +162,13 @@ readinessProbe:
   timeoutSeconds: 5
 
 nodeSelector:
-  kubernetes.io/hostname: ubuntu
+  kubernetes.io/hostname: dgx3
 
-# Repeat the x86 constraint in affinity so server-side apply overwrites the
+# Misma prioridad que adguard, que ya vive en dgx3: el kubelet da oom_score_adj -997 a los
+# pods node-critical, asi que si un LLM agota la memoria unificada no muere la entrada LAN.
+priorityClassName: system-node-critical
+
+# Repeat the node constraint in affinity so server-side apply overwrites the
 # former multi-node required affinity owned by an older Helm deployment.
 affinity:
   nodeAffinity:
@@ -140,10 +177,17 @@ affinity:
         - matchExpressions:
             - key: kubernetes.io/hostname
               operator: In
-              values: [ubuntu]
+              values: [dgx3]
 topologySpreadConstraints: []
 tolerations:
-  - key: pool
+  # Taint de los Spark: dgx3 es el unico nodo de casa que esta en el SAI.
+  - key: dedicated
     operator: Equal
-    value: dev
-    effect: PreferNoSchedule
+    value: llm
+    effect: NoSchedule
+  - key: node.kubernetes.io/disk-pressure
+    operator: Exists
+    effect: NoSchedule
+  - key: node.kubernetes.io/memory-pressure
+    operator: Exists
+    effect: NoSchedule
