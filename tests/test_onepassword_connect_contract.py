@@ -92,6 +92,12 @@ class OnePasswordConnectContractTest(unittest.TestCase):
         self.assertIn("platform/onepassword-connect", res)
         self.assertIn("platform/external-secrets/cluster-secret-store-onepassword-connect.yaml", res)
 
+    def test_etcd_snapshots_leave_the_cluster_over_https(self):
+        data = docs("platform/external-secrets/etcd-s3-config.yaml")[0]["spec"]["target"]["template"]["data"]
+        self.assertEqual(data["etcd-s3-insecure"], "false")
+        self.assertNotIn("://", data["etcd-s3-endpoint"])
+        self.assertNotIn("etcd-s3-skip-ssl-verify", data)
+
 
 if __name__ == "__main__":
     unittest.main()

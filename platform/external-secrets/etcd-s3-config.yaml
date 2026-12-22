@@ -38,6 +38,9 @@ spec:
         etcd-s3-region: sbg
         etcd-s3-bucket: k3s-etcd-snapshots
         etcd-s3-bucket-lookup-type: path
+        # Explícito: el Secret hecho a mano lo tenía en "true" (HTTP) y ESO conserva las claves que no
+        # están en la plantilla. Un snapshot lleva todos los Secrets del clúster.
+        etcd-s3-insecure: "false"
         etcd-s3-access-key: "{{ .accessKey }}"
         etcd-s3-secret-key: "{{ .secretKey }}"
   data:
