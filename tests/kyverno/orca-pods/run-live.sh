@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# INFRA-1894: live behaviour check of UPDATE (patch), DELETE and CONNECT (pods/exec) rules in
+# INFRA-1894: live behaviour check of the CREATE (dry run), UPDATE (patch), DELETE and CONNECT (pods/exec) rules in
 # platform/kyverno/orca-pods-admission.yaml, once the policy and the chart's admission
 # ConfigMap are synced. The offline Kyverno CLI only simulates Pod CREATE.
 # Run as a cluster admin with impersonation rights AFTER merge:
@@ -70,36 +70,16 @@ IMAGE="${IMAGE%\"}"; IMAGE="${IMAGE#\"}"
   exit 1
 }
 
-cat >"$TMP/pods.yaml" <<EOF
-apiVersion: v1
-kind: Pod
-metadata:
-  name: $SESSION
-  namespace: $NS
-  labels:
-    app.kubernetes.io/name: orca-pods-workspace
-spec:
-  automountServiceAccountToken: false
-  restartPolicy: Never
-  securityContext:
-    runAsNonRoot: true
-    runAsUser: 1000
-    seccompProfile: {type: RuntimeDefault}
-  containers:
-    - name: sleep
-      image: "$IMAGE"
-      command: ["/bin/bash", "-c", "sleep 3600"]
-      securityContext:
-        allowPrivilegeEscalation: false
-        capabilities: {drop: [ALL]}
+pod() { # nombre, valor de app.kubernetes.io/name
+  cat <<EOF
 ---
 apiVersion: v1
 kind: Pod
 metadata:
-  name: $OTHER
+  name: $1
   namespace: $NS
   labels:
-    app.kubernetes.io/name: otro
+    app.kubernetes.io/name: $2
 spec:
   automountServiceAccountToken: false
   restartPolicy: Never
@@ -115,6 +95,8 @@ spec:
         allowPrivilegeEscalation: false
         capabilities: {drop: [ALL]}
 EOF
+}
+{ pod "$SESSION" orca-pods-workspace; pod "$OTHER" otro; } >"$TMP/pods.yaml"
 
 "$K" -n "$NS" apply -f "$TMP/pods.yaml" >/dev/null || {
   echo "FAIL  no se pudieron crear los pods propios de la prueba"
@@ -135,6 +117,13 @@ for sa in "$SA1" "$SA2"; do
   expect_deny "patch denegado sobre otro [$sa]"     run_as "$sa" patch pod "$OTHER" --dry-run=server --type=merge -p '{"metadata":{"annotations":{"orca-pods/admision-live":"ok"}}}'
   expect_ok   "delete permitido sobre sesion [$sa]" run_as "$sa" delete pod "$SESSION" --dry-run=server
   expect_deny "delete denegado sobre otro [$sa]"    run_as "$sa" delete pod "$OTHER" --dry-run=server
+done
+
+# CREATE: los mismos casos que run-offline.sh, contra el API server y sin crear nada.
+for f in "$(dirname "$0")"/allow-*.yaml "$(dirname "$0")"/deny-*.yaml; do
+  name="$(basename "$f" .yaml)"
+  sa="$(sed -n '1s/^# user: //p' "$f")"
+  "expect_$(case "$name" in allow-*) echo ok ;; *) echo deny ;; esac)" "create $name [$sa]" run_as "$sa" create --dry-run=server -f "$f"
 done
 
 echo "failures: $bad"

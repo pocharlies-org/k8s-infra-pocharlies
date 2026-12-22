@@ -14,4 +14,4 @@ spec:
   containers:
     - name: orca
       image: ejemplo/malo-7:v1
-      securityContext: {allowPrivilegeEscalation: false, privileged: true, capabilities: {drop: [ALL]}}
+      securityContext: {privileged: true, capabilities: {drop: [ALL]}}
