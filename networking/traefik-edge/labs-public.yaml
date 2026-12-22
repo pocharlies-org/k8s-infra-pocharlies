@@ -5,7 +5,7 @@
 # NO auth middleware on purpose: the bucket holds only throwaway demos and the
 # gateway allowlist serves it whole (objects only, no listing). Priority 300 beats the
 # s3.e-dani.com SSO catch-all (100) and LAN bypass (200), same pattern as
-# synapse-email-attachments-public.yaml and facturas-public.yaml.
+# facturas-public.yaml.
 # ExternalName hop: objectstore-edge-ext.yaml.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute

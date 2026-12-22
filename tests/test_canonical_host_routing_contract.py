@@ -75,7 +75,6 @@ API_EDGE_HOSTS = {
     "dgx-synapse-mcp.e-dani.com",
     "litellm.e-dani.com",
     "mcp-socialmedia.e-dani.com",
-    "minio-s3.e-dani.com",
     "picqer-mcp.e-dani.com",
     "stt-mcp.e-dani.com",
 }
@@ -274,3 +273,10 @@ def test_whatsapp_host_lan_is_the_app_no_direct_connector_rule():
     assert public["priority"] > app["priority"]
     assert not [m for m in rules if "ClientIP" in m]
     assert "Host(`whatsapp.e-dani.com`) && PathPrefix(`/qr`)" not in rules
+
+
+def test_no_public_route_reaches_the_minio_s3_api():
+    for path in (ROOT / "networking/traefik-edge").glob("*.yaml"):
+        text = path.read_text()
+        assert "minio-s3.minio.svc" not in text, path.name
+        assert "name: minio-s3," not in text, path.name

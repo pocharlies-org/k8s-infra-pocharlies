@@ -2,9 +2,8 @@
 # synapse-email-attachments — viewing cache for synapse email attachments.
 # Originals live in Gmail forever; objects here expire after 7 days (ILM rule
 # created by the bootstrap Job below). Bucket is PRIVATE: access is via
-# presigned GET URLs only (SigV4 signature is the auth), served publicly at
-# https://s3.e-dani.com/synapse-email-attachments/<key> (see
-# networking/traefik-edge/synapse-email-attachments-public.yaml).
+# presigned GET URLs only (SigV4 signature is the auth), served on the LAN and
+# tailnet only (networking/traefik-lan/synapse-email-attachments-lan.yaml).
 #
 # Users (created by the Job): synapse-email-rw (adapter-gmail uploads+presign),
 # synapse-email-ro (adapter-messaging downloads for OCR/Telegram). Host-side
