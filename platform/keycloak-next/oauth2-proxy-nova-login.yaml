@@ -78,12 +78,23 @@ spec:
       # Misma política de colocación que oauth2-proxy-skirmshop: fuera de
       # `ubuntu` (nodo x86 de desarrollo, se reinicia sin aviso). Es stateless,
       # así que su sitio es sauvage con ks5 de reserva.
+      # INFRA-1902: las réplicas de un proxy crítico no pueden caer en el mismo
+      # nodo; la segunda va a ks5-nvme (tolera el taint de control-plane).
       tolerations:
         - key: role
           operator: Equal
           value: edge
           effect: NoSchedule
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
       affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: oauth2-proxy-nova-login
+              topologyKey: kubernetes.io/hostname
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
