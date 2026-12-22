@@ -38,7 +38,7 @@
 #
 # HORA — 01:30 Europe/Madrid (desde 28-09): la ventana 03:00-04:00 está atestada de
 # CronJobs y 01:30 es la hora más limpia; la pasada acaba antes del informe del VP
-# (08:00) y mantiene la invariante de arrancar antes que blog-daily (05:00).
+# (08:00).
 #
 # Verificación (INFRA-349, 08-11, en el home real del pod company-0):
 #   1. Pasada seca del lote synapse con el runtime arreglado: exit 0, 70 fuentes,
