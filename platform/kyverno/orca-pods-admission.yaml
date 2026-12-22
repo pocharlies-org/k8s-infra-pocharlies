@@ -56,9 +56,12 @@ spec:
         apiVersions: ["v1"]
         operations: ["CREATE"]
         resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [orca]
   matchConditions:
-    - name: orca-namespace
-      expression: "request.namespace == 'orca'"
     - name: orca-recipe-sa
       expression: >-
         request.userInfo.username in [
@@ -266,9 +269,12 @@ spec:
         apiVersions: ["v1"]
         operations: ["UPDATE"]
         resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [orca]
   matchConditions:
-    - name: orca-namespace
-      expression: "request.namespace == 'orca'"
     - name: orca-recipe-sa
       expression: >-
         request.userInfo.username in [
@@ -327,9 +333,12 @@ spec:
         apiVersions: ["v1"]
         operations: ["DELETE"]
         resources: ["pods"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [orca]
   matchConditions:
-    - name: orca-namespace
-      expression: "request.namespace == 'orca'"
     - name: orca-recipe-sa
       expression: >-
         request.userInfo.username in [
@@ -382,9 +391,12 @@ spec:
         apiVersions: ["v1"]
         operations: ["CONNECT"]
         resources: ["pods/exec"]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [orca]
   matchConditions:
-    - name: orca-namespace
-      expression: "request.namespace == 'orca'"
     - name: orca-recipe-sa
       expression: >-
         request.userInfo.username in [

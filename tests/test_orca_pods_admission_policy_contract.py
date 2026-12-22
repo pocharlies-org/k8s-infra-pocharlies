@@ -72,8 +72,15 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             self.assertEqual(spec["failurePolicy"], "Fail", name)
             self.assertIs(spec["evaluation"]["background"]["enabled"], False, name)
             self.assertEqual(spec["autogen"]["podControllers"]["controllers"], [], name)
-            expr = " ".join(c["expression"] for c in spec["matchConditions"])
-            self.assertIn("request.namespace == 'orca'", expr, name)
+            selector = spec["matchConstraints"]["namespaceSelector"]["matchExpressions"]
+            self.assertEqual(
+                selector,
+                [{"key": "kubernetes.io/metadata.name", "operator": "In", "values": ["orca"]}],
+                name,
+            )
+            conditions = {c["name"]: c["expression"] for c in spec["matchConditions"]}
+            self.assertNotIn("orca-namespace", conditions, name)
+            expr = " ".join(conditions.values())
             self.assertIn(SA_PASEO, expr, name)
             self.assertIn(SA_DAEMON, expr, name)
 

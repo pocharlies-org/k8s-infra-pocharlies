@@ -10,6 +10,10 @@ validatingpolicy.policies.kyverno.io/orca-pods-workspace-exec created (server dr
 ```
 
 ## 2. Offline, Kyverno CLI v1.18.1 (la del cluster): tests/kyverno/orca-pods/run-offline.sh -- PASS
+Las cuatro ValidatingPolicy acotan el namespace en matchConstraints.namespaceSelector
+(kubernetes.io/metadata.name In [orca]); tests/kyverno/orca-pods/values.yaml da las etiquetas
+del namespace al CLI para que evalúe los 16 casos (sin ellas los saltaría). El runner exige
+pass: 1, fail: 0 en allow-* y fail: 1, error: 0 en deny-*, así que un skip cuenta como fallo.
 ```
 PASS  deny-aux-wrong-name  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 ) [1 -  INFRA-1894: los pods auxiliares de la receta (orca-pods/copia-de) solo pueden ser <nombre>-subir o <nombre>-borrar.]
 PASS  deny-jira-wrong-account  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 ) [1 -  INFRA-1894: un Secret montado como volumen no está en la lista permitida del proyecto (o es un orca-atlantic-pods-* fuera de la lista ]
@@ -30,13 +34,18 @@ PASS  allow-recipe-workspace-paseo-sa  (pass: 1, fail: 0, warn: 0, error: 0, ski
 failures: 0
 ```
 
+## 3. kustomize build . -- PASS
+```
+rc=0
+```
+
 Nota: el CLI 1.18.1 offline solo simula CREATE sobre Pods; las reglas UPDATE (patch), DELETE y
 CONNECT (pods/exec) están fijadas por tests/test_orca_pods_admission_policy_contract.py y se
 prueban en vivo (kubectl --dry-run=server --as=...) cuando la policy esté sincronizada.
 `pods/log` no es cubrible por admisión (kubectl logs es GET; el apiserver no llama a webhooks
 en lecturas) y queda en el Role RBAC orca-atlantic-pods-workspace-creator.
 
-## 3. Render real de la receta con values de producción -- PASS
+## 4. Render real de la receta con values de producción -- PASS
 Se renderizaron con chart/orca-pods/files/recipes/k8s-lib.sh (pod_manifest y
 estado_pod_manifest) y k8s-orca-pocharlies/values/orca-atlantic-pods.yaml:
 - pod de proyecto con Secrets propios y rol Jira (dgx-messages, maker), con init restaurar de S3
@@ -52,7 +61,7 @@ orca-atlantic-pods-jira-maker, -cto, -tech-lead, -architect, -qa, -it, -security
 del pod; cualquier otro orca-atlantic-pods-*, también -github-app-key y -github-write-app-key,
 se deniega). Decisión de security en la PR.
 
-## 4. Pendiente en vivo (no ejecutado aquí: límite de la tarea; lo prueba qa)
+## 5. Pendiente en vivo (no ejecutado aquí: límite de la tarea; lo prueba qa)
 - C1 antes de la policy (comportamiento actual sin policy) en namespace de prueba.
 - C2 abrir, suspender, reanudar y cerrar sesión con la policy puesta.
 - C3 rechazos de CREATE, exec, patch y delete con las dos ServiceAccounts; falta comprobar en
