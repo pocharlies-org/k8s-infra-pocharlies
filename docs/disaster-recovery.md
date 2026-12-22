@@ -28,7 +28,8 @@ curl -fsS --resolve "$DOMAIN:443:$CURRENT_SAUVAGE_PUBLIC_IP" "https://$DOMAIN/"
 
 Keep the existing etcd snapshot runbook in `k8s-gitops-pocharlies` as the
 authoritative cluster restore flow. Before demoting x86, copy the latest
-snapshot to durable storage and verify it is present in MinIO.
+snapshot to durable storage and verify it is present in OVH Object Storage
+(bucket `k3s-etcd-snapshots`).
 
 Rollback options:
 
