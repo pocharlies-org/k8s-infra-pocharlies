@@ -1,0 +1,20 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1894: volumen hostPath, prohibido por la forma de la receta y PSA restricted.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-malo9
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: ejemplo/malo-4:v1
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+  volumes:
+    - name: host
+      hostPath: {path: /etc}

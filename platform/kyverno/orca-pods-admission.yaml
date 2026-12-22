@@ -1,0 +1,407 @@
+# INFRA-1894 (condición de security en pocharlies-org/orca-pods#40): policy de admisión en el
+# namespace `orca` para los dos daemons que abren pods con la receta de orca-pods
+# (system:serviceaccount:paseo:orca-atlantic y
+# system:serviceaccount:orca:orca-atlantic-pods-daemon).
+#
+# Se implementa con ValidatingPolicy de Kyverno (CEL) y no con ClusterPolicy ni con
+# ValidatingAdmissionPolicy por dos motivos:
+#   - la casa escribe en Kyverno (policies.kyverno.io/v1) las reglas por ServiceAccount y por
+#     forma de Pod; Kyverno 1.18 (el del clúster) ya usa ValidatingPolicy con resource.Get en
+#     platform/reloj/kyverno-guarda.yaml;
+#   - `pods/exec` no trae la etiqueta del pod destino en la petición de admisión (el objeto es
+#     PodExecOptions): solo se puede comprobar leyendo el Pod con resource.Get, que la
+#     ValidatingAdmissionPolicy nativa no tiene.
+#
+# `pods/log` NO se puede acotar por admisión: kubectl logs es un GET y la API de admisión no
+# llama a los webhooks en operaciones de lectura. Queda como está en el Role
+# `orca-atlantic-pods-workspace-creator` (RBAC, sin selector de etiquetas en Kubernetes).
+#
+# Modo: Deny (la condición de security es la puerta del paso 2 del corte, INFRA-1776) y
+# failurePolicy Fail: si Kyverno no puede evaluar, no se admiten pods. Para pasar a auditoría
+# mientras se ensaya, cambiar validationActions a [Audit]; para dejarlo abierto ante una caída
+# de Kyverno, failurePolicy: Ignore.
+---
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: orca-pods-workspace-create
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: "Orca: pods creados por sus daemons solo en la forma de la receta"
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      En el namespace orca, los pods que crean system:serviceaccount:paseo:orca-atlantic y
+      system:serviceaccount:orca:orca-atlantic-pods-daemon llevan la etiqueta
+      app.kubernetes.io/name=orca-pods-workspace, la ServiceAccount
+      orca-atlantic-pods-workspace, cumplen Pod Security restricted (además de la PSA del
+      namespace) y solo montan Secrets de la lista permitida de su proyecto: nunca un
+      orca-atlantic-pods-* que no sea de la lista exacta que la propia receta monta. Admite
+      también los pods auxiliares <nombre>-subir y <nombre>-borrar de estado_pod_manifest.
+      INFRA-1894.
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  # Solo pods creados directamente por los daemons, nunca workloads generados.
+  autogen:
+    podControllers:
+      controllers: []
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: orca-namespace
+      expression: "request.namespace == 'orca'"
+    - name: orca-recipe-sa
+      expression: >-
+        request.userInfo.username in [
+          'system:serviceaccount:paseo:orca-atlantic',
+          'system:serviceaccount:orca:orca-atlantic-pods-daemon'
+        ]
+  variables:
+    - name: labels
+      expression: "has(object.metadata.labels) ? object.metadata.labels : {}"
+    - name: nameLabel
+      expression: "'app.kubernetes.io/name' in variables.labels ? variables.labels['app.kubernetes.io/name'] : ''"
+    - name: annotations
+      expression: "has(object.metadata.annotations) ? object.metadata.annotations : {}"
+    - name: jiraRol
+      expression: "'orca-pods/jira-role' in variables.annotations ? variables.annotations['orca-pods/jira-role'] : ''"
+    - name: jiraCuenta
+      expression: "'orca-pods/jira-cuenta' in variables.annotations ? variables.annotations['orca-pods/jira-cuenta'] : ''"
+    # Los auxiliares de estado_pod_manifest (<nombre>-subir y <nombre>-borrar) llevan
+    # orca-pods/copia-de y solo montan el Secret S3 del estado de la instancia.
+    - name: aux
+      expression: "'orca-pods/copia-de' in variables.labels"
+    - name: containers
+      expression: "has(object.spec.containers) ? object.spec.containers : []"
+    - name: initContainers
+      expression: "has(object.spec.initContainers) ? object.spec.initContainers : []"
+    - name: ephemeralContainers
+      expression: "has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : []"
+    - name: allContainers
+      expression: "variables.containers + variables.initContainers + variables.ephemeralContainers"
+    # REPO_URL es la única fuente del repo del proyecto dentro del Pod; los Secrets de git del
+    # proyecto se atan a ese nombre (orca-ws-git-<repo> y orca-ws-gitw-<repo>).
+    - name: repoUrl
+      expression: >-
+        variables.containers.exists(c, has(c.env) && c.env.exists(e, e.name == 'REPO_URL' && has(e.value))) ?
+          variables.containers.filter(c, has(c.env) && c.env.exists(e, e.name == 'REPO_URL' && has(e.value)))[0]
+            .env.filter(e, e.name == 'REPO_URL' && has(e.value))[0].value : ''
+    - name: repoRaw
+      expression: >-
+        variables.repoUrl.startsWith('https://github.com/pocharlies-org/') ?
+          (variables.repoUrl.endsWith('.git') ?
+            variables.repoUrl.substring('https://github.com/pocharlies-org/'.size(), variables.repoUrl.size() - 4) :
+            variables.repoUrl.substring('https://github.com/pocharlies-org/'.size())) : ''
+    - name: repo
+      expression: "variables.repoRaw != '' && !variables.repoRaw.contains('/') ? variables.repoRaw : ''"
+    - name: jiraCuentas
+      # Las cuentas de jira.accounts en values/orca-atlantic-pods.yaml; una cuenta nueva se
+      # añade aquí y en values.
+      expression: "['maker', 'cto', 'tech-lead', 'architect', 'qa', 'it', 'security', 'pm', 'secretaria', 'supervisor']"
+    # Lista exacta de Secrets que la receta monta de verdad con los values de producción.
+    # Ojo: security pidió literalmente «nunca orca-atlantic-pods-*»; la receta sí monta
+    # orca-atlantic-pods-git, -agentgateway, -hindsight y -jira-<cuenta>. Están aquí, por
+    # nombre exacto y acotados al proyecto / cuenta del Pod, para que la receta no deje de funcionar; cualquier otro
+    # orca-atlantic-pods-* (p. ej. las claves de las Apps de GitHub) se deniega. Decisión de
+    # security en la PR de INFRA-1894. Para ampliar (p. ej. INFRA-1892: SA orca-pods-k8s-read
+    # y Secret orca-ws-git-k8s) se añade a matchConditions y a esta lista si no es un
+    # orca-ws-git-* del proyecto.
+    - name: allowedSecrets
+      expression: >-
+        variables.aux ?
+          ['orca-atlantic-estado-s3'] :
+          (
+            [
+              'orca-atlantic-pods-git',
+              'orca-atlantic-litellm',
+              'orca-atlantic-pods-agentgateway',
+              'orca-atlantic-pods-hindsight',
+              'orca-atlantic-estado-s3'
+            ]
+            + (variables.repo != '' ? ['orca-ws-git-' + variables.repo, 'orca-ws-gitw-' + variables.repo] : [])
+            + (variables.repo == 'dgx-messages' ? ['orca-ws-litellm-messages'] : [])
+            + (variables.repo == 'skirmshop-mails' ? ['orca-ws-litellm-soporte-skirmshop', 'orca-atlantic-turno'] : [])
+            + (variables.jiraCuenta in variables.jiraCuentas ? ['orca-atlantic-pods-jira-' + variables.jiraCuenta] : [])
+          )
+  validations:
+    - message: >-
+        INFRA-1894: un pod creado por los daemons de Orca en orca debe llevar la etiqueta
+        app.kubernetes.io/name=orca-pods-workspace.
+      expression: "variables.nameLabel == 'orca-pods-workspace'"
+    - message: >-
+        INFRA-1894: un pod creado por los daemons de Orca en orca debe usar la ServiceAccount
+        orca-atlantic-pods-workspace.
+      expression: >-
+        has(object.spec.serviceAccountName) &&
+        object.spec.serviceAccountName == 'orca-atlantic-pods-workspace'
+    - message: >-
+        INFRA-1894: la receta no automonta el token de la ServiceAccount
+        (automountServiceAccountToken: false).
+      expression: >-
+        has(object.spec.automountServiceAccountToken) &&
+        object.spec.automountServiceAccountToken == false
+    - message: >-
+        INFRA-1894: Pod Security restricted: el pod no admite hostNetwork, hostPID ni hostIPC.
+      expression: >-
+        (!has(object.spec.hostNetwork) || object.spec.hostNetwork == false) &&
+        (!has(object.spec.hostPID) || object.spec.hostPID == false) &&
+        (!has(object.spec.hostIPC) || object.spec.hostIPC == false)
+    - message: >-
+        INFRA-1894: Pod Security restricted: el pod lleva runAsNonRoot: true y seccompProfile
+        RuntimeDefault (o Localhost).
+      expression: >-
+        has(object.spec.securityContext) &&
+        has(object.spec.securityContext.runAsNonRoot) &&
+        object.spec.securityContext.runAsNonRoot == true &&
+        has(object.spec.securityContext.seccompProfile) &&
+        object.spec.securityContext.seccompProfile.type in ['RuntimeDefault', 'Localhost']
+    - message: >-
+        INFRA-1894: Pod Security restricted: cada contenedor desactiva allowPrivilegeEscalation,
+        no es privileged, tira todas las capabilities (drop: [ALL], como mucho añade
+        NET_BIND_SERVICE), no usa Unconfined y no declara hostPort.
+      expression: >-
+        variables.allContainers.all(c,
+          has(c.securityContext) &&
+          has(c.securityContext.allowPrivilegeEscalation) &&
+          c.securityContext.allowPrivilegeEscalation == false &&
+          (!has(c.securityContext.privileged) || c.securityContext.privileged == false) &&
+          has(c.securityContext.capabilities) &&
+          has(c.securityContext.capabilities.drop) &&
+          'ALL' in c.securityContext.capabilities.drop &&
+          (!has(c.securityContext.capabilities.add) ||
+            c.securityContext.capabilities.add.all(a, a == 'NET_BIND_SERVICE')) &&
+          (!has(c.securityContext.runAsNonRoot) || c.securityContext.runAsNonRoot == true) &&
+          (!has(c.securityContext.seccompProfile) || c.securityContext.seccompProfile.type != 'Unconfined') &&
+          (!has(c.securityContext.procMount) || c.securityContext.procMount == 'Default') &&
+          (!has(c.securityContext.windowsOptions) ||
+            !has(c.securityContext.windowsOptions.hostProcess) ||
+            c.securityContext.windowsOptions.hostProcess == false) &&
+          (!has(c.ports) || c.ports.all(p, !has(p.hostPort) || p.hostPort == 0))
+        )
+    - message: >-
+        INFRA-1894: la receta solo monta volúmenes persistentVolumeClaim, configMap y secret
+        (nada de hostPath, emptyDir, CSI ni projected).
+      expression: >-
+        !has(object.spec.volumes) ||
+        object.spec.volumes.all(v,
+          has(v.persistentVolumeClaim) || has(v.configMap) || has(v.secret))
+    - message: >-
+        INFRA-1894: las anotaciones de Jira de la receta van en pareja: rol y cuenta vacíos
+        (sin credencial) o los dos puestos.
+      expression: >-
+        (variables.jiraRol == '' && variables.jiraCuenta == '') ||
+        (variables.jiraRol != '' && variables.jiraCuenta != '')
+    - message: >-
+        INFRA-1894: un Secret montado como volumen no está en la lista permitida del proyecto
+        (o es un orca-atlantic-pods-* fuera de la lista exacta de la receta).
+      expression: >-
+        !has(object.spec.volumes) ||
+        object.spec.volumes.all(v,
+          !has(v.secret) ||
+            (has(v.secret.secretName) && v.secret.secretName in variables.allowedSecrets))
+    - message: >-
+        INFRA-1894: un Secret referido por secretKeyRef o secretRef no está en la lista
+        permitida del proyecto (o es un orca-atlantic-pods-* fuera de la lista exacta de la
+        receta).
+      expression: >-
+        variables.allContainers.all(c,
+          (!has(c.env) || c.env.all(e,
+            !has(e.valueFrom) || !has(e.valueFrom.secretKeyRef) ||
+            e.valueFrom.secretKeyRef.name in variables.allowedSecrets)) &&
+          (!has(c.envFrom) || c.envFrom.all(ef,
+            !has(ef.secretRef) || ef.secretRef.name in variables.allowedSecrets)))
+    - message: >-
+        INFRA-1894: imagePullSecrets no está en la lista permitida del proyecto.
+      expression: >-
+        !has(object.spec.imagePullSecrets) ||
+        object.spec.imagePullSecrets.all(ips, ips.name in variables.allowedSecrets)
+    - message: >-
+        INFRA-1894: los pods auxiliares de la receta (orca-pods/copia-de) solo pueden ser
+        <nombre>-subir o <nombre>-borrar.
+      expression: >-
+        !variables.aux ||
+        object.metadata.name.endsWith('-subir') ||
+        object.metadata.name.endsWith('-borrar')
+---
+# `patch` sobre pods (UPDATE): solo sobre los que llevan la etiqueta de workspace. Se mira
+# oldObject (el Pod vivo) y el objeto resultante: el daemon no puede tocar el pod del daemon
+# nuevo (orca-atlantic-pods-daemon-0) ni ningún otro pod del namespace, ni quitar la etiqueta
+# para saltarse la regla.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: orca-pods-workspace-update
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: "Orca: patch de pods solo sobre los pods de workspace"
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      En el namespace orca, los daemons de Orca (system:serviceaccount:paseo:orca-atlantic y
+      system:serviceaccount:orca:orca-atlantic-pods-daemon) solo pueden hacer patch (UPDATE)
+      sobre pods con la etiqueta app.kubernetes.io/name=orca-pods-workspace, y la etiqueta
+      sigue puesta tras el cambio. INFRA-1894.
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  autogen:
+    podControllers:
+      controllers: []
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["UPDATE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: orca-namespace
+      expression: "request.namespace == 'orca'"
+    - name: orca-recipe-sa
+      expression: >-
+        request.userInfo.username in [
+          'system:serviceaccount:paseo:orca-atlantic',
+          'system:serviceaccount:orca:orca-atlantic-pods-daemon'
+        ]
+  variables:
+    - name: oldLabel
+      expression: >-
+        has(oldObject.metadata.labels) &&
+        'app.kubernetes.io/name' in oldObject.metadata.labels ?
+          oldObject.metadata.labels['app.kubernetes.io/name'] : ''
+    - name: newLabel
+      expression: >-
+        has(object.metadata.labels) &&
+        'app.kubernetes.io/name' in object.metadata.labels ?
+          object.metadata.labels['app.kubernetes.io/name'] : ''
+  validations:
+    - message: >-
+        INFRA-1894: patch de pods por los daemons de Orca en orca solo se admite sobre pods
+        con la etiqueta app.kubernetes.io/name=orca-pods-workspace, y la etiqueta tiene que
+        seguir puesta (no sobre orca-atlantic-pods-daemon-0 ni otros pods del namespace).
+      expression: >-
+        variables.oldLabel == 'orca-pods-workspace' &&
+        variables.newLabel == 'orca-pods-workspace'
+---
+# `delete` sobre pods (DELETE): solo sobre los que llevan la etiqueta de workspace. En DELETE
+# el objeto de la petición es null; se mira oldObject (el Pod vivo).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: orca-pods-workspace-delete
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: "Orca: delete de pods solo sobre los pods de workspace"
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      En el namespace orca, los daemons de Orca (system:serviceaccount:paseo:orca-atlantic y
+      system:serviceaccount:orca:orca-atlantic-pods-daemon) solo pueden hacer delete (DELETE)
+      sobre pods con la etiqueta app.kubernetes.io/name=orca-pods-workspace; nunca sobre
+      orca-atlantic-pods-daemon-0 ni otros pods del namespace. INFRA-1894.
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  autogen:
+    podControllers:
+      controllers: []
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["DELETE"]
+        resources: ["pods"]
+  matchConditions:
+    - name: orca-namespace
+      expression: "request.namespace == 'orca'"
+    - name: orca-recipe-sa
+      expression: >-
+        request.userInfo.username in [
+          'system:serviceaccount:paseo:orca-atlantic',
+          'system:serviceaccount:orca:orca-atlantic-pods-daemon'
+        ]
+  variables:
+    - name: oldLabel
+      expression: >-
+        has(oldObject.metadata.labels) &&
+        'app.kubernetes.io/name' in oldObject.metadata.labels ?
+          oldObject.metadata.labels['app.kubernetes.io/name'] : ''
+  validations:
+    - message: >-
+        INFRA-1894: delete de pods por los daemons de Orca en orca solo se admite sobre pods
+        con la etiqueta app.kubernetes.io/name=orca-pods-workspace (no sobre
+        orca-atlantic-pods-daemon-0 ni otros pods del namespace).
+      expression: "variables.oldLabel == 'orca-pods-workspace'"
+---
+# `pods/exec` (CONNECT): la petición no trae las etiquetas del pod destino, así que se lee el
+# Pod con resource.Get y se exige la misma etiqueta de workspace. `pods/log` no aparece aquí:
+# kubectl logs es un GET y la admisión no ve lecturas (ver cabecera del fichero).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: orca-pods-workspace-exec
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    policies.kyverno.io/title: "Orca: exec solo sobre los pods de workspace"
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      En el namespace orca, system:serviceaccount:paseo:orca-atlantic y
+      system:serviceaccount:orca:orca-atlantic-pods-daemon solo pueden hacer exec
+      (CONNECT pods/exec) sobre pods con la etiqueta app.kubernetes.io/name=orca-pods-workspace;
+      nunca sobre orca-atlantic-pods-daemon-0 ni sobre otros pods del namespace. INFRA-1894.
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  autogen:
+    podControllers:
+      controllers: []
+  evaluation:
+    background:
+      enabled: false
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CONNECT"]
+        resources: ["pods/exec"]
+  matchConditions:
+    - name: orca-namespace
+      expression: "request.namespace == 'orca'"
+    - name: orca-recipe-sa
+      expression: >-
+        request.userInfo.username in [
+          'system:serviceaccount:paseo:orca-atlantic',
+          'system:serviceaccount:orca:orca-atlantic-pods-daemon'
+        ]
+  variables:
+    - name: target
+      expression: "resource.Get('v1', 'pods', request.namespace, request.name)"
+    - name: targetLabel
+      expression: >-
+        has(variables.target.metadata.labels) &&
+        'app.kubernetes.io/name' in variables.target.metadata.labels ?
+          variables.target.metadata.labels['app.kubernetes.io/name'] : ''
+  validations:
+    - message: >-
+        INFRA-1894: exec de los daemons de Orca en orca solo se admite sobre pods con la
+        etiqueta app.kubernetes.io/name=orca-pods-workspace (no sobre
+        orca-atlantic-pods-daemon-0 ni otros pods del namespace).
+      expression: "variables.targetLabel == 'orca-pods-workspace'"

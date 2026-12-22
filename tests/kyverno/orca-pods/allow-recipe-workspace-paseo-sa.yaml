@@ -1,0 +1,46 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1894: pod de workspace de la receta (pod_manifest) con los values de producción,
+# proyecto dgx-messages, rol Jira maker y restauración desde S3: todos sus Secrets están en
+# la lista permitida de la receta.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-abcd1234
+  namespace: orca
+  annotations:
+    orca-pods/jira-role: "maker"
+    orca-pods/jira-cuenta: "maker"
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    app.kubernetes.io/instance: orca-k8s-pod-abcd1234
+    orca-pods/instance: "orca-k8s-pod-abcd1234"
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+  initContainers:
+    - name: restaurar
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      env:
+        - {name: LITESTREAM_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: orca-atlantic-estado-s3, key: LITESTREAM_ACCESS_KEY_ID}}}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+  containers:
+    - name: orca
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      env:
+        - {name: REPO_URL, value: "https://github.com/pocharlies-org/dgx-messages.git"}
+        - {name: ANTHROPIC_AUTH_TOKEN, valueFrom: {secretKeyRef: {name: orca-ws-litellm-messages, key: LITELLM_API_KEY}}}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+    - name: auth-proxy
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      env:
+        - {name: KC_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: orca-atlantic-pods-agentgateway, key: KC_CLIENT_SECRET}}}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+  volumes:
+    - {name: home, persistentVolumeClaim: {claimName: orca-k8s-pod-abcd1234}}
+    - {name: recipes, configMap: {name: orca-atlantic-pods-recipes}}
+    - {name: git-token, secret: {secretName: orca-ws-git-dgx-messages, defaultMode: 0400}}
+    - {name: git-write-token, secret: {secretName: orca-ws-gitw-dgx-messages, defaultMode: 0400}}
+    - {name: jira-cred, secret: {secretName: orca-atlantic-pods-jira-maker, defaultMode: 0400}}
+    - {name: hindsight-hooks-env, secret: {secretName: orca-atlantic-pods-hindsight, defaultMode: 0440}}

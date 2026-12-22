@@ -1,0 +1,17 @@
+# user: system:serviceaccount:orca:orca-atlantic-pods-daemon
+# INFRA-1894: la receta no automonta el token de la ServiceAccount.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-malo10
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: true
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: ejemplo/malo-3:v1
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}

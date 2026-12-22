@@ -1,0 +1,17 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1894: Pod Security restricted: pod con runAsNonRoot false.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-malo11
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: false, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: ejemplo/malo-8:v1
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
