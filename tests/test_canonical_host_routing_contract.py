@@ -275,8 +275,16 @@ def test_whatsapp_host_lan_is_the_app_no_direct_connector_rule():
     assert "Host(`whatsapp.e-dani.com`) && PathPrefix(`/qr`)" not in rules
 
 
-def test_no_public_route_reaches_the_minio_s3_api():
+def test_no_public_route_reaches_the_minio_of_sauvage():
+    internal = re.compile(r"^(minio-s3|minio-console|skirmshop-drive-s3)(\.|$)")
     for path in (ROOT / "networking/traefik-edge").glob("*.yaml"):
-        text = path.read_text()
-        assert "minio-s3.minio.svc" not in text, path.name
-        assert "name: minio-s3," not in text, path.name
+        for doc in documents(path.relative_to(ROOT)):
+            if doc.get("kind") == "Service":
+                assert not internal.match(doc["spec"].get("externalName", "")), path.name
+            if doc.get("kind") == "IngressRoute":
+                for rule in doc["spec"]["routes"]:
+                    for service in rule.get("services", []):
+                        # La consola del Drive sigue pública detrás del SSO.
+                        if (service["name"], service.get("port")) == ("skirmshop-drive-s3", 9001):
+                            continue
+                        assert not internal.match(service["name"]), (path.name, rule["match"])

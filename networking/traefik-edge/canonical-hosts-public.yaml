@@ -123,11 +123,6 @@ spec:
         - {name: keep-backend, namespace: monitoring, port: 8080}
 
     - kind: Rule
-      match: Host(`minio.e-dani.com`)
-      middlewares: *generic-sso
-      services:
-        - {name: minio-console, namespace: minio, port: 9001}
-    - kind: Rule
       match: Host(`skirmshop-s3-console.e-dani.com`)
       middlewares: *generic-sso
       services:
