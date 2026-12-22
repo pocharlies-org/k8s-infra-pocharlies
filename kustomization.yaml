@@ -95,6 +95,8 @@ resources:
   # (patrón keycloak-sso / postgres-shared): sus ~40 Jobs PostSync ya no corren en cada
   # sync de la infraestructura. La Application se declara en k8s-gitops-pocharlies.
   - platform/kyverno/policies.yaml
+  # INFRA-1894: admisión de los pods de la receta de orca-pods en el namespace orca (Kyverno ValidatingPolicy).
+  - platform/kyverno/orca-pods-admission.yaml
   # SC-6611 (SC-5806 ola 2): guardas del reloj único sobre los Jobs de synapse-adapter-k8s.
   - platform/reloj/vap-jobs.yaml
   - platform/reloj/vap-etiqueta.yaml

@@ -1,0 +1,39 @@
+# user: system:serviceaccount:orca:orca-atlantic-pods-daemon
+# INFRA-1894: pod de la receta creado por el daemon nuevo (proyecto skirmshop-mails, rol Jira
+# security, turno y Secret de LiteLLM fijo del proyecto).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-ef567890
+  namespace: orca
+  annotations:
+    orca-pods/jira-role: "security"
+    orca-pods/jira-cuenta: "security"
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    app.kubernetes.io/instance: orca-k8s-pod-ef567890
+    orca-pods/instance: "orca-k8s-pod-ef567890"
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  nodeSelector: {node-pool: ovh-heavy}
+  securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      env:
+        - {name: REPO_URL, value: "https://github.com/pocharlies-org/skirmshop-mails.git"}
+        - {name: LITELLM_API_KEY, valueFrom: {secretKeyRef: {name: orca-ws-litellm-soporte-skirmshop, key: LITELLM_API_KEY}}}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+  volumes:
+    - name: home
+      persistentVolumeClaim: {claimName: orca-k8s-pod-ef567890}
+    - name: git-token
+      secret: {secretName: orca-ws-git-skirmshop-mails, optional: true, defaultMode: 0400}
+    - name: git-write-token
+      secret: {secretName: orca-ws-gitw-skirmshop-mails, optional: true, defaultMode: 0400}
+    - name: turno-token
+      secret: {secretName: orca-atlantic-turno, optional: true, defaultMode: 0400}
+    - name: jira-cred
+      secret: {secretName: orca-atlantic-pods-jira-security, defaultMode: 0400}

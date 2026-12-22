@@ -1,0 +1,9 @@
+# INFRA-1894: etiquetas del namespace orca para que el CLI evalúe las ValidatingPolicy
+# (su matchConstraints.namespaceSelector va al webhook en el clúster; el CLI no conoce los
+# Namespace reales y los recibe por values).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Values
+namespaceSelector:
+  - name: orca
+    labels:
+      kubernetes.io/metadata.name: orca

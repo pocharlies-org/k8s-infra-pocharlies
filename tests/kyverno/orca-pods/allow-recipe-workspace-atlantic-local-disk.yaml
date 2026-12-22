@@ -1,0 +1,101 @@
+# user: system:serviceaccount:orca:orca-atlantic-pods-daemon
+# INFRA-1894/INFRA-1871: pod de sesion de la receta en atlantic con disco local
+# (workspace.localNodes.atlantic=local-path, nodeSelector hostname atlantic, priorityClassName
+# resident, initContainer restaurar desde S3): sin label ni toleracion de Mac.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-atl01
+  namespace: orca
+  annotations:
+    orca-pods/jira-role: "maker"
+    orca-pods/jira-cuenta: "maker"
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    app.kubernetes.io/instance: orca-k8s-pod-atl01
+    orca-pods/instance: "orca-k8s-pod-atl01"
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  priorityClassName: resident
+  nodeSelector:
+    kubernetes.io/hostname: atlantic
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile: {type: RuntimeDefault}
+  initContainers:
+    - name: restaurar
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      command: ["python3", "-I", "/opt/orca-pods/estado/estado.py", "restaurar"]
+      env:
+        - {name: ESTADO_MODO_WORKSPACE, value: "1"}
+        - {name: ESTADO_HOME, value: /home/orca}
+        - {name: ESTADO_BUCKET, value: "orca-atlantic-estado"}
+        - {name: ESTADO_ENDPOINT, value: "s3.sbg.io.cloud.ovh.net"}
+        - {name: ESTADO_REGION, value: "sbg"}
+        - {name: ESTADO_PREFIJO, value: "orca-atlantic/workspaces/orca-k8s-pod-atl01"}
+        - {name: ESTADO_MAX_BYTES, value: "120000000000"}
+        - {name: ESTADO_PUT_TIMEOUT, value: "300"}
+        - {name: ESTADO_HILOS, value: "1"}
+        - {name: ESTADO_LIMITE, value: "20M"}
+        - name: LITESTREAM_ACCESS_KEY_ID
+          valueFrom: {secretKeyRef: {name: orca-atlantic-estado-s3, key: LITESTREAM_ACCESS_KEY_ID}}
+        - name: LITESTREAM_SECRET_ACCESS_KEY
+          valueFrom: {secretKeyRef: {name: orca-atlantic-estado-s3, key: LITESTREAM_SECRET_ACCESS_KEY}}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumeMounts:
+        - {name: home, mountPath: /home/orca}
+        - {name: estado, mountPath: /opt/orca-pods/estado, readOnly: true}
+  containers:
+    - name: orca
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      args: ["/bin/bash", "/opt/orca-pods/recipes/in-pod-setup.sh"]
+      env:
+        - {name: HOME, value: /home/orca}
+        - {name: REPO_URL, value: "https://github.com/pocharlies-org/dgx-messages.git"}
+        - {name: REPO_REF, value: "main"}
+        - {name: ANTHROPIC_AUTH_TOKEN, valueFrom: {secretKeyRef: {name: orca-ws-litellm-messages, key: LITELLM_API_KEY}}}
+        - {name: LITELLM_API_KEY, valueFrom: {secretKeyRef: {name: orca-ws-litellm-messages, key: LITELLM_API_KEY}}}
+        - {name: JIRA_AGENT_IDENTITY, value: "strict"}
+      resources:
+        requests: {cpu: 250m, memory: 1Gi}
+        limits: {cpu: "2", memory: 4Gi}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumeMounts:
+        - {name: home, mountPath: /home/orca}
+        - {name: recipes, mountPath: /opt/orca-pods/recipes, readOnly: true}
+        - {name: managed-settings, mountPath: /etc/claude-code, readOnly: true}
+        - {name: git-token, mountPath: /var/run/orca-pods/git, readOnly: true}
+        - {name: git-write-token, mountPath: /var/run/orca-pods/git-write, readOnly: true}
+        - {name: jira-cred, mountPath: /home/orca/.company/jira/roles/maker, readOnly: true}
+        - {name: hindsight-hooks-env, mountPath: /home/orca/.hindsight-hooks.env, readOnly: true}
+    - name: auth-proxy
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      command: ["node", "/opt/orca-pods/proxy/agentgateway-auth-proxy.js"]
+      env:
+        - {name: KC_CLIENT_SECRET, valueFrom: {secretKeyRef: {name: orca-atlantic-pods-agentgateway, key: KC_CLIENT_SECRET}}}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumeMounts:
+        - {name: auth-proxy, mountPath: /opt/orca-pods/proxy, readOnly: true}
+  volumes:
+    - {name: home, persistentVolumeClaim: {claimName: orca-k8s-pod-atl01}}
+    - {name: recipes, configMap: {name: orca-atlantic-pods-recipes}}
+    - {name: managed-settings, configMap: {name: orca-atlantic-pods-managed-settings}}
+    - {name: estado, configMap: {name: orca-atlantic-pods-estado}}
+    - {name: auth-proxy, configMap: {name: orca-atlantic-pods-auth-proxy}}
+    - {name: git-token, secret: {secretName: orca-ws-git-dgx-messages, optional: true, defaultMode: 0400}}
+    - {name: git-write-token, secret: {secretName: orca-ws-gitw-dgx-messages, optional: true, defaultMode: 0400}}
+    - name: jira-cred
+      secret:
+        secretName: orca-atlantic-pods-jira-maker
+        defaultMode: 0400
+        items:
+          - {key: username, path: user}
+          - {key: api_token, path: api.token}
+          - {key: jira_url, path: jira_url}
+    - {name: hindsight-hooks-env, secret: {secretName: orca-atlantic-pods-hindsight, defaultMode: 0440}}

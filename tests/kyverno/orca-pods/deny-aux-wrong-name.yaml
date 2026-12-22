@@ -1,0 +1,18 @@
+# user: system:serviceaccount:orca:orca-atlantic-pods-daemon
+# INFRA-1894: pod marcado como auxiliar de estado con un nombre que no es -subir ni -borrar.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-malo12
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    orca-pods/copia-de: "orca-k8s-pod-aa00"
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: borrar
+      image: ejemplo/malo-1:v1
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}

@@ -1,0 +1,17 @@
+# user: system:serviceaccount:orca:orca-atlantic-pods-daemon
+# INFRA-1894: Pod Security restricted: contenedor privileged.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-malo8
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: ejemplo/malo-7:v1
+      securityContext: {privileged: true, capabilities: {drop: [ALL]}}

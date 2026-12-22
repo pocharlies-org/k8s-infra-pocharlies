@@ -1,0 +1,17 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1894: pod sin la etiqueta app.kubernetes.io/name=orca-pods-workspace.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-malo2
+  namespace: orca
+  labels:
+    orca-pods/instance: "orca-k8s-pod-malo2"
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: ejemplo/malo-5:v1
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
