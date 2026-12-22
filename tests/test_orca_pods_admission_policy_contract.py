@@ -109,6 +109,7 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "secretRef",
             "imagePullSecrets",
             "-subir",
+            "-reclamar",
             "-borrar",
         ):
             self.assertIn(needle, texto, needle)
@@ -218,6 +219,7 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "allow-recipe-workspace-daemon-sa",
             "allow-recipe-workspace-atlantic-local-disk",
             "allow-aux-subir",
+            "allow-aux-reclamar",
             "allow-aux-borrar",
             "deny-pod-other-sa",
             "deny-pod-missing-label",
@@ -231,6 +233,8 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "deny-pod-automount-token",
             "deny-pod-projected-audience",
             "deny-aux-projected",
+            "deny-aux-reclamar-secret",
+            "deny-aux-other-suffix",
         ):
             self.assertIn(expected, names)
         users = {

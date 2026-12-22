@@ -1,0 +1,55 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1903: pod auxiliar <nombre>-reclamar de estado_pod_manifest (reanudar sin volumen): comprueba que la
+# copia de S3 está entera y la firma. No monta el home; solo el ConfigMap de estado y el Secret S3.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-aa00-reclamar
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    orca-pods/copia-de: "orca-k8s-pod-aa00"
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: reclamar
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      command: ["python3", "-I", "/opt/orca-pods/estado/estado.py", "reclamar"]
+      env:
+        - {name: ESTADO_MODO_WORKSPACE, value: "1"}
+        - {name: ESTADO_HOME, value: /home/orca}
+        - {name: ESTADO_BUCKET, value: "orca-atlantic-estado"}
+        - {name: ESTADO_ENDPOINT, value: "s3.sbg.io.cloud.ovh.net"}
+        - {name: ESTADO_REGION, value: "sbg"}
+        - {name: ESTADO_PREFIJO, value: "orca-atlantic/workspaces/orca-k8s-pod-aa00"}
+        - {name: ESTADO_MAX_BYTES, value: "120000000000"}
+        - {name: ESTADO_PUT_TIMEOUT, value: "300"}
+        - {name: ESTADO_HILOS, value: "1"}
+        - {name: ESTADO_LIMITE, value: "20M"}
+        - {name: ESTADO_EXCLUIR, value: ""}
+        - {name: ESTADO_RESTAURAR_HILOS, value: "1"}
+        - name: LITESTREAM_ACCESS_KEY_ID
+          valueFrom: {secretKeyRef: {name: "orca-atlantic-estado-s3", key: LITESTREAM_ACCESS_KEY_ID}}
+        - name: LITESTREAM_SECRET_ACCESS_KEY
+          valueFrom: {secretKeyRef: {name: "orca-atlantic-estado-s3", key: LITESTREAM_SECRET_ACCESS_KEY}}
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - {name: estado, mountPath: /opt/orca-pods/estado, readOnly: true}
+  volumes:
+    - name: estado
+      configMap:
+        name: orca-atlantic-pods-estado
