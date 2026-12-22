@@ -15,6 +15,12 @@
 #
 # Sobrevive al strip: dgx-strip-identity-headers solo vacía las 7 de identidad, nunca
 # X-Edge-Proof. La gema EDGE vive en networking/traefik-edge/dgx-edge-proof.yaml.
+#
+# INFRA-1746 (22-12-2026, cambios pedidos por security en k8s-infra#734): en LAN el servicio es un
+# sidecar del pod de Traefik (values.yaml, deployment.additionalContainers) y solo escucha en el
+# loopback del pod. Antes era un Deployment con Service y una NetworkPolicy, pero la red del host
+# se salta la policy en su propio nodo: cualquier pod hostNetwork de alli leia la prueba. Mismo
+# puerto que en el borde, asi que las rutas que nombran cualquiera de los dos middlewares valen.
 ---
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
@@ -95,83 +101,7 @@ data:
         def log_message(self, fmt, *args):
             return
 
-    ThreadingHTTPServer(("0.0.0.0", 8080), Handler).serve_forever()
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: dgx-edge-proof
-  namespace: traefik-lan
-  annotations:
-    # antes que las rutas (ola 0): el forwardAuth ya responde cuando una ruta lo pide
-    argocd.argoproj.io/sync-wave: "-1"
-  labels:
-    app.kubernetes.io/name: dgx-edge-proof
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: dgx-edge-proof
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: dgx-edge-proof
-    spec:
-      # la gema del traefik-lan vive en el x86, como el propio Traefik LAN
-      nodeSelector:
-        kubernetes.io/hostname: ubuntu
-      containers:
-        - name: proof
-          image: docker.io/library/python:3.12-alpine
-          imagePullPolicy: IfNotPresent
-          command: ["python", "/app/proof.py"]
-          env:
-            - name: EDGE_PROOF
-              valueFrom:
-                secretKeyRef:
-                  name: dgx-edge-proof
-                  key: proof
-          ports:
-            - { name: http, containerPort: 8080 }
-          resources:
-            requests:
-              cpu: 10m
-              memory: 32Mi
-            limits:
-              memory: 96Mi
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            runAsNonRoot: true
-            runAsUser: 65532
-            runAsGroup: 65532
-            capabilities:
-              drop: ["ALL"]
-          volumeMounts:
-            - { name: app, mountPath: /app, readOnly: true }
-            - { name: tmp, mountPath: /tmp }
-      volumes:
-        - name: app
-          configMap:
-            name: dgx-edge-proof
-        - name: tmp
-          emptyDir: {}
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: dgx-edge-proof
-  namespace: traefik-lan
-  annotations:
-    # antes que las rutas (ola 0): el forwardAuth ya responde cuando una ruta lo pide
-    argocd.argoproj.io/sync-wave: "-1"
-  labels:
-    app.kubernetes.io/name: dgx-edge-proof
-spec:
-  selector:
-    app.kubernetes.io/name: dgx-edge-proof
-  ports:
-    - { name: http, port: 8080, targetPort: 8080 }
+    ThreadingHTTPServer(("127.0.0.1", 19931), Handler).serve_forever()
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
@@ -183,31 +113,6 @@ metadata:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   forwardAuth:
-    address: http://dgx-edge-proof.traefik-lan.svc.cluster.local:8080/
+    address: http://127.0.0.1:19931/
     authResponseHeaders:
       - X-Edge-Proof
----
-# Solo Traefik (pods del propio ns) puede preguntar la prueba: si la policy faltara, un pod
-# cualquiera del clúster leería X-Edge-Proof en la respuesta y volvería a poder forjarla.
-# En traefik-edge (Traefik en hostNetwork) el proof solo escucha en el loopback de cada nodo.
-# Sin sondas A PROPOSITO: con default-deny sin ipBlock el kubelet no alcanzaría el pod y no
-# pasaría readiness; el servicio es un bucle sin estado y si cae, forwardAuth da 502 ruidoso.
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: dgx-edge-proof-allow-traefik-only
-  namespace: traefik-lan
-  annotations:
-    # antes que las rutas (ola 0): el forwardAuth ya responde cuando una ruta lo pide
-    argocd.argoproj.io/sync-wave: "-1"
-  labels:
-    app.kubernetes.io/name: dgx-edge-proof
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: dgx-edge-proof
-  policyTypes:
-    - Ingress
-  ingress:
-    - from:
-        - podSelector: {}
