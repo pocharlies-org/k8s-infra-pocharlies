@@ -110,6 +110,32 @@ class RealmsContract(unittest.TestCase):
             env = dep["spec"]["template"]["spec"]["containers"][0]["envFrom"]
             self.assertEqual(env, [{"secretRef": {"name": f"oauth2-proxy-{r['name']}-secrets"}}])
 
+    def test_replicas_de_un_proxy_no_comparten_nodo(self):
+        for r in self.realms:
+            dep = self.of("Deployment", f"oauth2-proxy-{r['name']}")
+            spec = dep["spec"]["template"]["spec"]
+            tol = {(t["key"], t["effect"]) for t in spec.get("tolerations", [])}
+            self.assertIn(
+                ("node-role.kubernetes.io/control-plane", "NoSchedule"),
+                tol,
+                r["name"],
+            )
+            anti = spec["affinity"]["podAntiAffinity"][
+                "requiredDuringSchedulingIgnoredDuringExecution"
+            ]
+            self.assertEqual(
+                anti,
+                [
+                    {
+                        "labelSelector": {
+                            "matchLabels": {"app": f"oauth2-proxy-{r['name']}"}
+                        },
+                        "topologyKey": "kubernetes.io/hostname",
+                    }
+                ],
+                r["name"],
+            )
+
     def test_callbacks_exactos_sin_comodines(self):
         cm = self.of("ConfigMap", "keycloak-sso-realms")["data"]
         for r in self.realms:
