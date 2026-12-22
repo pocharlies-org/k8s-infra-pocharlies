@@ -259,12 +259,22 @@ spec:
           (!has(c.ports) || c.ports.all(p, !has(p.hostPort) || p.hostPort == 0))
         )
     - message: >-
-        INFRA-1894: la receta solo monta volúmenes persistentVolumeClaim, configMap y secret
-        (nada de hostPath, emptyDir, CSI ni projected).
+        INFRA-1894: la receta solo monta volúmenes persistentVolumeClaim, configMap y secret, y en
+        el pod principal el projected `modelos` (token de una hora y CA del clúster, DGX-2449);
+        nada de hostPath, emptyDir, CSI ni otro projected.
       expression: >-
         !has(object.spec.volumes) ||
         object.spec.volumes.all(v,
-          has(v.persistentVolumeClaim) || has(v.configMap) || has(v.secret))
+          has(v.persistentVolumeClaim) || has(v.configMap) || has(v.secret) ||
+          (!variables.aux && v.name == 'modelos' && has(v.projected) &&
+            has(v.projected.sources) && v.projected.sources.size() == 2 &&
+            v.projected.sources.exists(s, has(s.serviceAccountToken) &&
+              s.serviceAccountToken.path == 'token' &&
+              has(s.serviceAccountToken.expirationSeconds) &&
+              s.serviceAccountToken.expirationSeconds == 3600 &&
+              (!has(s.serviceAccountToken.audience) || s.serviceAccountToken.audience == '')) &&
+            v.projected.sources.exists(s, has(s.configMap) &&
+              s.configMap.name == 'kube-root-ca.crt')))
     - message: >-
         INFRA-1894: las anotaciones de Jira de la receta van en pareja: rol y cuenta vacíos
         (sin credencial) o los dos puestos.

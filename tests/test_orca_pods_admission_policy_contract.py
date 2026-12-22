@@ -229,6 +229,8 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "deny-pod-privileged",
             "deny-pod-hostpath",
             "deny-pod-automount-token",
+            "deny-pod-projected-audience",
+            "deny-aux-projected",
         ):
             self.assertIn(expected, names)
         users = {

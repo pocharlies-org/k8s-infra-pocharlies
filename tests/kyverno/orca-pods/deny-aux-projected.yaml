@@ -1,0 +1,34 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# DGX-2449: los pods de copia no llevan el token de modelos.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-aa00-borrar
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    orca-pods/copia-de: "orca-k8s-pod-aa00"
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  enableServiceLinks: false
+  restartPolicy: Never
+  securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, fsGroupChangePolicy: OnRootMismatch, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: borrar
+      image: harbor.lan.e-dani.com/homelab/orca-workspace@sha256:3116f3bec5ef251cf611d147cb5a724ed13caad8901796caeac41a7d2d5b0787
+      command: ["python3", "-I", "/opt/orca-pods/estado/estado.py", "borrar"]
+      env:
+        - {name: ESTADO_PREFIJO, value: "orca-atlantic/workspaces/orca-k8s-pod-aa00"}
+        - {name: LITESTREAM_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: orca-atlantic-estado-s3, key: LITESTREAM_SECRET_ACCESS_KEY}}}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumeMounts:
+        - {name: estado, mountPath: /opt/orca-pods/estado, readOnly: true}
+  volumes:
+    - name: estado
+      configMap: {name: orca-atlantic-pods-estado}
+    - name: modelos
+      projected:
+        sources:
+          - serviceAccountToken: {path: token, expirationSeconds: 3600}
+          - configMap: {name: kube-root-ca.crt, items: [{key: ca.crt, path: ca.crt}]}

@@ -44,3 +44,8 @@ spec:
     - {name: git-write-token, secret: {secretName: orca-ws-gitw-dgx-messages, defaultMode: 0400}}
     - {name: jira-cred, secret: {secretName: orca-atlantic-pods-jira-maker, defaultMode: 0400}}
     - {name: hindsight-hooks-env, secret: {secretName: orca-atlantic-pods-hindsight, defaultMode: 0440}}
+    - name: modelos
+      projected:
+        sources:
+          - serviceAccountToken: {path: token, expirationSeconds: 3600}
+          - configMap: {name: kube-root-ca.crt, items: [{key: ca.crt, path: ca.crt}]}

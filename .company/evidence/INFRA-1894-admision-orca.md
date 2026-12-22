@@ -52,6 +52,7 @@ Comando: `tests/kyverno/orca-pods/run-offline.sh` (en el worktree, sin clúster)
 ConfigMap `orca-atlantic-pods-admission` para `resource.Get`. El runner exige pass: 1, fail: 0
 en allow-* y fail: 1, error: 0 en deny-*, así que un skip cuenta como fallo.
 ```
+PASS  deny-aux-projected  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-aux-wrong-name  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-jira-wrong-account  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-pod-automount-token  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
@@ -59,6 +60,7 @@ PASS  deny-pod-hostpath  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-pod-missing-label  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-pod-other-sa  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-pod-privileged  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
+PASS  deny-pod-projected-audience  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-pod-run-as-root  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-secret-env-not-allowed  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
 PASS  deny-secret-orca-atlantic-pods-wildcard  (pass: 0, fail: 1, warn: 0, error: 0, skip: 0 )
