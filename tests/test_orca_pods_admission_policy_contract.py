@@ -233,7 +233,7 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "deny-pod-automount-token",
             "deny-pod-projected-audience",
             "deny-aux-projected",
-            "deny-aux-reclamar-secret",
+            "deny-secret-aux-reclamar",
             "deny-aux-other-suffix",
         ):
             self.assertIn(expected, names)
