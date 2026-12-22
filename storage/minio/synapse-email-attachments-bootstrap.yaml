@@ -1,7 +1,7 @@
 ---
 # One-shot bootstrap for the synapse-email-attachments bucket: bucket + 7d ILM
-# expiry + least-privilege users/policies. NOT in kustomization.yaml on purpose
-# (same convention as bootstrap-buckets.yaml): Jobs are immutable and
+# expiry + least-privilege users/policies. NOT in kustomization.yaml on purpose:
+# Jobs are immutable and
 # ttlSecondsAfterFinished would make ArgoCD recreate it forever. Apply manually:
 #   kubectl apply -f storage/minio/synapse-email-attachments-bootstrap.yaml
 # Idempotent: safe to re-apply after deleting the finished Job.

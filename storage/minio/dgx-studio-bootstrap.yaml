@@ -1,7 +1,6 @@
 # One-shot bootstrap del bucket dgx-studio: bucket privado + caducidad de 7 días
 # para las imágenes efímeras del Studio + usuario y política de mínimo
-# privilegio. NO está en kustomization.yaml a propósito (misma convención que
-# bootstrap-buckets.yaml): los Job son inmutables y ttlSecondsAfterFinished
+# privilegio. NO está en kustomization.yaml a propósito: los Job son inmutables y ttlSecondsAfterFinished
 # haría que ArgoCD lo recreara sin fin. Se aplica a mano:
 #   kubectl apply -f storage/minio/dgx-studio-bootstrap.yaml
 # Idempotente: se puede reaplicar tras borrar el Job terminado.

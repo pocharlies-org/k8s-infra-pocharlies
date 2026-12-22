@@ -115,6 +115,7 @@ resources:
   - platform/external-secrets/change-detector
   - platform/guarda-pins
   - platform/external-secrets/x86-1password-master.yaml
+  - platform/external-secrets/etcd-s3-config.yaml
   - platform/velero/node-agent-config.yaml
   - platform/velero/volume-policy.yaml
   - platform/velero/schedules.yaml
@@ -122,7 +123,6 @@ resources:
   - storage/minio/minio.yaml
   - platform/harbor/s3-credentials.yaml
   - platform/harbor/generated-keys.yaml
-  - storage/minio/backup-creds.yaml
   - storage/minio/synapse-email-attachments.yaml
   - storage/minio/dgx-studio-identity.yaml
   - networking/traefik-edge/synapse-email-attachments-public.yaml
