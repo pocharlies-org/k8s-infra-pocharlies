@@ -197,10 +197,6 @@ spec:
       match: Host(`litellm.e-dani.com`)
       services:
         - {name: litellm, namespace: litellm, port: 4000}
-    - kind: Rule
-      match: Host(`minio-s3.e-dani.com`)
-      services:
-        - {name: minio-s3, namespace: minio, port: 9000}
   tls:
     store:
       name: default
