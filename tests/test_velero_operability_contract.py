@@ -90,7 +90,9 @@ class VeleroOperabilityContractTest(unittest.TestCase):
         # Hay más admitidas (`capacity` existe, probado 10-11), así que una clave
         # nueva se prueba con un Backup CR antes de fiarse de esta lista; un CM
         # inválido tumba las 5 schedules vivas.
-        self.assertEqual(VOLUME_POLICY.count("type: skip"), 20)
+        # INFRA-1938 suma 4: los pesos de DeepSeek (dos servidores NFS), los perfiles
+        # cifrados de nova, que copia Longhorn, y frigate.
+        self.assertEqual(VOLUME_POLICY.count("type: skip"), 24)
         self.assertIn("app.kubernetes.io/managed-by: cloudnative-pg", VOLUME_POLICY)
         for no_backup in ("app.kubernetes.io/name: vmsingle", "app.kubernetes.io/name: loki",
                           "app.kubernetes.io/instance: langfuse", "app: langfuse-events-minio",
@@ -100,7 +102,8 @@ class VeleroOperabilityContractTest(unittest.TestCase):
                           "app.kubernetes.io/name: skirmshop-drive-mirror", "component: trivy",
                           "app: ollaya", "app: bge", "app: stt-turbo", "app: gliner2-extract",
                           "app.kubernetes.io/name: sc80-restore-drill",
-                          "app.kubernetes.io/name: drill-restore"):
+                          "app.kubernetes.io/name: drill-restore",
+                          'nova/cuenta-google: "si"', "app.kubernetes.io/name: frigate"):
             self.assertIn(no_backup, VOLUME_POLICY)
         for condicion_prohibida in ("pvcName", "usedByPods", "csiDrivers", "pvCFolumeAttributes"):
             self.assertNotIn(
@@ -115,8 +118,14 @@ class VeleroOperabilityContractTest(unittest.TestCase):
         for still_protected in ("app: omnivoice-tts-dgx2", "app: omnivoice-tts-trained",
                                 "app: voicelab", "app: whatsapp"):
             self.assertNotIn(f"            {still_protected}\n", VOLUME_POLICY)
-        for durable_selector in ("persistentVolumeClaim", "csi:", "nfs:"):
+        for durable_selector in ("persistentVolumeClaim", "csi:"):
             self.assertNotIn(durable_selector, VOLUME_POLICY)
+        # una regla `nfs:` sin servidor barrería todos los PV de origen NFS del clúster
+        self.assertEqual(
+            re.findall(r"(?m)^          nfs:\n +server: (\S+)$", VOLUME_POLICY),
+            ["10.0.0.2", "10.0.4.2"],
+        )
+        self.assertEqual(len(re.findall(r"(?m)^ +nfs:", VOLUME_POLICY)), 2)
 
     def test_all_schedules_keep_pvc_fsb_and_reference_policy(self):
         schedule_count = SCHEDULES.count("kind: Schedule")
