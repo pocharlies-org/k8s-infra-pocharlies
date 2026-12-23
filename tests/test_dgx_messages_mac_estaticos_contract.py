@@ -56,6 +56,22 @@ DASHBOARD = [
 TRES_HOJAS = ("/static/navbar.css", "/static/responsive.css",
               "/static/inferencia/src/ui/themes.css")
 
+# `match` literal y completo de las 455: una ruta de más en una regla sin SSO tiene que romper.
+HOST = {
+    "traefik-edge": "Host(`dgx.e-dani.com`)",
+    "traefik-lan": "(Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`))",
+}
+COMUN = "(Method(`GET`) || Method(`HEAD`)) && HeaderRegexp(`User-Agent`, `DGXSesion/1`)"
+RUTAS_455 = (
+    "((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/static/messages/`)"
+    " || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/static/vendor/fonts/`)"
+    " || Path(`/static/colors_and_type.css`) || Path(`/static/tokens.css`)"
+    " || Path(`/static/favicon.svg`))",
+    "(Path(`/static/navbar.js`) || Path(`/static/navbar.css`)"
+    " || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`)"
+    " || PathPrefix(`/static/vendor/gsap/`))",
+)
+
 # Destino esperado por (instancia, destino) y namespace de los middlewares de esa instancia.
 DESTINO = {
     ("traefik-edge", "mensajes"): (
@@ -252,23 +268,17 @@ class EstaticosMacSinSsoContract(unittest.TestCase):
                 self.assertEqual(_servicio(ruta), DESTINO[(ns, "dashboard")][0])
 
     def test_edge_y_lan_tienen_las_mismas_dos_reglas_455(self):
-        """Misma lista, mismo user agent, mismo metodo y mismos middlewares por destino."""
-        por_instancia = {}
+        """Lista exacta, mismo user agent, mismo metodo y mismos middlewares por destino."""
         for instancia in RUTAS:
             _, _, _, ns = instancia
             reglas = [r for r in _rutas_de(instancia) if r.get("priority") == 455]
             self.assertEqual(len(reglas), 2, f"{ns}: dos reglas 455")
-            por_instancia[ns] = reglas
+            self.assertEqual(
+                sorted(r["match"] for r in reglas),
+                sorted(f"{HOST[ns]} && {COMUN} && {rutas}" for rutas in RUTAS_455), ns)
             for regla in reglas:
-                self.assertIn("HeaderRegexp(`User-Agent`, `DGXSesion/1`)", regla["match"])
-                self.assertIn("(Method(`GET`) || Method(`HEAD`))", regla["match"])
                 self.assertNotIn("sso-chain", [m for m, _ in _cadena(regla)])
                 self.assertNotIn("sso-social", [m for m, _ in _cadena(regla)])
-        edge, lan = por_instancia["traefik-edge"], por_instancia["traefik-lan"]
-
-        def resto(match):
-            return match.split(" && ", 1)[1]
-
         for host in LAN[2]:
             for path, query, destino in _peticiones():
                 caso = f"{host} {path}"
@@ -279,7 +289,6 @@ class EstaticosMacSinSsoContract(unittest.TestCase):
                                   path, headers=CABECERAS, query=query)
                     self.assertEqual(r_edge.get("priority"), 455, caso)
                     self.assertEqual(r_lan.get("priority"), 455, caso)
-                    self.assertEqual(resto(r_edge["match"]), resto(r_lan["match"]), caso)
                     self.assertEqual(_servicio(r_edge), DESTINO[("traefik-edge", destino)][0])
                     self.assertEqual(_servicio(r_lan), DESTINO[("traefik-lan", destino)][0])
                     self.assertEqual(
@@ -290,8 +299,6 @@ class EstaticosMacSinSsoContract(unittest.TestCase):
                         _cadena(r_lan),
                         [(m, "traefik-lan") for m, _ in DESTINO[("traefik-lan", destino)][1]],
                     )
-        self.assertEqual(sorted(resto(r["match"]) for r in edge),
-                         sorted(resto(r["match"]) for r in lan))
 
     def test_la_460_sigue_ganando_en_rangos_de_casa_en_lan(self):
         """DGX-2454: la regla nueva LAN es 455; en casa la 460 (identidad Dani) sigue ganando
