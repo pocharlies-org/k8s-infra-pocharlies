@@ -62,7 +62,6 @@ spec:
         values:
           - uriel-chat
           - uriel-oauth2-proxy
-          - uriel-poster
           - uriel-site
   ingress:
     - from:

@@ -338,11 +338,6 @@ spec:
       services:
         - {name: sauvage-bot-ext, namespace: traefik-lan, port: 8080}
     - kind: Rule
-      priority: 100000
-      match: Host(`uriel.e-dani.com`) && PathPrefix(`/api/poster/`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`))
-      services:
-        - {name: uriel-poster, namespace: traefik-edge, port: 80}
-    - kind: Rule
       match: Host(`uriel.e-dani.com`) && PathPrefix(`/api/`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`))
       services:
         - {name: uriel-chat, namespace: traefik-edge, port: 80}
