@@ -1,0 +1,54 @@
+---
+# Destino S3 de los snapshots de etcd: OVH Object Storage, fuera del clúster y de la casa
+# (INFRA-1722). Lo lee `k3s etcd-snapshot --s3-config-secret=etcd-s3-config` en ks5-cp-1 cada 6 h
+# (ansible/playbooks/etcd-s3-snapshot.yml), en cada operación: rotar no pide reiniciar k3s.
+#
+# RESTAURAR con el clúster caído: este Secret no se puede leer (no hay apiserver). Se pasan a mano
+# los mismos valores: `k3s server --cluster-reset --cluster-reset-restore-path=<snapshot> --etcd-s3
+# --etcd-s3-endpoint=s3.sbg.io.cloud.ovh.net --etcd-s3-region=sbg --etcd-s3-bucket=k3s-etcd-snapshots`
+# con AWS_ACCESS_KEY_ID y AWS_SECRET_ACCESS_KEY del item de 1Password.
+#
+# 1Password item (vault k8s-pocharlies): usuario S3 de OVH que solo ve ese bucket
+#   k3s-etcd-s3-ovh
+#     access_key / secret_key
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: etcd-s3-config
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/part-of: shared-infrastructure
+    app.kubernetes.io/component: backup-credentials
+    security.e-dani.com/rotation-class: object-storage
+spec:
+  refreshInterval: 24h
+  refreshPolicy: OnChange
+  secretStoreRef:
+    name: onepassword-connect
+    kind: ClusterSecretStore
+  target:
+    name: etcd-s3-config
+    creationPolicy: Owner
+    deletionPolicy: Retain
+    template:
+      engineVersion: v2
+      type: Opaque
+      data:
+        etcd-s3-endpoint: s3.sbg.io.cloud.ovh.net
+        etcd-s3-region: sbg
+        etcd-s3-bucket: k3s-etcd-snapshots
+        etcd-s3-bucket-lookup-type: path
+        # Explícito: el Secret hecho a mano lo tenía en "true" (HTTP). Un snapshot lleva todos los
+        # Secrets del clúster.
+        etcd-s3-insecure: "false"
+        etcd-s3-access-key: "{{ .accessKey }}"
+        etcd-s3-secret-key: "{{ .secretKey }}"
+  data:
+    - secretKey: accessKey
+      remoteRef:
+        key: k3s-etcd-s3-ovh
+        property: access_key
+    - secretKey: secretKey
+      remoteRef:
+        key: k3s-etcd-s3-ovh
+        property: secret_key

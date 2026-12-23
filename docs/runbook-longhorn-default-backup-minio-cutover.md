@@ -4,6 +4,8 @@
 > OVH (`s3://longhorn-backups-pocharlies@sbg/`, credencial `ovh-object-storage-s3`).
 > Este runbook queda como el registro del corte a MinIO y de su método de verificación
 > (fases a–e), que la PR de OVH repite.
+> 2026-12-22 (INFRA-1722): el bucket `longhorn-backups` de la MinIO, las copias de
+> evidencia que guardaba y su política versionada ya no existen.
 
 Historia: INFRA-1100 (épica INFRA-1022, P2). Sustituye el destino default de copias
 de Longhorn — hoy el NFS `/srv/longhorn-backups` del nodo `ubuntu` — por
@@ -38,7 +40,7 @@ vida de sus objetos, y la retención de 14 días del chart no se toca.
 1. **Request [SEC] INFRA-1112 cerrada**: item 1Password `longhorn-default-backup`
    (vault k8s-pocharlies, campos `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`,
    `AWS_ENDPOINTS`) y usuario MinIO `longhorn-default-backup` con la política
-   versionada `storage/minio/longhorn-default-backup-policy.json` (acotada a
+   versionada `longhorn-default-backup-policy.json` (retirada; acotada a
    `longhorn-backups/*`). No reutilizar `backup-user` (su política es
    `velero-backups/*`).
 2. **Veredicto de security sobre la PR del corte** (la puerta lo pide: esta PR toca

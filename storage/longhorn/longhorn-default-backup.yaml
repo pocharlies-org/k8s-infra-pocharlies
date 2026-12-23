@@ -16,11 +16,9 @@
 # k8s-gitops-pocharlies@deploy/prod).
 #
 # Historia: INFRA-1022 P2 corto el default de NFS(x86) a MinIO con el item dedicado
-# `longhorn-default-backup` y el usuario acotado de
-# storage/minio/longhorn-default-backup-policy.json (runbook
-# docs/runbook-longhorn-default-backup-minio-cutover.md, fases a-e). Ese item y ese
-# usuario MinIO quedan vivos hasta que security los retire; el bucket
-# `longhorn-backups` de casa se conserva como evidencia historica — no borrar.
+# `longhorn-default-backup` (runbook docs/runbook-longhorn-default-backup-minio-cutover.md,
+# fases a-e). Ese item y su usuario MinIO quedan vivos hasta que security los retire; el
+# bucket `longhorn-backups` de casa se borro el 2026-12-22 (INFRA-1722).
 apiVersion: external-secrets.io/v1
 kind: ExternalSecret
 metadata:

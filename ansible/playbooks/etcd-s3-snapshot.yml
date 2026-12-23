@@ -1,7 +1,8 @@
 ---
 # Scheduled off-node etcd snapshots WITHOUT a k3s restart: a systemd timer on
 # ks5-cp-1 runs `k3s etcd-snapshot save --s3 --s3-config-secret=etcd-s3-config`
-# every 6h → uploads to the x86 backup-minio k3s-etcd-snapshots bucket (DR).
+# every 6h → uploads to the k3s-etcd-snapshots bucket on OVH Object Storage (DR). The
+# Secret comes from platform/external-secrets/etcd-s3-config.yaml (INFRA-1722).
 # Only ks5-cp-1 uploads off-node snapshots. The built-in schedule remains local
 # on all three control-plane nodes to avoid triplicating uploads of the same DB.
 - name: Off-node etcd snapshot timer (DR, no k3s restart)
@@ -17,7 +18,7 @@
         mode: "0644"
         content: |
           [Unit]
-          Description=k3s etcd off-node snapshot to x86 backup-minio (S3 DR)
+          Description=k3s etcd off-node snapshot to OVH Object Storage (S3 DR)
           After=k3s.service
           Wants=network-online.target
           [Service]
