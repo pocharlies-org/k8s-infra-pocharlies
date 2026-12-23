@@ -156,6 +156,13 @@ spec:
       expression: >-
         size(variables.jiraMatch) == 1 ?
           variables.jiraMatch[0].substring(variables.jiraCuenta.size() + 1) : ''
+    # INFRA-1916 (dictamen de security): solo el pod de cuenta maker monta además las cuentas qa y
+    # architect (su sesión lanza esos dictámenes). Van escritas aquí; sus Secrets salen de jira-secrets.
+    - name: jiraExtraSecrets
+      expression: >-
+        variables.jiraSecret == '' || variables.jiraCuenta != 'maker' ? [] :
+          variables.jiraEntries.filter(e, e.startsWith('qa=') || e.startsWith('architect=')).map(e,
+            e.substring(e.startsWith('qa=') ? 3 : 10))
     - name: workspaceSecrets
       expression: >-
         variables.admissionReady ?
@@ -187,7 +194,8 @@ spec:
             variables.admissionData['git-write-secret-prefix'] + variables.repo : '')
     # Los auxiliares de estado_pod_manifest solo pueden montar los Secrets de aux-secrets.
     # El resto de pods: los de instancia (workspace-secrets), los de git de su repo, los fijos
-    # de su repo (project-secrets) y el de la cuenta Jira del pod (jira-secrets). Cualquier
+    # de su repo (project-secrets) y el de la cuenta Jira del pod (jira-secrets; el maker, además,
+    # los de qa y architect). Cualquier
     # otro nombre, incluido orca-atlantic-pods-* que no salga de aquí, se deniega.
     - name: allowedSecrets
       expression: >-
@@ -198,6 +206,7 @@ spec:
             + (variables.gitWriteSecret != '' ? [variables.gitWriteSecret] : [])
             + variables.projectSecrets
             + (variables.jiraSecret != '' ? [variables.jiraSecret] : [])
+            + variables.jiraExtraSecrets
   validations:
     - message: >-
         INFRA-1894: falta el ConfigMap orca-atlantic-pods-admission en orca (o le faltan
@@ -300,6 +309,17 @@ spec:
             e.valueFrom.secretKeyRef.name in variables.allowedSecrets)) &&
           (!has(c.envFrom) || c.envFrom.all(ef,
             !has(ef.secretRef) || ef.secretRef.name in variables.allowedSecrets)))
+    - message: >-
+        INFRA-1916: una credencial Jira solo se monta como volumen: ningún secretKeyRef ni
+        envFrom nombra un Secret de jira-secrets.
+      expression: >-
+        variables.allContainers.all(c,
+          (!has(c.env) || c.env.all(e,
+            !has(e.valueFrom) || !has(e.valueFrom.secretKeyRef) ||
+            !variables.jiraEntries.exists(j, j.endsWith('=' + e.valueFrom.secretKeyRef.name)))) &&
+          (!has(c.envFrom) || c.envFrom.all(ef,
+            !has(ef.secretRef) ||
+            !variables.jiraEntries.exists(j, j.endsWith('=' + ef.secretRef.name)))))
     - message: >-
         INFRA-1894: imagePullSecrets no está en la lista permitida del proyecto.
       expression: >-
