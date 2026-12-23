@@ -1,0 +1,25 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1916: un pod que no es maker no monta otra cuenta.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-ny-jira-qa-architect
+  namespace: orca
+  annotations:
+    orca-pods/jira-role: "qa"
+    orca-pods/jira-cuenta: "qa"
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: ejemplo/orca:v1
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+  volumes:
+    - name: jira-cred-qa
+      secret: {secretName: orca-atlantic-pods-jira-qa, defaultMode: 0400}
+    - name: jira-cred-architect
+      secret: {secretName: orca-atlantic-pods-jira-architect, defaultMode: 0400}

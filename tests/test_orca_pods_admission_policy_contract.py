@@ -146,15 +146,20 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "variables.gitWriteSecret",
             "variables.projectSecrets",
             "variables.jiraSecret",
+            "variables.jiraExtraSecrets",
         ):
             self.assertIn(name, allowed, name)
         # El repo (y con él los Secrets de git por proyecto) sale del REPO_URL del Pod.
         self.assertIn("REPO_URL", variable(self.create, "repoUrl"))
         self.assertIn("orca-pods/copia-de", variable(self.create, "aux"))
 
+        # INFRA-1916: la única excepción escrita en la policy: maker lleva además qa y architect.
+        extra = variable(self.create, "jiraExtraSecrets")
+        for needle in ("variables.jiraCuenta != 'maker'", "'qa='", "'architect='", "variables.jiraEntries"):
+            self.assertIn(needle, extra, needle)
+
         source = POLICY_FILE.read_text()
         for literal in (
-            "'maker'",
             "'cto'",
             "'supervisor'",
             "'orca-atlantic-pods-git'",
@@ -228,6 +233,12 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "deny-secret-other-project",
             "deny-secret-env-not-allowed",
             "deny-jira-wrong-account",
+            "allow-jira-maker-qa-architect",
+            "deny-jira-maker-security",
+            "deny-jira-maker-it",
+            "deny-jira-qa-architect",
+            "deny-jira-env",
+            "deny-jira-envfrom",
             "deny-pod-privileged",
             "deny-pod-hostpath",
             "deny-pod-automount-token",

@@ -1,0 +1,25 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1916: una credencial Jira no va por env, tampoco la propia.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-deny-jira-env
+  namespace: orca
+  annotations:
+    orca-pods/jira-role: "devops"
+    orca-pods/jira-cuenta: "maker"
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: ejemplo/orca:v1
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      env:
+        - {name: T, valueFrom: {secretKeyRef: {name: orca-atlantic-pods-jira-qa, key: api_token}}}
+  volumes:
+    - name: jira-cred-maker
+      secret: {secretName: orca-atlantic-pods-jira-maker, defaultMode: 0400}
