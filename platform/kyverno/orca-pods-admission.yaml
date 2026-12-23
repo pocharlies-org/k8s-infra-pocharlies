@@ -52,8 +52,8 @@ metadata:
       orca-atlantic-pods-workspace, cumplen Pod Security restricted (además de la PSA del
       namespace) y solo montan Secrets de la lista permitida de su proyecto: nunca un
       orca-atlantic-pods-* que no sea de la lista exacta que la propia receta monta. Admite
-      también los pods auxiliares <nombre>-subir y <nombre>-borrar de estado_pod_manifest.
-      INFRA-1894.
+      también los pods auxiliares <nombre>-subir, <nombre>-reclamar y <nombre>-borrar de
+      estado_pod_manifest. INFRA-1894, INFRA-1903.
 spec:
   validationActions: [Deny]
   failurePolicy: Fail
@@ -95,8 +95,8 @@ spec:
       expression: "'orca-pods/jira-role' in variables.annotations ? variables.annotations['orca-pods/jira-role'] : ''"
     - name: jiraCuenta
       expression: "'orca-pods/jira-cuenta' in variables.annotations ? variables.annotations['orca-pods/jira-cuenta'] : ''"
-    # Los auxiliares de estado_pod_manifest (<nombre>-subir y <nombre>-borrar) llevan
-    # orca-pods/copia-de y solo montan el Secret S3 del estado de la instancia.
+    # Los auxiliares de estado_pod_manifest (<nombre>-subir, <nombre>-reclamar y
+    # <nombre>-borrar) llevan orca-pods/copia-de y solo montan el Secret S3 del estado de la instancia.
     - name: aux
       expression: "'orca-pods/copia-de' in variables.labels"
     - name: containers
@@ -307,10 +307,11 @@ spec:
         object.spec.imagePullSecrets.all(ips, ips.name in variables.allowedSecrets)
     - message: >-
         INFRA-1894: los pods auxiliares de la receta (orca-pods/copia-de) solo pueden ser
-        <nombre>-subir o <nombre>-borrar.
+        <nombre>-subir, <nombre>-reclamar o <nombre>-borrar.
       expression: >-
         !variables.aux ||
         object.metadata.name.endsWith('-subir') ||
+        object.metadata.name.endsWith('-reclamar') ||
         object.metadata.name.endsWith('-borrar')
 ---
 # `patch` sobre pods (UPDATE): solo sobre los que llevan la etiqueta de workspace. Se mira

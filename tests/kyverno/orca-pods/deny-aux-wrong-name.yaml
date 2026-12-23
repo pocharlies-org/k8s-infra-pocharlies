@@ -1,5 +1,5 @@
 # user: system:serviceaccount:orca:orca-atlantic-pods-daemon
-# INFRA-1894: pod marcado como auxiliar de estado con un nombre que no es -subir ni -borrar.
+# INFRA-1894: pod marcado como auxiliar de estado con un nombre que no es -subir, -reclamar ni -borrar.
 apiVersion: v1
 kind: Pod
 metadata:
