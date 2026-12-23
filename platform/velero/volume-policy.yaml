@@ -168,3 +168,33 @@ data:
             app.kubernetes.io/name: drill-restore
         action:
           type: skip
+      #   INFRA-1938: lo que dejó `weekly-all` en PartiallyFailed el 13 y el 20-12.
+      #   DeepSeek (llm/ds41f-*): los pesos entran como `nfs:` en el propio pod, sin
+      #   PVC que etiquetar, y Velero intentaba copiar 475 GiB por cada rango. Las dos
+      #   direcciones son la red directa de gx10-ec3d, que por NFS solo exporta
+      #   /srv/models. Una regla `nfs` lleva siempre `server`: sin él barre todos los NFS.
+      - conditions:
+          nfs:
+            server: 10.0.0.2
+        action:
+          type: skip
+      - conditions:
+          nfs:
+            server: 10.0.4.2
+        action:
+          type: skip
+      #   nova: volúmenes cifrados con una clave por PVC. Velero los monta en su propio
+      #   namespace, donde esa clave no existe, y agota el tiempo. Los copia Longhorn a
+      #   diario en OVH, cifrados (grupo `daily-backup`).
+      - conditions:
+          pvcLabels:
+            nova/cuenta-google: "si"
+        action:
+          type: skip
+      #   frigate: aparcado y sin copia por decisión de su repo (k8s/pvc.yaml). El
+      #   snapshot de un volumen strict-local desconectado no termina nunca.
+      - conditions:
+          pvcLabels:
+            app.kubernetes.io/name: frigate
+        action:
+          type: skip
