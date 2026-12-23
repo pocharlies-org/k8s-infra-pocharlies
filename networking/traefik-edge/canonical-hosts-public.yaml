@@ -122,11 +122,6 @@ spec:
       services:
         - {name: keep-backend, namespace: monitoring, port: 8080}
 
-    - kind: Rule
-      match: Host(`skirmshop-s3-console.e-dani.com`)
-      middlewares: *generic-sso
-      services:
-        - {name: skirmshop-drive-s3, namespace: backup-hub, port: 9001}
     # OJO con apps cuya SPA usa 401 como respuesta normal (p. ej. un
     # /api/auth/get-session que responde 401 hasta que entras): `sso-chain`
     # las ROMPE, porque `sso-errors` reescribe cualquier 401 del backend a un

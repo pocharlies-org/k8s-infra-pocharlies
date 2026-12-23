@@ -66,8 +66,6 @@ data:
       rewrite name exact litellm.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact longhorn.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact mcp-socialmedia.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
-      rewrite name exact minio-s3.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
-      rewrite name exact minio.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact oficinas.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact openclaw-k8s-readonly.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact openclaw-k8s-webhooks.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
@@ -79,7 +77,6 @@ data:
       rewrite name exact sauvage-bot.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact sauvage-bot.lan.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact skirmbooks.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
-      rewrite name exact skirmshop-s3-console.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact skirmshop-s3.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact stt-mcp.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact synapse.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
