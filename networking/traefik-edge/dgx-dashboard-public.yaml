@@ -168,6 +168,35 @@ spec:
       services:
         - name: edge-dgx-messages
           port: 80
+    # DGX-2434 / DGX-2454 (C8): estáticos sin datos de la consola y del chasis, GET/HEAD
+    # sin SSO solo con user agent DGXSesion/1 (la app de Messages+ en Mac, que firma con
+    # Bearer). Prioridad 455, por encima de la 450: no se toca la 450 ni sso-social. Nada
+    # de /api/*, /messages/ ni /oauth2/*; sin el user agent todo sigue como hoy.
+    # Hacia dgx-messages: la página embebida y sus estáticos (consola + vendor compartido).
+    - kind: Rule
+      match: Host(`dgx.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && HeaderRegexp(`User-Agent`, `DGXSesion/1`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/static/vendor/fonts/`) || Path(`/static/colors_and_type.css`) || Path(`/static/tokens.css`) || Path(`/static/favicon.svg`))
+      priority: 455
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+      services:
+        - name: edge-dgx-messages
+          port: 80
+    # DGX-2434 / DGX-2454 (C8): el resto de estáticos del chasis (navbar.js y las tres
+    # hojas CSS que inyecta: navbar.css, responsive.css, themes.css; más gsap) al
+    # dashboard, con la prueba de borde (DGX-729) como toda ruta a dgx-dashboard-ui.
+    - kind: Rule
+      match: Host(`dgx.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && HeaderRegexp(`User-Agent`, `DGXSesion/1`) && (Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))
+      priority: 455
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+        - name: dgx-edge-proof
+          namespace: traefik-edge
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
     # SC-1192: control set behind sso-chain for LAN/tailnet/cluster callers.
     # SC-1316: la pagina /entregas del dashboard y sus assets propios van
     # tambien por sso-chain para LAN/tailnet/cluster (C3): sin esto, la lista

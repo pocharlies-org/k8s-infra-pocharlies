@@ -202,6 +202,9 @@ Nº de casos: **pendiente de medir**.
 - longhorn-single (1 réplica, Delete, sin dataLocality) existe solo a mano en el clúster, no está en git y no se usa: no
   garantiza en qué nodo cae la réplica. Para un volumen local de un nodo, longhorn-strict-local.
 - `coredns-local` y `dgx-edge-proof` comparten la ola final (30) con el store `onepassword`. No añadir olas posteriores ni hooks PostSync a `k8s-infra`: volverían a hacer que el sync espere la salud de los DaemonSets.
+- `dgx.e-dani.com`, prioridad 455 (DGX-2434): estáticos sin datos de la consola y del chasis, `GET`/`HEAD` sin SSO
+  solo con user agent `DGXSesion/1`. `/api` y `/oauth2` no entran. Contrato:
+  `tests/test_dgx_messages_mac_estaticos_contract.py`.
 
 
 Última verificación contra el código: 2026-10-08 · e5fe657 (origin/main)

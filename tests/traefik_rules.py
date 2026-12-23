@@ -11,8 +11,29 @@ import re
 import yaml
 
 
-def casa(rule, host, ip, method, path):
-    """Evalúa una regla de Traefik v3 con los matchers que usan estos ficheros (otro matcher = NameError)."""
+def _cabecera(headers, nombre):
+    for k, v in (headers or {}).items():
+        if k.lower() == nombre.lower():
+            return v if isinstance(v, str) else " ".join(str(x) for x in v)
+    return ""
+
+
+def _query(query, clave, valor=None):
+    q = query or {}
+    if clave not in q:
+        return False
+    if valor is None:
+        return True
+    actual = q[clave]
+    return valor in actual if isinstance(actual, (list, tuple)) else actual == valor
+
+
+def casa(rule, host, ip, method, path, headers=None, query=None):
+    """Evalúa una regla de Traefik v3 con los matchers que usan estos ficheros (otro matcher = NameError).
+
+    `headers` y `query` son opcionales (vacíos por defecto): `HeaderRegexp` compara contra las
+    cabeceras dadas (nombre sin distinguir mayúsculas) y `Query` contra los parámetros dados.
+    """
     env = {
         "Host": lambda h: h == host,
         "ClientIP": lambda cidr: ipaddress.ip_address(ip) in ipaddress.ip_network(cidr),
@@ -20,6 +41,8 @@ def casa(rule, host, ip, method, path):
         "PathPrefix": lambda p: path.startswith(p),
         "PathRegexp": lambda rx: re.search(rx, path) is not None,
         "Method": lambda *ms: method in ms,
+        "HeaderRegexp": lambda nombre, rx: re.search(rx, _cabecera(headers, nombre)) is not None,
+        "Query": lambda clave, *resto: _query(query, clave, resto[0] if resto else None),
     }
     trozos = re.split(r"(`[^`]*`)", rule)
     expr = "".join(repr(t[1:-1]) if t.startswith("`") else
@@ -34,8 +57,8 @@ def rutas(root, fichero, nombre):
     raise AssertionError(f"{nombre} no está en {fichero}")
 
 
-def gana(listas, host, ip, method, path):
-    casan = [r for r in listas if casa(r["match"], host, ip, method, path)]
+def gana(listas, host, ip, method, path, headers=None, query=None):
+    casan = [r for r in listas if casa(r["match"], host, ip, method, path, headers=headers, query=query)]
     return max(casan, key=lambda r: r.get("priority", 0)) if casan else None
 
 
