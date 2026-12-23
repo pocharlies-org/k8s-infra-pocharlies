@@ -145,6 +145,36 @@ spec:
         - name: dgx-messages
           namespace: messages
           port: http
+    # DGX-2434 / DGX-2454 (C8): espejo LAN de las dos reglas 455 del edge. La 460 sigue
+    # ganando en los rangos de casa; desde fuera de casa (o si un cliente no los tiene)
+    # los estáticos sin datos de la consola y del chasis van sin SSO solo con GET/HEAD y
+    # user agent DGXSesion/1. Misma lista, mismos middlewares por destino y mismo user
+    # agent que el edge; nada de /api/*, /messages/ ni /oauth2/*.
+    # Hacia dgx-messages: la página embebida y sus estáticos (consola + vendor compartido).
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (Method(`GET`) || Method(`HEAD`)) && HeaderRegexp(`User-Agent`, `DGXSesion/1`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/static/vendor/fonts/`) || Path(`/static/colors_and_type.css`) || Path(`/static/tokens.css`) || Path(`/static/favicon.svg`))
+      priority: 455
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+      services:
+        - name: dgx-messages
+          namespace: messages
+          port: http
+    # Hacia dgx-dashboard-ui: navbar.js y las tres hojas CSS que inyecta (navbar.css,
+    # responsive.css, themes.css) más gsap, con la prueba de borde (DGX-729).
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (Method(`GET`) || Method(`HEAD`)) && HeaderRegexp(`User-Agent`, `DGXSesion/1`) && (Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))
+      priority: 455
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
     # DGX-1742 (security S-3): el gemelo LAN de la regla OPTIONS 450 del edge. Backlot solo se
     # abre en casa y, en casa, AdGuard resuelve dgx.e-dani.com a este VIP: el preflight de sus
     # escrituras llega aquí, y sin esta regla caería en la 420 de /api/cine (sso-chain → 302).
