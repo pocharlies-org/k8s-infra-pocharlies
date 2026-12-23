@@ -37,8 +37,8 @@ sources:
 # LAN IngressRoutes don't carry a target annotation, so external-dns can't determine
 # the IP automatically from the traefik-proxy source alone.
 # defaultTargets provides the fallback: Traefik LAN VIP (192.168.50.240).
-# Public IngressRoutes on sauvage override this via:
-#   external-dns.alpha.kubernetes.io/target: "57.129.17.172"
+# Public IngressRoutes (traefik-edge: three ks5 + sauvage) override this via:
+#   external-dns.alpha.kubernetes.io/target: "141.94.73.52,141.94.73.50,145.239.194.168,57.129.17.172"
 extraArgs:
   - --default-targets=192.168.50.240
 
