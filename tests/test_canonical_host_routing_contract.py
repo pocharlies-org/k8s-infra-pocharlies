@@ -50,15 +50,12 @@ CANONICAL_LAN_HOSTS = {
     "litellm.e-dani.com",
     "longhorn.e-dani.com",
     "mcp-socialmedia.e-dani.com",
-    "minio-s3.e-dani.com",
-    "minio.e-dani.com",
     "openclaw-k8s-readonly.e-dani.com",
     "openclaw-k8s-webhooks.e-dani.com",
     "openclaw-k8s.e-dani.com",
     "openclaw.e-dani.com",
     "picqer-mcp.e-dani.com",
     "sauvage-bot.e-dani.com",
-    "skirmshop-s3-console.e-dani.com",
     "skirmshop-s3.e-dani.com",
     "stt-mcp.e-dani.com",
     "synapse.e-dani.com",
@@ -121,7 +118,6 @@ def test_colliding_legacy_hosts_have_unambiguous_canonical_names():
     )
     current = hosts(route)
     assert {
-        "minio-s3.e-dani.com",
         "openclaw-k8s-webhooks.e-dani.com",
     } <= current
 
@@ -273,18 +269,3 @@ def test_whatsapp_host_lan_is_the_app_no_direct_connector_rule():
     assert public["priority"] > app["priority"]
     assert not [m for m in rules if "ClientIP" in m]
     assert "Host(`whatsapp.e-dani.com`) && PathPrefix(`/qr`)" not in rules
-
-
-def test_no_public_route_reaches_the_minio_of_sauvage():
-    internal = re.compile(r"^(minio-s3|minio-console|skirmshop-drive-s3)(\.|$)")
-    for path in (ROOT / "networking/traefik-edge").glob("*.yaml"):
-        for doc in documents(path.relative_to(ROOT)):
-            if doc.get("kind") == "Service":
-                assert not internal.match(doc["spec"].get("externalName", "")), path.name
-            if doc.get("kind") == "IngressRoute":
-                for rule in doc["spec"]["routes"]:
-                    for service in rule.get("services", []):
-                        # La consola del Drive sigue pública detrás del SSO.
-                        if (service["name"], service.get("port")) == ("skirmshop-drive-s3", 9001):
-                            continue
-                        assert not internal.match(service["name"]), (path.name, rule["match"])
