@@ -230,7 +230,6 @@ spec:
                       - local-path-storage
                       - longhorn-system
                       - metallb-system
-                      - minio
                       - monitoring
                       - nfs-provisioner
                       - traefik-edge
@@ -273,7 +272,6 @@ spec:
                       - local-path-storage
                       - longhorn-system
                       - metallb-system
-                      - minio
                       - monitoring
                       - nfs-provisioner
                       - traefik-edge
