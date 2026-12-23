@@ -157,7 +157,7 @@ metadata:
     app.kubernetes.io/component: auth-legacy-redirect
   annotations:
     external-dns.alpha.kubernetes.io/hostname: auth.e-dani.com
-    external-dns.alpha.kubernetes.io/target: 57.129.17.172
+    external-dns.alpha.kubernetes.io/target: images.openclaw.e-dani.com
     external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
 spec:
   entryPoints:

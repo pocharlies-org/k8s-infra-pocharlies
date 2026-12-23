@@ -45,6 +45,9 @@ resources:
   - networking/traefik-edge/dgx-dashboard-public.yaml
   - networking/traefik-edge/company-viewer-public.yaml
   - networking/traefik-edge/oficinas-public.yaml
+  # INFRA-1902: estas dos se aplicaban a mano y su DNS se quedó solo en sauvage.
+  - networking/traefik-edge/alexa-public.yaml
+  - networking/traefik-edge/serpientetool-public.yaml
   - networking/traefik-edge/hindsight-public.yaml
   - networking/traefik-edge/canonical-hosts-public.yaml
   - networking/traefik-edge/chat-public.yaml

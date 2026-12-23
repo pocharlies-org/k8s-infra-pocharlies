@@ -84,3 +84,21 @@ recreates the quota failure and can block ACME challenges.
 Before replacing or deleting the wildcard, back up its full Cloudflare JSON,
 verify that the target still returns the four Edge addresses, and verify all
 47 legacy-to-canonical mappings still have both a LAN and an Edge router.
+
+## Proxied public hosts
+
+A public host that keeps its own record (Cloudflare proxy on) reaches the four
+Edge nodes with one record, not four (INFRA-1902, 2026-12-23):
+
+```text
+external-dns.alpha.kubernetes.io/target: images.openclaw.e-dani.com
+external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
+```
+
+`e-dani.com` is a Free zone capped at 200 records; it had 180 that day.
+
+ExternalDNS runs `upsert-only` and only touches records it owns, so it never
+turns an existing A record into a CNAME. Replace the record in Cloudflare first
+(one `dns_records/batch` call that deletes the A and posts the CNAME), then
+merge the annotation, then rename its ownership TXT from `a-<host>` to
+`cname-<host>`. `skirmshop.es` has room and no wildcard: it uses four A records.
