@@ -17,7 +17,6 @@ spec:
       - external-secrets-operator
       - external-dns
       - monitoring
-      - minio
       - metallb-system
       - traefik-lan
       - kube-system

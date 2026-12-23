@@ -21,7 +21,6 @@ resources:
   - networking/traefik-lan/canonical-hosts-lan.yaml
   - networking/traefik-lan/admin-skirmshop-canonical-lan.yaml
   - networking/traefik-lan/sauvage-bot-lan.yaml
-  - networking/traefik-lan/synapse-email-attachments-lan.yaml
   - networking/traefik-lan/artifacts-lan.yaml
   - networking/traefik-lan/labs-lan.yaml
   - networking/traefik-lan/instagram-callback-lan.yaml
@@ -122,11 +121,8 @@ resources:
   - platform/velero/volume-policy.yaml
   - platform/velero/schedules.yaml
   - platform/velero/ovh-credentials.yaml
-  - storage/minio/minio.yaml
   - platform/harbor/s3-credentials.yaml
   - platform/harbor/generated-keys.yaml
-  - storage/minio/synapse-email-attachments.yaml
-  - storage/minio/dgx-studio-identity.yaml
   - networking/traefik-edge/videovigilancia-public.yaml
   - buildkit
   - kubernetes/apps/sauvage-bot

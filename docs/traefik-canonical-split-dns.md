@@ -24,13 +24,12 @@ not active canonical endpoints.
 ## Naming
 
 The normal mapping removes `.lan`, for example
-`grafana.lan.e-dani.com` becomes `grafana.e-dani.com`. Three existing public
+`grafana.lan.e-dani.com` becomes `grafana.e-dani.com`. These existing public
 names had different owners, so the collision-free active names are:
 
 | Legacy hostname | Canonical hostname | Reason |
 | --- | --- | --- |
 | `openclaw-webhooks.lan.e-dani.com` | `openclaw-k8s-webhooks.e-dani.com` | the existing public name targets Sauvage |
-| `s3.lan.e-dani.com` | `minio-s3.e-dani.com` | `s3.e-dani.com` is already a path router for other buckets; LAN/Tailscale only, no public route |
 
 `openclaw-sauvage.e-dani.com`, `multichamber.e-dani.com`, and
 `openclaw-webhooks.e-dani.com` were retired after their Sauvage/x86 backends
