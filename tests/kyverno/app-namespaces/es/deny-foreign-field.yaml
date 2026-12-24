@@ -1,0 +1,7 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: deny-foreign-field, namespace: messages}
+spec:
+  secretStoreRef: {name: onepassword-connect, kind: ClusterSecretStore}
+  target: {name: t}
+  data: [{secretKey: a, remoteRef: {key: litellm, property: MASTER_KEY}}]

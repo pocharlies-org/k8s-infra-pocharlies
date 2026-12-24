@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: allow-explicit-false, namespace: company-crm}
+spec:
+  hostNetwork: false
+  volumes: [{name: v, emptyDir: {}}]
+  containers: [{name: c, image: x:1, securityContext: {privileged: false}}]

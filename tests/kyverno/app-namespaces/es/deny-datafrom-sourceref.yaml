@@ -1,0 +1,7 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: deny-datafrom-sourceref, namespace: messages}
+spec:
+  secretStoreRef: {name: onepassword-connect, kind: ClusterSecretStore}
+  target: {name: t}
+  dataFrom: [{sourceRef: {generatorRef: {apiVersion: generators.external-secrets.io/v1alpha1, kind: ClusterGenerator, name: x}}}]
