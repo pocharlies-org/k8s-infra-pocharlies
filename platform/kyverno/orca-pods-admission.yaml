@@ -138,6 +138,16 @@ spec:
             variables.repoUrl.substring(variables.repoPrefix.size())) : ''
     - name: repo
       expression: "variables.repoRaw != '' && !variables.repoRaw.contains('/') ? variables.repoRaw : ''"
+    # INFRA-1886 (dictamen de security): repos cuyos pods leen su namespace del clúster con una ServiceAccount propia, la de
+    # platform/orca-pods-rbac/. Van escritos aquí y no en el ConfigMap del chart; cada alta la firma security.
+    - name: readerAccounts
+      expression: >-
+        {'dgx-messages': 'orca-pods-lectura-dgx-messages',
+         'k8s-company-crm-pocharlies': 'orca-pods-lectura-company-crm'}
+    - name: readerAccount
+      expression: >-
+        !variables.aux && variables.repo in variables.readerAccounts ?
+          variables.readerAccounts[variables.repo] : ''
     - name: jiraAccounts
       expression: >-
         variables.admissionReady ?
@@ -223,10 +233,19 @@ spec:
       expression: "variables.nameLabel == 'orca-pods-workspace'"
     - message: >-
         INFRA-1894: un pod creado por los daemons de Orca en orca debe usar la ServiceAccount
-        orca-atlantic-pods-workspace.
+        orca-atlantic-pods-workspace o, si no es auxiliar, la de lectura de su repo (INFRA-1886).
       expression: >-
         has(object.spec.serviceAccountName) &&
-        object.spec.serviceAccountName == 'orca-atlantic-pods-workspace'
+        (object.spec.serviceAccountName == 'orca-atlantic-pods-workspace' ||
+          (variables.readerAccount != '' && object.spec.serviceAccountName == variables.readerAccount))
+    - message: >-
+        INFRA-1886: en un pod con la ServiceAccount de lectura de su repo, solo el contenedor `orca`
+        monta `modelos`, que lleva su token.
+      expression: >-
+        (has(object.spec.serviceAccountName) &&
+          object.spec.serviceAccountName == 'orca-atlantic-pods-workspace') ||
+        variables.allContainers.all(c,
+          c.name == 'orca' || !has(c.volumeMounts) || c.volumeMounts.all(m, m.name != 'modelos'))
     - message: >-
         INFRA-1894: la receta no automonta el token de la ServiceAccount
         (automountServiceAccountToken: false).

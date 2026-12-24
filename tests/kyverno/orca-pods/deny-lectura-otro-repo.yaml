@@ -1,0 +1,27 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1886: la cuenta de lectura de un proyecto no entra con el REPO_URL de otro.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-lectura3
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+spec:
+  serviceAccountName: orca-pods-lectura-dgx-messages
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: harbor.lan.e-dani.com/homelab/orca-workspace:prueba
+      env:
+        - {name: REPO_URL, value: "https://github.com/pocharlies-org/k8s-company-crm-pocharlies.git"}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+      volumeMounts:
+        - {name: modelos, mountPath: /var/run/orca-pods/modelos, readOnly: true}
+  volumes:
+    - name: modelos
+      projected:
+        sources:
+          - serviceAccountToken: {path: token, expirationSeconds: 3600}
+          - configMap: {name: kube-root-ca.crt, items: [{key: ca.crt, path: ca.crt}]}

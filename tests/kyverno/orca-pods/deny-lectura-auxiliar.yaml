@@ -1,0 +1,20 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1886: un pod auxiliar nunca lleva la cuenta de lectura del proyecto.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-pod-aa00-borrar
+  namespace: orca
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+    orca-pods/copia-de: "orca-k8s-pod-aa00"
+spec:
+  serviceAccountName: orca-pods-lectura-dgx-messages
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: borrar
+      image: harbor.lan.e-dani.com/homelab/orca-workspace:prueba
+      env:
+        - {name: REPO_URL, value: "https://github.com/pocharlies-org/dgx-messages.git"}
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
