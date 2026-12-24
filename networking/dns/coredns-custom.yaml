@@ -72,6 +72,7 @@ data:
       rewrite name exact openclaw-k8s.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact openclaw.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact openclaw.lan.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
+      rewrite name exact orca.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact picqer-mcp.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact pypi.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact sauvage-bot.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
