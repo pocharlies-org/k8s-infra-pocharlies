@@ -3,7 +3,7 @@ name: build-valkey-master-labeler
 # Imagen del etiquetador de master valkey (SC-5880) — patrón canónico
 # build-bge-embedding.yml (el que documenta docs/images/bases.md): buildx
 # dual-builder sobre los buildkitd remotos del namespace `buildkit`
-# (buildkitd-amd64 en atlantic, buildkitd-arm64 en dgx3), nativo por arch,
+# (buildkitd-amd64 en atlantic, buildkitd-arm64 en gx10-ec3d), nativo por arch,
 # sin QEMU, push a Harbor. El runner empuja por el hostname LAN (mismo
 # Harbor; los manifiestos tiran de harbor.e-dani.com — precedente
 # dgx-infra build-dashboard-backend.yml).
