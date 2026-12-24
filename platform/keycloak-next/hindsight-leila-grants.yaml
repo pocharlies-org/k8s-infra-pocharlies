@@ -4,6 +4,8 @@ kind: Job
 metadata:
   name: keycloak-hindsight-leila-grants
   namespace: keycloak
+  labels:
+    app.kubernetes.io/component: hindsight-leila-grants
   annotations:
     argocd.argoproj.io/hook: PostSync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
