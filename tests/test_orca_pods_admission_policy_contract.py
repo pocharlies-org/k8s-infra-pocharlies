@@ -3,7 +3,7 @@
 Security's condition on pocharlies-org/orca-pods#40: in namespace orca, the two daemons
 (system:serviceaccount:paseo:orca-atlantic and
 system:serviceaccount:orca:orca-atlantic-pods-daemon) may only create recipe-shaped pods
-(workspace label, workspace ServiceAccount, Pod Security restricted, project Secrets only),
+(workspace label, workspace or repo reader ServiceAccount, Pod Security restricted, project Secrets only),
 and may only patch/delete/exec the pods carrying the workspace label. The accounts and allowed
 Secrets are not copied here: the chart orca-pods publishes them in the non-secret ConfigMap
 orca-atlantic-pods-admission and the policy reads it with resource.Get (fail closed if it is
