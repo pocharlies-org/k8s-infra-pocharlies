@@ -1,7 +1,8 @@
 """DGX-2487: Orca Atlantic en orca.e-dani.com, solo por Tailscale.
 
   - un solo host, `orca.e-dani.com`, y todas sus reglas exigen ClientIP de la tailnet
-    (100.64.0.0/10): ni LAN ni internet alcanzan el servicio;
+    (100.64.0.0/10) o del CIDR de pods por el que el router de subred SNATea el tráfico
+    de la tailnet (10.42.0.0/16): ni LAN ni internet alcanzan el servicio;
   - mismos servicios que orca-atlantic.lan.e-dani.com: orca-atlantic:6769 y la fachada
     19920 para /orca/enlace y /orca/sesion, ambos en el ns paseo;
   - sin ruta en traefik-edge y sin external-dns moviendo el DNS público;
@@ -40,9 +41,9 @@ class OrcaAtlanticTailnetContract(unittest.TestCase):
             self.assertIn(f"Host(`{HOST}`)", regla["match"])
             self.assertIn(TAILNET, regla["match"])
             clientes = re.findall(r"ClientIP\(`([^`]+)`\)", regla["match"])
-            self.assertEqual(clientes, ["100.64.0.0/10"], regla["match"])
-            self.assertNotIn("192.168.50.0/24", regla["match"])
-            self.assertNotIn("10.42.0.0/16", regla["match"])
+            self.assertEqual(clientes, ["100.64.0.0/10", "10.42.0.0/16"], regla["match"])
+            self.assertNotIn("192.168.", regla["match"])
+            self.assertNotIn("10.43.", regla["match"])
 
     def test_mismos_servicios_que_la_web_de_orca_atlantic(self):
         por_prioridad = {r["priority"]: r for r in self.reglas}
