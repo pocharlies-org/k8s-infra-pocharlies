@@ -1182,6 +1182,8 @@ from `ROLES.yaml`, `PRINCIPALS.md` and both allowlists in the same PR.
   `Automatically set existing user` REQUIRED, `Create User If Unique` DISABLED.
   An unknown Google address gets an error page and creates no user. Adding a
   person: `PRINCIPALS.md`, "Adding a new person".
+- IdP `google`: `filteredByClaim` on `email_verified=true`, as in the per-web
+  realms; a Google account with an unverified e-mail is refused, linked or not.
 - Event store: sign-ups, identity links and logins (Google ones carry
   `identity_provider=google`) kept 30 days; admin events (no details) kept 30
   days, which is where a user created by a reconciler shows up. Read them in the
@@ -1195,5 +1197,6 @@ kubectl -n keycloak logs job/keycloak-google-broker-link-only
 ```
 
 Rollback: git revert plus `manual/google-broker-link-only-rollback-job.yaml`
-(flow back to the two ALTERNATIVE executions, event store off). Emergencies
+(flow back to the two ALTERNATIVE executions, `email_verified` filter and
+event store off). Emergencies
 only: it reopens user creation. `Review Profile` stays DISABLED.
