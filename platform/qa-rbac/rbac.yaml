@@ -1,8 +1,8 @@
 # SC-2461 (security): el kubeconfig restringido de qa — el muro contra el agujero del script
 # (criterio 3 de SC-2160). El envoltorio `qa-efimero` es la cerca (corre con el kubeconfig admin
 # y un script que llame a kubectl a mano la salta); lo que aplica el API server es esto, vigente
-# también desde dentro de un script: lectura global (qa-read, lo mismo que hoy permite el guard
-# `kubectl get*`, secrets incluidos) y crear/borrar pods y PVCs solo donde exista el RoleBinding
+# también desde dentro de un script: lectura global sin Secrets (qa-read)
+# y crear/borrar pods y PVCs solo donde exista el RoleBinding
 # `qa-efimero-writer` — que `qa-efimero` crea junto con cada namespace qa-* que funda.
 # El token de larga vida es el Secret de abajo; `security` acuña con él ~/.kube/qa.config en el
 # x86 (copia de respaldo en 1Password, item `kubeconfig-qa`) y el lanzador de sesiones se lo da
@@ -18,14 +18,95 @@ metadata:
   name: qa
   namespace: qa-system
 ---
-# Lectura global: get/list/watch sobre todo (incluidos CRDs — qa valida el estado vivo de
-# ArgoCD — y secrets, que el guard ya dejaba leer). Sin ningún verbo de escritura.
+# Lectura global sin Secrets (INFRA-1910, security retira el criterio de SC-2461 que los admitía).
+# RBAC no tiene «todo menos X», así que se enumera: un `*` en el grupo core concedería `secrets`
+# y los subrecursos `nodes/proxy`, `pods/exec`, `pods/attach` y `pods/portforward`, que con `get`
+# llegan a ejecutar. Un grupo de API nuevo (CRDs) se añade aquí; hasta entonces qa recibe
+# Forbidden. Fuera a propósito: `generators.external-secrets.io` (su estado guarda credenciales).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: qa-read
 rules:
-  - apiGroups: ["*"]
+  - apiGroups: [""]
+    resources:
+      - componentstatuses
+      - configmaps
+      - endpoints
+      - events
+      - limitranges
+      - namespaces
+      - namespaces/status
+      - nodes
+      - nodes/status
+      - persistentvolumeclaims
+      - persistentvolumeclaims/status
+      - persistentvolumes
+      - persistentvolumes/status
+      - pods
+      - pods/log
+      # GET HTTP a un pod o a un Service: qa lee así Nova, Loki y VictoriaMetrics.
+      - pods/proxy
+      - pods/status
+      - podtemplates
+      - replicationcontrollers
+      - replicationcontrollers/scale
+      - replicationcontrollers/status
+      - resourcequotas
+      - resourcequotas/status
+      - serviceaccounts
+      - services
+      - services/proxy
+      - services/status
+    verbs: ["get", "list", "watch"]
+  - apiGroups:
+      - acme.cert-manager.io
+      - actions.github.com
+      - admissionregistration.k8s.io
+      - apiextensions.k8s.io
+      - apiregistration.k8s.io
+      - apps
+      - argoproj.io
+      - autoscaling
+      - batch
+      - cert-manager.io
+      - certificates.k8s.io
+      - coordination.k8s.io
+      - core.k8sgpt.ai
+      - discovery.k8s.io
+      - eventing.keda.sh
+      - events.k8s.io
+      - external-secrets.io
+      - external.metrics.k8s.io
+      - externaldns.k8s.io
+      - flowcontrol.apiserver.k8s.io
+      - groupsnapshot.storage.k8s.io
+      - helm.cattle.io
+      - hub.traefik.io
+      - k3s.cattle.io
+      - keda.sh
+      - kyverno.io
+      - longhorn.io
+      - metallb.io
+      - metrics.k8s.io
+      - monitoring.grafana.com
+      - networking.k8s.io
+      - nfd.k8s-sigs.io
+      - node.k8s.io
+      - nvidia.com
+      - operator.victoriametrics.com
+      - policies.kyverno.io
+      - policy
+      - postgresql.cnpg.io
+      - rbac.authorization.k8s.io
+      - reports.kyverno.io
+      - resource.k8s.io
+      - scheduling.k8s.io
+      - snapshot.storage.k8s.io
+      - storage.k8s.io
+      - traefik.io
+      - velero.io
+      - wgpolicyk8s.io
     resources: ["*"]
     verbs: ["get", "list", "watch"]
 ---
