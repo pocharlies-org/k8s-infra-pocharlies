@@ -24,28 +24,3 @@ spec:
     - secretKey: password
       remoteRef:
         key: keycloak-next-postgres/password
----
-apiVersion: external-secrets.io/v1
-kind: ExternalSecret
-metadata:
-  name: keycloak-postgres-minio
-  namespace: keycloak
-  labels:
-    app.kubernetes.io/name: keycloak-postgres
-    app.kubernetes.io/component: backup-credentials
-spec:
-  refreshInterval: 24h
-  secretStoreRef:
-    name: onepassword
-    kind: ClusterSecretStore
-  target:
-    name: keycloak-postgres-minio
-    creationPolicy: Owner
-    deletionPolicy: Retain
-  data:
-    - secretKey: ACCESS_KEY_ID
-      remoteRef:
-        key: minio-dump-keycloak/access_key_id
-    - secretKey: ACCESS_SECRET_KEY
-      remoteRef:
-        key: minio-dump-keycloak/secret_access_key
