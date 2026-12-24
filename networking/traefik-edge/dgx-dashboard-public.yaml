@@ -140,7 +140,9 @@ spec:
     # cliente). Prioridad 450: por encima del control set (400), que antes
     # mandaba /api/messages a la copia vieja del dashboard. Los assets
     # compartidos (/static/navbar.js, colors_and_type.css, vendor) siguen en el
-    # dashboard: son los suyos y navbar.js llama a APIs del dashboard.
+    # dashboard: son los suyos y navbar.js llama a APIs del dashboard. Con la
+    # retirada de /static/vendor/react/ del dashboard (INFRA-265), Messages+ lo
+    # carga de dgx-messages también en el borde público (MSG-6).
     # DGX-291 (P4): la consola de WhatsApp (/{whatsapp,whatsapp-console,conversaciones}
     # y /api/whatsapp/*) y la mensajería de autoreply (reglas, conversaciones, voz)
     # entran aquí: las sirve dgx-messages. La partición ops queda expresada por
@@ -156,7 +158,7 @@ spec:
     # oauth2-proxy con la audiencia social-api; ver
     # platform/keycloak-next/oauth2-proxy-social-audience.yaml).
     - kind: Rule
-      match: Host(`dgx.e-dani.com`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/api/messages`) || (Path(`/whatsapp`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp/`) || (Path(`/whatsapp-console`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp-console/`) || (Path(`/conversaciones`) && Query(`embed`,`app`)) || PathPrefix(`/conversaciones/`) || PathPrefix(`/static/whatsapp-console/`) || PathPrefix(`/api/whatsapp`) || (Path(`/social`) && Query(`embed`,`app`)) || PathPrefix(`/static/social/`) || PathPrefix(`/api/social`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
+      match: Host(`dgx.e-dani.com`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/messages/`) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/api/messages`) || (Path(`/whatsapp`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp/`) || (Path(`/whatsapp-console`) && Query(`embed`,`app`)) || PathPrefix(`/whatsapp-console/`) || (Path(`/conversaciones`) && Query(`embed`,`app`)) || PathPrefix(`/conversaciones/`) || PathPrefix(`/static/whatsapp-console/`) || PathPrefix(`/api/whatsapp`) || (Path(`/social`) && Query(`embed`,`app`)) || PathPrefix(`/static/social/`) || PathPrefix(`/api/social`) || (PathPrefix(`/api/autoreply`) && ((!PathPrefix(`/api/autoreply/telegram`)) || Path(`/api/autoreply/telegram/conversations`)) && !PathPrefix(`/api/autoreply/brain`) && !PathPrefix(`/api/autoreply/systems`)))
       priority: 450
       middlewares:
         - name: dgx-strip-identity-headers
