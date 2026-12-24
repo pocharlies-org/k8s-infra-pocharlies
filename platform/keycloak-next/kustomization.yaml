@@ -411,11 +411,19 @@ labels:
 patches:
   # INFRA-1984: los hooks que llaman a kcadm piden CPU de verdad. Con 50m,
   # domain-roles agoto sus 900 s en un nodo al 99 % y bloqueo los siguientes.
-  # hindsight-leila-grants es python (limite 200m) y queda fuera.
+  # hindsight-leila-grants es python (limite 200m) y queda fuera. 300m caben en
+  # las olas de 13 y 11 Jobs; domain-roles (sola en la 19) pide 500m.
   - target:
       kind: Job
       annotationSelector: argocd.argoproj.io/hook=PostSync
       labelSelector: app.kubernetes.io/component!=hindsight-leila-grants
+    patch: |
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: 300m
+  - target:
+      kind: Job
+      name: keycloak-agentgateway-domain-roles
     patch: |
       - op: replace
         path: /spec/template/spec/containers/0/resources/requests/cpu
