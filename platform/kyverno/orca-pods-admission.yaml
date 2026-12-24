@@ -49,7 +49,7 @@ metadata:
       En el namespace orca, los pods que crean system:serviceaccount:paseo:orca-atlantic y
       system:serviceaccount:orca:orca-atlantic-pods-daemon llevan la etiqueta
       app.kubernetes.io/name=orca-pods-workspace, la ServiceAccount
-      orca-atlantic-pods-workspace, cumplen Pod Security restricted (además de la PSA del
+      orca-atlantic-pods-workspace (o la de lectura de su repo), cumplen Pod Security restricted (además de la PSA del
       namespace) y solo montan Secrets de la lista permitida de su proyecto: nunca un
       orca-atlantic-pods-* que no sea de la lista exacta que la propia receta monta. Admite
       también los pods auxiliares <nombre>-subir, <nombre>-reclamar y <nombre>-borrar de
@@ -138,6 +138,16 @@ spec:
             variables.repoUrl.substring(variables.repoPrefix.size())) : ''
     - name: repo
       expression: "variables.repoRaw != '' && !variables.repoRaw.contains('/') ? variables.repoRaw : ''"
+    # INFRA-1886 (dictamen de security): repos cuyos pods leen su namespace del clúster con una ServiceAccount propia, la de
+    # platform/orca-pods-rbac/. Van escritos aquí y no en el ConfigMap del chart; cada alta la firma security.
+    - name: readerAccounts
+      expression: >-
+        {'dgx-messages': 'orca-pods-lectura-dgx-messages',
+         'k8s-company-crm-pocharlies': 'orca-pods-lectura-company-crm'}
+    - name: readerAccount
+      expression: >-
+        !variables.aux && variables.repo in variables.readerAccounts ?
+          variables.readerAccounts[variables.repo] : ''
     - name: jiraAccounts
       expression: >-
         variables.admissionReady ?
@@ -223,10 +233,25 @@ spec:
       expression: "variables.nameLabel == 'orca-pods-workspace'"
     - message: >-
         INFRA-1894: un pod creado por los daemons de Orca en orca debe usar la ServiceAccount
-        orca-atlantic-pods-workspace.
+        orca-atlantic-pods-workspace o, si no es auxiliar, la de lectura de su repo (INFRA-1886).
       expression: >-
         has(object.spec.serviceAccountName) &&
-        object.spec.serviceAccountName == 'orca-atlantic-pods-workspace'
+        (object.spec.serviceAccountName == 'orca-atlantic-pods-workspace' ||
+          (variables.readerAccount != '' && object.spec.serviceAccountName == variables.readerAccount))
+    - message: >-
+        INFRA-1886: en un pod con la ServiceAccount de lectura de su repo, solo el contenedor `orca`
+        monta `modelos`, que lleva su token, y solo él lleva REPO_URL, una vez; sin shareProcessNamespace.
+      expression: >-
+        (has(object.spec.serviceAccountName) &&
+          object.spec.serviceAccountName == 'orca-atlantic-pods-workspace') ||
+        ((!has(object.spec.shareProcessNamespace) || object.spec.shareProcessNamespace == false) &&
+        (variables.initContainers + variables.ephemeralContainers).all(c,
+          !has(c.volumeMounts) || c.volumeMounts.all(m, m.name != 'modelos')) &&
+        variables.containers.all(c,
+          c.name == 'orca' || !has(c.volumeMounts) || c.volumeMounts.all(m, m.name != 'modelos')) &&
+        variables.containers.all(c, c.name == 'orca' ?
+          has(c.env) && c.env.filter(e, e.name == 'REPO_URL').size() == 1 :
+          !has(c.env) || !c.env.exists(e, e.name == 'REPO_URL')))
     - message: >-
         INFRA-1894: la receta no automonta el token de la ServiceAccount
         (automountServiceAccountToken: false).

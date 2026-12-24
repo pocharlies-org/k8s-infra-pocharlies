@@ -3,7 +3,7 @@
 Security's condition on pocharlies-org/orca-pods#40: in namespace orca, the two daemons
 (system:serviceaccount:paseo:orca-atlantic and
 system:serviceaccount:orca:orca-atlantic-pods-daemon) may only create recipe-shaped pods
-(workspace label, workspace ServiceAccount, Pod Security restricted, project Secrets only),
+(workspace label, workspace or repo reader ServiceAccount, Pod Security restricted, project Secrets only),
 and may only patch/delete/exec the pods carrying the workspace label. The accounts and allowed
 Secrets are not copied here: the chart orca-pods publishes them in the non-secret ConfigMap
 orca-atlantic-pods-admission and the policy reads it with resource.Get (fail closed if it is
@@ -15,6 +15,7 @@ The behaviour of the CREATE rules is exercised offline by tests/kyverno/orca-pod
 pods/exec are tested after merge by tests/kyverno/orca-pods/run-live.sh. This file pins the
 shape that must not drift and the fixtures.
 """
+import ast
 import pathlib
 import unittest
 
@@ -174,6 +175,38 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
         ):
             self.assertNotIn(literal, source, literal)
 
+    def test_reader_accounts_match_their_rbac_and_only_read(self):
+        """INFRA-1886: la lista de la policy y platform/orca-pods-rbac/ son la misma, y los Roles solo leen lo firmado."""
+        readers = variable(self.create, "readerAccounts")
+        expected = {
+            "dgx-messages": ("orca-pods-lectura-dgx-messages", "messages", "dgx-messages"),
+            "k8s-company-crm-pocharlies": ("orca-pods-lectura-company-crm", "company-crm", "company-crm"),
+        }
+        self.assertEqual(ast.literal_eval(readers), {repo: sa for repo, (sa, _, _) in expected.items()})
+        ficheros = {f"platform/orca-pods-rbac/{p.name}" for p in (ROOT / "platform/orca-pods-rbac").iterdir()}
+        kustomization = yaml.safe_load((ROOT / "kustomization.yaml").read_text())["resources"]
+        self.assertEqual(ficheros, {r for r in kustomization if r.startswith("platform/orca-pods-rbac")})
+        docs = [d for f in ficheros for d in yaml.safe_load_all((ROOT / f).read_text())]
+        self.assertEqual(sorted(d["kind"] for d in docs), sorted(["ServiceAccount", "Role", "RoleBinding"] * 2 + ["Role", "RoleBinding"] * 2))
+        read = ["get", "list", "watch"]
+        for sa, namespace, app in expected.values():
+            mine = {(d["kind"], d["metadata"]["namespace"]): d for d in docs if d["metadata"]["name"] == sa}
+            self.assertIs(mine["ServiceAccount", "orca"]["automountServiceAccountToken"], False)
+            for ns in (namespace, "argocd"):
+                binding = mine["RoleBinding", ns]
+                self.assertEqual(binding["subjects"], [{"kind": "ServiceAccount", "name": sa, "namespace": "orca"}])
+                self.assertEqual((binding["roleRef"]["kind"], binding["roleRef"]["name"]), ("Role", sa))
+            self.assertEqual(mine["Role", namespace]["rules"], [
+                {"apiGroups": [""], "resources": ["pods", "services", "endpoints", "events"], "verbs": read},
+                {"apiGroups": [""], "resources": ["pods/log"], "verbs": ["get"]},
+                {"apiGroups": ["apps"], "resources": ["deployments", "replicasets"], "verbs": read},
+                {"apiGroups": ["batch"], "resources": ["jobs"], "verbs": read},
+                {"apiGroups": ["discovery.k8s.io"], "resources": ["endpointslices"], "verbs": read},
+            ])
+            self.assertEqual(mine["Role", "argocd"]["rules"], [
+                {"apiGroups": ["argoproj.io"], "resources": ["applications"], "resourceNames": [app], "verbs": read},
+            ])
+
     def test_update_and_delete_only_touch_workspace_labeled_pods(self):
         upd = self.pols["orca-pods-workspace-update"]
         rule = upd["spec"]["matchConstraints"]["resourceRules"][0]
@@ -242,6 +275,16 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "deny-jira-maker-security",
             "deny-jira-maker-it",
             "allow-jira-cto-extras",
+            "allow-lectura-dgx-messages",
+            "allow-lectura-company-crm",
+            "deny-lectura-otro-repo",
+            "deny-lectura-repo-sin-cuenta",
+            "deny-lectura-auxiliar",
+            "deny-lectura-segundo-contenedor",
+            "deny-lectura-init-orca",
+            "deny-lectura-repo-url-repetido",
+            "deny-lectura-repo-url-otro-contenedor",
+            "deny-lectura-procesos-compartidos",
             "deny-jira-cto-it",
             "deny-jira-cto-secretaria",
             "deny-jira-cto-supervisor",

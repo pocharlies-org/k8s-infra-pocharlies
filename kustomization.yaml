@@ -111,6 +111,8 @@ resources:
   - platform/arc/rbac-manifestguard.yaml
   - platform/arc/rbac-llm-cache-warm.yaml
   - platform/qa-rbac/rbac.yaml
+  - platform/orca-pods-rbac/dgx-messages.yaml
+  - platform/orca-pods-rbac/company-crm.yaml
   - platform/external-secrets/runtime-credentials.yaml
   - platform/onepassword-connect
   - platform/external-secrets/cluster-secret-store-onepassword.yaml
