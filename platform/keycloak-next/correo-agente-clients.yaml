@@ -75,7 +75,7 @@ spec:
             - { name: MAPPER_NAME, value: aud-mcp }
             - { name: HOME, value: /tmp }
           resources:
-            requests: { cpu: 50m, memory: 128Mi }
+            requests: { cpu: 500m, memory: 128Mi }
             limits: { cpu: "2", memory: 512Mi }
           securityContext:
             allowPrivilegeEscalation: false
@@ -155,7 +155,7 @@ spec:
             - { name: MAPPER_NAME, value: aud-mcp }
             - { name: HOME, value: /tmp }
           resources:
-            requests: { cpu: 50m, memory: 128Mi }
+            requests: { cpu: 500m, memory: 128Mi }
             limits: { cpu: "2", memory: 512Mi }
           securityContext:
             allowPrivilegeEscalation: false

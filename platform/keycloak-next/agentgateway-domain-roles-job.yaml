@@ -54,7 +54,7 @@ spec:
               value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian
             - { name: HOME, value: /tmp }
           resources:
-            requests: { cpu: 50m, memory: 128Mi }
+            requests: { cpu: 500m, memory: 128Mi }
             limits: { cpu: "2", memory: 512Mi }
           securityContext:
             allowPrivilegeEscalation: false
