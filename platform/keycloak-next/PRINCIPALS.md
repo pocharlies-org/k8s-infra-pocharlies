@@ -202,6 +202,23 @@ Security copies the Keycloak-generated secret to the 1Password item
 - `type` is `sa` (then `client` is the Keycloak clientId and the username is
   `service-account-<client>`) or `humano` (`client: null`).
 
+## Adding a new person (INFRA-1984)
+
+The Google button signs in users that already exist in the realm and creates
+none: an unknown address gets an error page ("User … does not exist"). A person
+is added before their first login, by one PR:
+
+1. Their entry in this file (table and json block), with a named owner, and
+   their grants in `ROLES.yaml` if they need any role.
+2. The PostSync reconciler of that PR that creates them in the realm — never by
+   hand in the console (SC-4414/SC-5171): `username` and `email` equal to the
+   exact address of their Google account, `emailVerified=true`, `enabled=true`,
+   plus the groups they need. No password and no identity link: the first
+   Google login matches the e-mail and links it.
+
+Measured on 24-12-2026, before the change: 18 human users, all of them listed
+below; 7 carry a Google link and never go through this flow again.
+
 ## The two pending principals of SC-100 / SC-320
 
 SC-320 (alias SC-100, cto-office-mcp) left two of the three principals of

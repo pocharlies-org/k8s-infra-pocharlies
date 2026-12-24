@@ -1170,3 +1170,30 @@ auth-proxy sidecar of each workspace pod. Until then the sidecar gets
 Retirement: run the hook with `MODE=rollback` (deletes the client and its
 service account; the roles stay, owned by their hooks), then drop the entries
 from `ROLES.yaml`, `PRINCIPALS.md` and both allowlists in the same PR.
+
+## 26. Google signs in existing users only, 30 days of events (INFRA-1984)
+
+`google-broker-link-only-job.yaml` (PostSync, sync-wave 24) runs
+`scripts/google-broker-link-only.sh` on the realm `edani`:
+
+- Flow `first broker login auto-link`: `Review Profile` DISABLED (its form let
+  a Google account without a surname type another user's e-mail and be linked
+  to that user), `Detect existing broker user` REQUIRED,
+  `Automatically set existing user` REQUIRED, `Create User If Unique` DISABLED.
+  An unknown Google address gets an error page and creates no user. Adding a
+  person: `PRINCIPALS.md`, "Adding a new person".
+- Event store: sign-ups, identity links and logins (Google ones carry
+  `identity_provider=google`) kept 30 days; admin events (no details) kept 30
+  days, which is where a user created by a reconciler shows up. Read them in the
+  admin console (realm settings, Events) or at `admin/realms/edani/events` and
+  `/admin-events`.
+
+The job log prints the flow before and after (kept one day):
+
+```bash
+kubectl -n keycloak logs job/keycloak-google-broker-link-only
+```
+
+Rollback: git revert plus `manual/google-broker-link-only-rollback-job.yaml`
+(flow back to the two ALTERNATIVE executions, event store off). Emergencies
+only: it reopens user creation. `Review Profile` stays DISABLED.
