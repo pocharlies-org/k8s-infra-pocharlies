@@ -339,6 +339,22 @@ class EstaticosMacSinSsoContract(unittest.TestCase):
                     self.assertEqual(_cadena(ruta),
                                      [("dgx-strip-identity-headers", "traefik-edge")])
 
+    def test_el_borde_publico_sirve_react_vendor_a_dgx_messages(self):
+        """MSG-6: sin el user agent de la app Mac, /static/vendor/react/ del borde
+        público va por la 450 a dgx-messages (el dashboard ya no lo sirve, INFRA-265)."""
+        rutas = _rutas_de(EDGE)
+        for cabeceras in ({}, {"User-Agent": "Mozilla/5.0"}):
+            with self.subTest(cabeceras=cabeceras):
+                ruta = _gana(rutas, "dgx.e-dani.com", IP_PUBLICA, "GET",
+                             "/static/vendor/react/react.production.min.js",
+                             headers=cabeceras)
+                self.assertIsNotNone(ruta)
+                self.assertEqual(ruta.get("priority"), 450)
+                self.assertEqual(_servicio(ruta), {"name": "edge-dgx-messages", "port": 80})
+                self.assertEqual(_cadena(ruta),
+                                 [("dgx-strip-identity-headers", "traefik-edge"),
+                                  ("sso-social", "keycloak")])
+
     def test_las_reglas_455_no_casan_con_otro_host(self):
         for instancia in RUTAS:
             _, _, _, ns = instancia
