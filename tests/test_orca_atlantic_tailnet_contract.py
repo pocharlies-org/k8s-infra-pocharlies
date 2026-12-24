@@ -87,13 +87,7 @@ class OrcaAtlanticNoSePublicaEnInternet(unittest.TestCase):
                 self.assertNotIn(HOST, texto, ruta)
                 self.assertIsNone(re.search(r'"name": "orca-atlantic(-fachada)?"', texto), ruta)
         self.assertGreater(vistos, 0, "el barrido no encontró nada: el glob se rompió")
-
-    def test_el_allowlist_del_borde_no_incluye_el_ns_paseo(self):
-        values = yaml.safe_load((ROOT / "networking/traefik-edge/values.yaml").read_text(encoding="utf-8"))
-        for proveedor in ("kubernetesCRD", "kubernetesIngress"):
-            allowlist = values["providers"][proveedor]["namespaces"]
-            self.assertTrue(allowlist, proveedor)
-            self.assertNotIn("paseo", allowlist, proveedor)
+        # La allowlist del borde (sin el ns paseo) ya la vigila test_cine_lan_route_contract.py.
 
 
 if __name__ == "__main__":
