@@ -26,9 +26,11 @@ spec:
         # allowPrivilegeEscalation to false on ALL containers, breaking rootlesskit.
         vault.hashicorp.com/agent-inject: "false"
     spec:
-      # DGX-852 (14-10-2026, Dani): fijado a dgx3, fuera de gx10-ec3d (dgx2) y nvidia-dgx (dgx1), que llevan el TP=2 del
-      # residente: un build allí le quita la memoria unificada que necesita (en gx10-ec3d el arranque del TP=2 ya va al
-      # límite). Los tres Sparks llevan dedicated=llm:NoSchedule, de ahí la toleración.
+      # INFRA-2002 (24-12-2026, Dani): fijado a gx10-ec3d (rank0 de DeepSeek en llm-ds), fuera de dgx3: allí los picos
+      # de 2-5 GiB de buildkitd bajaban MemAvailable de 500 MiB y llm-mem-guard mataba stt-turbo en bucle (58 reinicios
+      # en 24 h, exit 137). gx10-ec3d es el Spark con más memoria libre (no lleva voz residente). Antes, DGX-852 (14-10):
+      # fijado a dgx3, fuera de gx10-ec3d (dgx2) y nvidia-dgx (dgx1), que llevaban el TP=2 del residente. Los tres
+      # Sparks llevan dedicated=llm:NoSchedule, de ahí la toleración.
       nodeSelector:
         kubernetes.io/arch: arm64
       affinity:
@@ -38,7 +40,7 @@ spec:
               - matchExpressions:
                   - key: kubernetes.io/hostname
                     operator: In
-                    values: ["dgx3"]
+                    values: ["gx10-ec3d"]
       tolerations:
         - key: dedicated
           operator: Equal
@@ -153,7 +155,7 @@ spec:
             name: buildkitd-arm64-config
         - name: cache
           persistentVolumeClaim:
-            claimName: buildkitd-arm64-cache-dgx3
+            claimName: buildkitd-arm64-cache-gx10-ec3d
         - name: harbor-push
           secret:
             secretName: harbor-push
@@ -178,7 +180,8 @@ metadata:
     arch: arm64
 data:
   # INFRA-1503 (21-11): el `maxUsedSpace` poda por tamaño de caché, nunca por espacio
-  # libre del nodo. dgx3 está al ~89 % crónico y su kubelet desaloja por debajo de
+  # libre del nodo. El nodo del builder (dgx3 en 21-11, gx10-ec3d desde INFRA-2002) está
+  # al ~80-89 % y su kubelet desaloja por debajo de
   # ~46 GiB libres (umbral medido 49140993141 B): el build de las 06:35 UTC del 21-11
   # escribió ~50 GiB de capas, el kubelet tumbó 4 pods (DiskPressure) y el GC podó
   # después. `minFreeSpace` pone el suelo por encima de la línea de eviction: al
@@ -196,9 +199,9 @@ data:
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  # local-path: el volumen vive en el disco del nodo, así que cambiar de nodo es un PVC nuevo (el de gx10-ec3d se borra a
+  # local-path: el volumen vive en el disco del nodo, así que cambiar de nodo es un PVC nuevo (el de dgx3 se borra a
   # mano: la app k8s-infra no hace prune). No confundir con buildkitd-arm64-dgx3-cache, el del builder grande apagado.
-  name: buildkitd-arm64-cache-dgx3
+  name: buildkitd-arm64-cache-gx10-ec3d
   namespace: buildkit
   labels:
     app: buildkitd

@@ -7,7 +7,7 @@ los 24 Dockerfiles resolubles del inventario). Las imágenes hijas (INFRA-537..5
 consumen estas bases **por digest**, nunca por tag.
 
 Construcción: buildx dual-builder sobre los buildkitd remotos del namespace
-`buildkit` (`buildkitd-amd64` en atlantic, `buildkitd-arm64` en dgx3), sin QEMU;
+`buildkit` (`buildkitd-amd64` en atlantic, `buildkitd-arm64` en gx10-ec3d), sin QEMU;
 patrón canónico `dgx-infra/.github/workflows/build-bge-embedding.yml`. Cada índice
 OCI lleva manifiestos `linux/amd64` y `linux/arm64` nativos más las attestations
 de buildx. Medido el 2026-11-11 con dgx3 en modo `llm` (`phase: ready`, ventana
