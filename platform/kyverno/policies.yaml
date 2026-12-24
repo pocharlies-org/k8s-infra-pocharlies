@@ -193,6 +193,7 @@ spec:
           - resources:
               kinds: [Pod]
               namespaces: [messages, company-crm]
+      skipBackgroundRequests: true
       validate:
         failureAction: Enforce
         allowExistingViolations: false
@@ -1552,6 +1553,8 @@ metadata:
 spec:
   admission: true
   background: false
+  emitWarning: false
+  validationFailureAction: Audit
   webhookConfiguration:
     failurePolicy: Fail
     matchConditions:
@@ -1565,10 +1568,12 @@ spec:
               kinds: [external-secrets.io/v1/ExternalSecret]
               namespaces: [messages, company-crm]
               operations: [CREATE, UPDATE]
+      skipBackgroundRequests: true
       validate:
         failureAction: Enforce
         allowExistingViolations: false
         cel:
+          generate: false
           variables:
             - name: allowed
               expression: >-
