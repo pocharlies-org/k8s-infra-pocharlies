@@ -39,7 +39,7 @@
     mode: "0600"
   become: true
   no_log: true
-  notify: Restart k3s-agent after registries change
+  notify: Restart k3s-agent
   when:
     - harbor_registries_enabled | default(false) | bool
     - not (registries_write_via_docker | default(false) | bool)
@@ -109,7 +109,7 @@
   no_log: true
   register: registries_docker_write
   changed_when: "'registries-changed' in registries_docker_write.stdout"
-  notify: Restart k3s-agent after registries change
+  notify: Restart k3s-agent
   when:
     - harbor_registries_enabled | default(false) | bool
     - registries_write_via_docker | default(false) | bool
