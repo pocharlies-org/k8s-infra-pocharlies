@@ -15,7 +15,7 @@ automático `prune: false`, `selfHeal: true`):
 | `keycloak-next` | path `platform/keycloak-next` | `main` | Recursos y hooks PostSync de Keycloak (INFRA-1760) |
 | `postgres-shared` | path `databases/postgres-shared` | CNPG | BD compartida (litellm, langfuse, firecrawl, intake…) |
 | `traefik-edge` | multi-source: chart `traefik` 40.2.0 (`traefik.github.io/charts`) + values de este repo | 40.2.0 | DaemonSet hostNetwork en sauvage/ks5 |
-| `traefik-lan` | ídem, chart `traefik` 40.2.0 | 40.2.0 | LAN `192.168.50.240` |
+| `traefik-lan` | ídem, chart `traefik` 40.2.0 | 40.2.0 | LAN `192.168.50.240`; una réplica en `dgx3` (SAI) y otra en `ubuntu` (router de subred de Tailscale) |
 
 ## 2. Dependencias, en ambos sentidos
 

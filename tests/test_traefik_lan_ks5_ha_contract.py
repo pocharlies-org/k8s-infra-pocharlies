@@ -39,12 +39,11 @@ class TraefikLanKs5HaContractTest(unittest.TestCase):
             if document["kind"] == "IPAddressPool"
         }
 
-    def test_traefik_lan_runs_only_on_dgx3_behind_the_ups(self) -> None:
-        self.assertEqual(self.values["deployment"]["replicas"], 1)
-        self.assertEqual(
-            self.values["nodeSelector"],
-            {"kubernetes.io/hostname": "dgx3"},
-        )
+    def test_traefik_lan_runs_on_the_ups_node_and_the_tailscale_router(self) -> None:
+        # INFRA-2007: externalTrafficPolicy Local drops the VIP on a node without a
+        # local pod, and ubuntu is the Tailscale subnet router.
+        self.assertEqual(self.values["deployment"]["replicas"], 2)
+        self.assertNotIn("nodeSelector", self.values)
         self.assertEqual(
             self.values["priorityClassName"], "system-node-critical"
         )
@@ -87,13 +86,26 @@ class TraefikLanKs5HaContractTest(unittest.TestCase):
                                     {
                                         "key": "kubernetes.io/hostname",
                                         "operator": "In",
-                                        "values": ["dgx3"],
+                                        "values": ["dgx3", "ubuntu"],
                                     }
                                 ]
                             }
                         ]
                     }
-                }
+                },
+                "podAntiAffinity": {
+                    "requiredDuringSchedulingIgnoredDuringExecution": [
+                        {
+                            "topologyKey": "kubernetes.io/hostname",
+                            "labelSelector": {
+                                "matchLabels": {
+                                    "app.kubernetes.io/name": "traefik",
+                                    "app.kubernetes.io/instance": "traefik-lan-traefik-lan",
+                                }
+                            },
+                        }
+                    ]
+                },
             },
         )
         self.assertEqual(self.values["topologySpreadConstraints"], [])
