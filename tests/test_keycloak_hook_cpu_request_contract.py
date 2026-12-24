@@ -28,6 +28,18 @@ class HookCpuRequestTest(unittest.TestCase):
             millis = int(cpu.group(1).removesuffix("m"))
             self.assertGreaterEqual(millis, 500 if name == "keycloak-agentgateway-domain-roles" else 300, name)
 
+    @unittest.skipUnless(shutil.which("kubectl"), "kubectl is not installed")
+    def test_no_job_requests_more_cpu_than_its_limit(self):
+        # The API server rejects such a Job and the whole sync fails on it.
+        rendered = subprocess.run(["kubectl", "kustomize", str(BASE)], check=True, text=True, capture_output=True).stdout
+        for job in re.split(r"(?m)^---\n", rendered):
+            if not re.search(r"(?m)^kind: Job$", job):
+                continue
+            limit, request = (re.search(kind + r":\n\s+cpu: \"?(\w+)", job) for kind in ("limits", "requests"))
+            if limit and request:
+                millis = [int(v[:-1]) if v.endswith("m") else int(v) * 1000 for v in (request.group(1), limit.group(1))]
+                self.assertLessEqual(millis[0], millis[1], re.search(r"(?m)^  name: (\S+)", job).group(1))
+
 
 if __name__ == "__main__":
     unittest.main()
