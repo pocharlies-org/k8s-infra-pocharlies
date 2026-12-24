@@ -153,15 +153,20 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
         self.assertIn("REPO_URL", variable(self.create, "repoUrl"))
         self.assertIn("orca-pods/copia-de", variable(self.create, "aux"))
 
-        # INFRA-1916: la única excepción escrita en la policy: maker lleva además qa y architect.
-        extra = variable(self.create, "jiraExtraSecrets")
-        for needle in ("variables.jiraCuenta != 'maker'", "'qa='", "'architect='", "variables.jiraEntries"):
-            self.assertIn(needle, extra, needle)
+        # INFRA-1916 e INFRA-1886: las únicas excepciones escritas en la policy.
+        self.assertEqual(
+            " ".join(variable(self.create, "jiraExtraAccounts").split()),
+            "variables.jiraCuenta == 'maker' ? ['architect', 'qa'] : "
+            "variables.jiraCuenta == 'cto' ? ['architect', 'maker', 'pm', 'qa', 'security'] : []",
+        )
+        self.assertIn("variables.jiraEntries", variable(self.create, "jiraExtraSecrets"))
 
         source = POLICY_FILE.read_text()
         for literal in (
-            "'cto'",
+            "'it'",
+            "'secretaria'",
             "'supervisor'",
+            "'tech-lead'",
             "'orca-atlantic-pods-git'",
             "'orca-ws-litellm-messages'",
             "'orca-atlantic-turno'",
@@ -236,6 +241,11 @@ class TestOrcaPodsAdmissionPolicyContract(unittest.TestCase):
             "allow-jira-maker-qa-architect",
             "deny-jira-maker-security",
             "deny-jira-maker-it",
+            "allow-jira-cto-extras",
+            "deny-jira-cto-it",
+            "deny-jira-cto-secretaria",
+            "deny-jira-cto-supervisor",
+            "deny-jira-cto-tech-lead",
             "deny-jira-qa-architect",
             "deny-jira-env",
             "deny-jira-envfrom",

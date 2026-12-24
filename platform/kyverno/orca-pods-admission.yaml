@@ -156,13 +156,18 @@ spec:
       expression: >-
         size(variables.jiraMatch) == 1 ?
           variables.jiraMatch[0].substring(variables.jiraCuenta.size() + 1) : ''
-    # INFRA-1916 (dictamen de security): solo el pod de cuenta maker monta además las cuentas qa y
-    # architect (su sesión lanza esos dictámenes). Van escritas aquí; sus Secrets salen de jira-secrets.
+    # Cuentas que un pod monta además de la suya, porque su sesión lanza esos roles (dictámenes de security): el de cuenta
+    # maker, qa y architect (INFRA-1916); el de cuenta cto, el chat de Dani, architect, maker, pm, qa y security (INFRA-1886).
+    # Van escritas aquí; sus Secrets salen de jira-secrets.
+    - name: jiraExtraAccounts
+      expression: >-
+        variables.jiraCuenta == 'maker' ? ['architect', 'qa'] :
+          variables.jiraCuenta == 'cto' ? ['architect', 'maker', 'pm', 'qa', 'security'] : []
     - name: jiraExtraSecrets
       expression: >-
-        variables.jiraSecret == '' || variables.jiraCuenta != 'maker' ? [] :
-          variables.jiraEntries.filter(e, e.startsWith('qa=') || e.startsWith('architect=')).map(e,
-            e.substring(e.startsWith('qa=') ? 3 : 10))
+        variables.jiraSecret == '' ? [] :
+          variables.jiraEntries.filter(e, e.split('=')[0] in variables.jiraExtraAccounts).map(e,
+            e.substring(e.indexOf('=') + 1))
     - name: workspaceSecrets
       expression: >-
         variables.admissionReady ?
@@ -194,8 +199,7 @@ spec:
             variables.admissionData['git-write-secret-prefix'] + variables.repo : '')
     # Los auxiliares de estado_pod_manifest solo pueden montar los Secrets de aux-secrets.
     # El resto de pods: los de instancia (workspace-secrets), los de git de su repo, los fijos
-    # de su repo (project-secrets) y el de la cuenta Jira del pod (jira-secrets; el maker, además,
-    # los de qa y architect). Cualquier
+    # de su repo (project-secrets), el de la cuenta Jira del pod (jira-secrets) y los de jiraExtraAccounts. Cualquier
     # otro nombre, incluido orca-atlantic-pods-* que no salga de aquí, se deniega.
     - name: allowedSecrets
       expression: >-

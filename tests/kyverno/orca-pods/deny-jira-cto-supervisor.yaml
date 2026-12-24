@@ -1,0 +1,25 @@
+# user: system:serviceaccount:paseo:orca-atlantic
+# INFRA-1886: el pod cto no monta supervisor.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: orca-k8s-deny-jira-cto-supervisor
+  namespace: orca
+  annotations:
+    orca-pods/jira-role: "cto"
+    orca-pods/jira-cuenta: "cto"
+  labels:
+    app.kubernetes.io/name: orca-pods-workspace
+spec:
+  serviceAccountName: orca-atlantic-pods-workspace
+  automountServiceAccountToken: false
+  securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+  containers:
+    - name: orca
+      image: ejemplo/orca:v1
+      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+  volumes:
+    - name: jira-cred-cto
+      secret: {secretName: orca-atlantic-pods-jira-cto, defaultMode: 0400}
+    - name: jira-cred-supervisor
+      secret: {secretName: orca-atlantic-pods-jira-supervisor, defaultMode: 0400}
