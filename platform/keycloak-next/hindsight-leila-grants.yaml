@@ -40,7 +40,7 @@ spec:
             - {name: KC_CLIENT_ID_FILE, value: /credentials/client_id}
             - {name: KC_CLIENT_SECRET_FILE, value: /credentials/client_secret}
           resources:
-            requests: {cpu: 500m, memory: 64Mi}
+            requests: {cpu: 20m, memory: 64Mi}
             limits: {cpu: 200m, memory: 128Mi}
           securityContext:
             allowPrivilegeEscalation: false

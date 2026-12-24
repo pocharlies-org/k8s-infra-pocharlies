@@ -119,6 +119,7 @@ jobs:
             tests/test_dgx_cine_preflight_contract.py \
             tests/test_agentgateway_token_smoke_contract.py \
             tests/test_pagos_hermes_reader_contract.py \
+            tests/test_keycloak_hook_cpu_request_contract.py \
             tests/test_google_broker_link_only_contract.py \
             tests/test_arc_manifestguard_rbac_contract.py \
             tests/test_mac_worker_agent_apaga.py
