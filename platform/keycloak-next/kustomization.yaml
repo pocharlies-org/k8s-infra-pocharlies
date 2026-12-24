@@ -34,6 +34,9 @@ resources:
   - orca-pods-test-agentgateway-client.yaml
   - orca-atlantic-pods-agentgateway-client.yaml
   - agentgateway-mcp-token-ttl-job.yaml
+  # INFRA-1984: el boton de Google de edani solo deja entrar a usuarios que
+  # ya existen, y el realm guarda 30 dias de altas y entradas.
+  - google-broker-link-only-job.yaml
   - admin-keycloack-impersonation-grant-job.yaml
   - agentgateway-write-grant-daniel-job.yaml
   - photos-confirm-delete-grant-daniel-job.yaml
@@ -193,6 +196,13 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: orca-atlantic-pods-agentgateway-client
+  - name: keycloak-google-broker-link-only
+    files:
+      - google-broker-link-only.sh=scripts/google-broker-link-only.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+    options:
+      labels:
+        app.kubernetes.io/component: google-broker-link-only
   - name: keycloak-agentgateway-mcp-token-ttl
     files:
       - agentgateway-mcp-token-ttl.sh=scripts/agentgateway-mcp-token-ttl.sh
