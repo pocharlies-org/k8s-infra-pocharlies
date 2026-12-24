@@ -15,6 +15,11 @@ class HookCpuRequestTest(unittest.TestCase):
         self.assertIn("annotationSelector: argocd.argoproj.io/hook=PostSync", text)
         self.assertRegex(text, r"requests/cpu\n\s+value: 300m")
 
+    def test_the_manual_google_rollback_requests_half_a_cpu(self):
+        # Applied by hand in an emergency, outside the kustomize patches.
+        job = (BASE / "manual" / "google-broker-link-only-rollback-job.yaml").read_text()
+        self.assertIn("requests: { cpu: 500m,", job)
+
     @unittest.skipUnless(shutil.which("kubectl"), "kubectl is not installed")
     def test_kcadm_hooks_request_at_least_300m_and_domain_roles_500m(self):
         rendered = subprocess.run(["kubectl", "kustomize", str(BASE)], check=True, text=True, capture_output=True).stdout
