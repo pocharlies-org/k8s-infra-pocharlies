@@ -6,6 +6,11 @@ umask 077
 # INFRA-1984: the Google button of the edani realm signs in existing users only.
 #
 # Owns, and nothing else:
+#   0. "Review Profile" DISABLED in that flow, in ensure AND rollback. It shows
+#      a form with an editable e-mail when the Google account lacks a required
+#      field (the surname is optional at Google), and the steps below would link
+#      whatever address is typed: a takeover of any user whose e-mail is known.
+#      Never put it back while "Automatically set existing user" is in the flow.
 #   1. In the flow "first broker login auto-link" (the Google IdP's first
 #      broker login), the user-resolution sub-flow:
 #        Detect Existing Broker User   REQUIRED   (added by this hook)
@@ -37,6 +42,7 @@ FLOW="first%20broker%20login%20auto-link"
 SUBFLOW="${FLOW}%20User%20creation%20or%20linking"
 CREATE=idp-create-user-if-unique
 DETECT=idp-detect-existing-broker-user
+REVIEW=idp-review-profile
 LINK=idp-auto-link
 RETENTION_SECONDS=2592000
 EVENT_TYPES='["LOGIN","LOGIN_ERROR","REGISTER","REGISTER_ERROR","IDENTITY_PROVIDER_FIRST_LOGIN","IDENTITY_PROVIDER_FIRST_LOGIN_ERROR","IDENTITY_PROVIDER_LOGIN_ERROR","FEDERATED_IDENTITY_LINK","FEDERATED_IDENTITY_LINK_ERROR"]'
@@ -91,10 +97,15 @@ login_admin
 
 [ "$(kget "identity-provider/instances/${IDP}" --fields firstBrokerLoginFlowAlias --format csv --noquotes)" = "${FLOW_ALIAS}" ] || \
   fail "identity provider ${IDP} does not use the flow ${FLOW_ALIAS}"
+[ "$(count "${REVIEW}")" = "1" ] || fail "expected exactly one ${REVIEW} in ${FLOW_ALIAS}"
 [ "$(count "${CREATE}")" = "1" ] || fail "expected exactly one ${CREATE} in ${FLOW_ALIAS}"
 [ "$(count "${LINK}")" = "1" ] || fail "expected exactly one ${LINK} in ${FLOW_ALIAS}"
 
 show_flow before
+
+# First write of the flow, in both modes (see 0 above).
+set_requirement "${REVIEW}" DISABLED
+expect "${REVIEW}" DISABLED
 
 if [ "${MODE}" = "rollback" ]; then
   if [ "$(count "${DETECT}")" != "0" ]; then
@@ -106,11 +117,11 @@ if [ "${MODE}" = "rollback" ]; then
   set_requirement "${CREATE}" ALTERNATIVE
   show_flow after
   events -s eventsEnabled=false -s adminEventsEnabled=false
-  printf 'rollback done: %s creates users again, event store off\n' "${IDP}"
+  printf 'rollback done: %s creates users again, event store off, Review Profile stays disabled\n' "${IDP}"
   exit 0
 fi
 
-# The event store goes first: a failure in the flow below still leaves a trace.
+# The event store goes before the steps below: a failure there still leaves a trace.
 events -s eventsEnabled=true -s "eventsExpiration=${RETENTION_SECONDS}" \
   -s "enabledEventTypes=${EVENT_TYPES}" \
   -s adminEventsEnabled=true -s adminEventsDetailsEnabled=false

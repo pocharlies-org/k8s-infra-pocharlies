@@ -1176,7 +1176,9 @@ from `ROLES.yaml`, `PRINCIPALS.md` and both allowlists in the same PR.
 `google-broker-link-only-job.yaml` (PostSync, sync-wave 24) runs
 `scripts/google-broker-link-only.sh` on the realm `edani`:
 
-- Flow `first broker login auto-link`: `Detect existing broker user` REQUIRED,
+- Flow `first broker login auto-link`: `Review Profile` DISABLED (its form let
+  a Google account without a surname type another user's e-mail and be linked
+  to that user), `Detect existing broker user` REQUIRED,
   `Automatically set existing user` REQUIRED, `Create User If Unique` DISABLED.
   An unknown Google address gets an error page and creates no user. Adding a
   person: `PRINCIPALS.md`, "Adding a new person".
@@ -1193,4 +1195,5 @@ kubectl -n keycloak logs job/keycloak-google-broker-link-only
 ```
 
 Rollback: git revert plus `manual/google-broker-link-only-rollback-job.yaml`
-(flow back to the two ALTERNATIVE executions, event store off).
+(flow back to the two ALTERNATIVE executions, event store off). Emergencies
+only: it reopens user creation. `Review Profile` stays DISABLED.

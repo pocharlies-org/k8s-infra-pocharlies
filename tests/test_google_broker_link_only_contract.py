@@ -16,6 +16,7 @@ FLOW = "first broker login auto-link"
 CREATE = "idp-create-user-if-unique"
 DETECT = "idp-detect-existing-broker-user"
 LINK = "idp-auto-link"
+REVIEW = "idp-review-profile"
 
 FAKE_KCADM = """#!/usr/bin/env python3
 import json, os, sys
@@ -56,6 +57,7 @@ def live_state():
     return {
         "idp_flow": FLOW,
         "executions": [
+            {"id": "r", "providerId": REVIEW, "requirement": "REQUIRED", "priority": -1},
             {"id": "c", "providerId": CREATE, "requirement": "ALTERNATIVE", "priority": 0},
             {"id": "l", "providerId": LINK, "requirement": "ALTERNATIVE", "priority": 10},
         ],
@@ -85,9 +87,9 @@ class GoogleBrokerLinkOnlyTest(unittest.TestCase):
     def test_ensure_stops_creating_users_and_keeps_thirty_days(self):
         result, state = run(live_state())
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(requirements(state), {CREATE: "DISABLED", DETECT: "REQUIRED", LINK: "REQUIRED"})
-        # Detect is REQUIRED before anything else moves: no window that creates users.
-        self.assertEqual(state["writes"][:2], ["add " + DETECT, DETECT + " REQUIRED"])
+        self.assertEqual(requirements(state), {REVIEW: "DISABLED", CREATE: "DISABLED", DETECT: "REQUIRED", LINK: "REQUIRED"})
+        # The editable form closes first; then detect, before anything can create users.
+        self.assertEqual(state["writes"][:3], [REVIEW + " DISABLED", "add " + DETECT, DETECT + " REQUIRED"])
         self.assertEqual(state["settings"]["eventsEnabled"], "true")
         self.assertEqual(state["settings"]["eventsExpiration"], "2592000")
         self.assertEqual(state["settings"]["attributes.adminEventsExpiration"], "2592000")
@@ -105,7 +107,9 @@ class GoogleBrokerLinkOnlyTest(unittest.TestCase):
         _, state = run(live_state())
         result, state = run(state, mode="rollback")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(state["executions"], live_state()["executions"])
+        expected = live_state()["executions"]
+        expected[0]["requirement"] = "DISABLED"  # the takeover form never comes back
+        self.assertEqual(state["executions"], expected)
         self.assertEqual(state["settings"]["eventsEnabled"], "false")
 
     def test_fails_closed_without_writing_when_the_idp_uses_another_flow(self):

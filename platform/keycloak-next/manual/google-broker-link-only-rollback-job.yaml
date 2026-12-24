@@ -1,6 +1,9 @@
 # Emergency rollback, deliberately excluded from kustomization.yaml. Puts the
 # flow back ("Create User If Unique" and "Automatically set existing user"
-# ALTERNATIVE, no detect step) and turns the event store off. Run it together
+# ALTERNATIVE, no detect step) and turns the event store off. It reopens user
+# creation, so it is for emergencies only. "Review Profile" stays DISABLED on
+# purpose: with it, a Google account without a surname can type someone else's
+# e-mail and be linked to that user (INFRA-1984). Run it together
 # with the git revert of INFRA-1984, or the next PostSync re-applies the target.
 # The script ConfigMap leaves with the revert only if ArgoCD prunes it: apply
 # this Job before that sync, or from the commit that still ships it.
