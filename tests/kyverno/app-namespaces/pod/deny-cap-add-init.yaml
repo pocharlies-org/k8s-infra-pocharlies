@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: Pod
+metadata: {name: deny-cap-add-init, namespace: company-crm}
+spec:
+  initContainers: [{name: i, image: x:1, securityContext: {capabilities: {add: [SYS_ADMIN]}}}]
+  containers: [{name: c, image: x:1}]

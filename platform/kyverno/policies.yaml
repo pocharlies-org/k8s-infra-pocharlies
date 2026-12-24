@@ -198,7 +198,8 @@ spec:
         allowExistingViolations: false
         message: >-
           INFRA-1982: en messages y company-crm no se admiten contenedores
-          privilegiados, volúmenes hostPath ni hostNetwork, hostPID o hostIPC.
+          privilegiados, capabilities.add, volúmenes hostPath ni
+          hostNetwork, hostPID o hostIPC.
         pattern:
           spec:
             =(hostNetwork): false
@@ -209,9 +210,13 @@ spec:
             containers:
               - =(securityContext):
                   =(privileged): false
+                  =(capabilities):
+                    X(add): "null"
             =(initContainers):
               - =(securityContext):
                   =(privileged): false
+                  =(capabilities):
+                    X(add): "null"
 ---
 # POLICY 5: Label Kubernetes Services by infrastructure tier
 # Used by observability dashboards via kube-state-metrics' kube_service_labels.
