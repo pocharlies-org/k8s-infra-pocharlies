@@ -1,0 +1,18 @@
+---
+# INFRA-2000. k3s merges this directory on top of its own 00-k3s-defaults.conf.
+- name: Create the kubelet drop-in directory
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Write the singleProcessOOMKill drop-in
+  ansible.builtin.copy:
+    src: 10-single-process-oom-kill.conf
+    dest: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-single-process-oom-kill.conf
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart k3s-agent

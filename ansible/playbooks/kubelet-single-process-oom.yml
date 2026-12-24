@@ -1,0 +1,34 @@
+---
+# INFRA-2000: singleProcessOOMKill on the kubelet of the two nodes that run Orca,
+# ubuntu and atlantic. Merging applies nothing. One node per run, ubuntu by
+# default; it restarts k3s-agent (containers keep running, KillMode=process).
+#
+#   cd ansible
+#   ansible-playbook -i inventory/ks5-tailscale.ini playbooks/kubelet-single-process-oom.yml --check --diff
+#   ansible-playbook -i inventory/ks5-tailscale.ini playbooks/kubelet-single-process-oom.yml
+#
+# atlantic is a separate, manual step: Dani's Orca lives there, so it runs only in
+# an Orca restart window that Dani gives:
+#
+#   ansible-playbook -i inventory/ks5-tailscale.ini playbooks/kubelet-single-process-oom.yml -e node=atlantic
+- name: Enable singleProcessOOMKill on one agent node
+  hosts: "{{ node | default('ubuntu') }}"
+  become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Write the kubelet drop-in
+      ansible.builtin.include_role:
+        name: k3s_worker
+        tasks_from: kubelet_dropins
+
+    - name: Restart k3s-agent now if the drop-in changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for the node to be Ready
+      ansible.builtin.command: kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=300s
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      when: not ansible_check_mode

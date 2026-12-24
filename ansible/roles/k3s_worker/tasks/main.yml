@@ -43,6 +43,10 @@
     mode: "0600"
   no_log: true
 
+- name: Write kubelet drop-ins
+  ansible.builtin.include_tasks: kubelet_dropins.yml
+  when: k3s_single_process_oom_kill | default(false)
+
 - name: Install k3s agent
   ansible.builtin.shell:
     cmd: |
