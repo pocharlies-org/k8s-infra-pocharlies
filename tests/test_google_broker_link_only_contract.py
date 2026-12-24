@@ -26,7 +26,16 @@ state = json.load(open(path))
 verb, url, *args = sys.argv[1:]
 opt = lambda name: args[args.index(name) + 1] if name in args else None
 if verb == "get" and url == "identity-provider/instances/google":
-    print(state["idp_flow"])
+    if "--fields" in args:
+        print(state["idp_flow"])
+    else:
+        print(json.dumps({"config": state["idp_config"]}, indent=2))
+elif verb == "update" and url == "identity-provider/instances/google":
+    for i, arg in enumerate(args):
+        if arg == "-s":
+            key, value = args[i + 1].split("=", 1)
+            state["idp_config"][key.removeprefix("config.")] = value
+    state["writes"].append("idp")
 elif verb == "get" and url.endswith("/executions"):
     for row in sorted(state["executions"], key=lambda r: r["priority"]):
         print(",".join(str(row.get(f, "")) for f in opt("--fields").split(",")))
@@ -56,6 +65,7 @@ def live_state():
     """The flow as read from the live realm on 24-12-2026 (the parts it owns)."""
     return {
         "idp_flow": FLOW,
+        "idp_config": {"syncMode": "IMPORT"},
         "executions": [
             {"id": "r", "providerId": REVIEW, "requirement": "REQUIRED", "priority": -1},
             {"id": "c", "providerId": CREATE, "requirement": "ALTERNATIVE", "priority": 0},
@@ -88,8 +98,10 @@ class GoogleBrokerLinkOnlyTest(unittest.TestCase):
         result, state = run(live_state())
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(requirements(state), {REVIEW: "DISABLED", CREATE: "DISABLED", DETECT: "REQUIRED", LINK: "REQUIRED"})
+        self.assertEqual(state["idp_config"], {"syncMode": "IMPORT", "filteredByClaim": "true",
+                                               "claimFilterName": "email_verified", "claimFilterValue": "true"})
         # The editable form closes first; then detect, before anything can create users.
-        self.assertEqual(state["writes"][:3], [REVIEW + " DISABLED", "add " + DETECT, DETECT + " REQUIRED"])
+        self.assertEqual(state["writes"][:4], [REVIEW + " DISABLED", "idp", "add " + DETECT, DETECT + " REQUIRED"])
         self.assertEqual(state["settings"]["eventsEnabled"], "true")
         self.assertEqual(state["settings"]["eventsExpiration"], "2592000")
         self.assertEqual(state["settings"]["attributes.adminEventsExpiration"], "2592000")
@@ -101,7 +113,7 @@ class GoogleBrokerLinkOnlyTest(unittest.TestCase):
         state["writes"] = []
         result, state = run(state)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(state["writes"], [])
+        self.assertEqual(state["writes"], ["idp"])  # same values again, nothing on the flow
 
     def test_rollback_restores_the_read_flow(self):
         _, state = run(live_state())
@@ -111,6 +123,7 @@ class GoogleBrokerLinkOnlyTest(unittest.TestCase):
         expected[0]["requirement"] = "DISABLED"  # the takeover form never comes back
         self.assertEqual(state["executions"], expected)
         self.assertEqual(state["settings"]["eventsEnabled"], "false")
+        self.assertEqual(state["idp_config"]["filteredByClaim"], "false")
 
     def test_fails_closed_without_writing_when_the_idp_uses_another_flow(self):
         state = live_state()

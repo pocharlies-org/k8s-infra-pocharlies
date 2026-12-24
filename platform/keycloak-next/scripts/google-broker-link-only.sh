@@ -11,7 +11,9 @@ umask 077
 #      field (the surname is optional at Google), and the steps below would link
 #      whatever address is typed: a takeover of any user whose e-mail is known.
 #      Never put it back while "Automatically set existing user" is in the flow.
-#   1. In the flow "first broker login auto-link" (the Google IdP's first
+#   1. The Google IdP accepts only tokens with email_verified=true, like the
+#      per-web realms (platform/keycloak-sso): the link below trusts the e-mail.
+#   2. In the flow "first broker login auto-link" (the Google IdP's first
 #      broker login), the user-resolution sub-flow:
 #        Detect Existing Broker User   REQUIRED   (added by this hook)
 #        Automatically set existing user REQUIRED
@@ -21,7 +23,7 @@ umask 077
 #      not-yet-linked existing user would be locked out. "Detect Existing Broker
 #      User" takes that half and answers an unknown e-mail with an error page.
 #      Already linked users never enter this flow.
-#   2. The realm event store: sign-ups, links and Google logins kept 30 days,
+#   3. The realm event store: sign-ups, links and Google logins kept 30 days,
 #      plus admin events (without details), which is where a user created by
 #      an administrator shows up.
 #
@@ -116,10 +118,19 @@ if [ "${MODE}" = "rollback" ]; then
   set_requirement "${LINK}" ALTERNATIVE
   set_requirement "${CREATE}" ALTERNATIVE
   show_flow after
+  "${KCADM}" update "identity-provider/instances/${IDP}" --config "${ADMIN_CONFIG}" -r "${REALM}" \
+    -s config.filteredByClaim=false >/dev/null || fail "failed to drop the email_verified filter"
   events -s eventsEnabled=false -s adminEventsEnabled=false
-  printf 'rollback done: %s creates users again, event store off, Review Profile stays disabled\n' "${IDP}"
+  printf 'rollback done: %s creates users again, email_verified filter and event store off, Review Profile stays disabled\n' "${IDP}"
   exit 0
 fi
+
+"${KCADM}" update "identity-provider/instances/${IDP}" --config "${ADMIN_CONFIG}" -r "${REALM}" \
+  -s config.filteredByClaim=true -s config.claimFilterName=email_verified -s config.claimFilterValue=true >/dev/null || \
+  fail "failed to require email_verified on ${IDP}"
+[ "$(kget "identity-provider/instances/${IDP}" | \
+  grep -cE '"(filteredByClaim|claimFilterValue)" *: *"true"|"claimFilterName" *: *"email_verified"')" = "3" ] || \
+  fail "${IDP} does not require email_verified after the write"
 
 # The event store goes before the steps below: a failure there still leaves a trace.
 events -s eventsEnabled=true -s "eventsExpiration=${RETENTION_SECONDS}" \
