@@ -1,0 +1,7 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: allow-messages-sdk-form, namespace: messages}
+spec:
+  secretStoreRef: {name: onepassword, kind: ClusterSecretStore}
+  target: {name: t}
+  data: [{secretKey: a, remoteRef: {key: whatsapp-mcp/SEND_TOKEN}}]

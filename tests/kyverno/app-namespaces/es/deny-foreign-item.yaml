@@ -1,0 +1,7 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: deny-foreign-item, namespace: messages}
+spec:
+  secretStoreRef: {name: onepassword-connect, kind: ClusterSecretStore}
+  target: {name: t}
+  data: [{secretKey: a, remoteRef: {key: company-crm, property: DB_PASSWORD}}]

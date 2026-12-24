@@ -1,0 +1,7 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: deny-namespaced-store, namespace: messages}
+spec:
+  secretStoreRef: {name: onepassword-connect, kind: SecretStore}
+  target: {name: t}
+  data: [{secretKey: a, remoteRef: {key: whatsapp-mcp, property: DB_USER}}]

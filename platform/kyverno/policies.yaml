@@ -174,6 +174,9 @@ spec:
                       - longhorn-system
                       - gpu-operator
                       - nvidia-gpu-operator
+                      # INFRA-1982: los cubre no-host-access, en Enforce.
+                      - messages
+                      - company-crm
       validate:
         allowExistingViolations: true
         message: "Privileged containers are not allowed."
@@ -182,6 +185,38 @@ spec:
             containers:
               - =(securityContext):
                   =(privileged): false
+    # INFRA-1982: quien escribe en el tronco de dgx-messages o del CRM despliega
+    # en su namespace; aquí el pod privilegiado o con acceso al nodo se rechaza.
+    - name: no-host-access
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+              namespaces: [messages, company-crm]
+      validate:
+        failureAction: Enforce
+        allowExistingViolations: false
+        message: >-
+          INFRA-1982: en messages y company-crm no se admiten contenedores
+          privilegiados, capabilities.add, volúmenes hostPath ni
+          hostNetwork, hostPID o hostIPC.
+        pattern:
+          spec:
+            =(hostNetwork): false
+            =(hostPID): false
+            =(hostIPC): false
+            =(volumes):
+              - X(hostPath): "null"
+            containers:
+              - =(securityContext):
+                  =(privileged): false
+                  =(capabilities):
+                    X(add): "null"
+            =(initContainers):
+              - =(securityContext):
+                  =(privileged): false
+                  =(capabilities):
+                    X(add): "null"
 ---
 # POLICY 5: Label Kubernetes Services by infrastructure tier
 # Used by observability dashboards via kube-state-metrics' kube_service_labels.
@@ -1492,3 +1527,75 @@ spec:
               - key: "{{ request.userInfo.username }}"
                 operator: NotEquals
                 value: system:serviceaccount:control-nexus:dgx-dashboard
+---
+# POLICY 15 (INFRA-1982): los ExternalSecret de messages y company-crm solo
+# piden lo que piden hoy.
+#
+# Quien escribe en el tronco de dgx-messages o del CRM despliega ExternalSecrets
+# en su namespace, y los stores de 1Password entregan cualquier item del vault.
+# Se admite la lista exacta de claves de cada uno, por los dos stores que usan
+# (POLICY 7 reescribe `onepassword` a `onepassword-connect` antes de validar; la
+# forma antigua se admite también para cuando Kyverno no la reescriba) y nada de
+# dataFrom (find, extract, sourceRef) ni de data[].sourceRef. Un secreto nuevo
+# entra aquí por PR con firma de security.
+#
+# failurePolicy Fail con matchConditions: el webhook propio solo recibe estos dos
+# namespaces, así que con Kyverno caído no se bloquea el resto del clúster.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: externalsecret-app-namespaces-allowlist
+  annotations:
+    policies.kyverno.io/title: ExternalSecrets de messages y company-crm limitados a sus claves
+    policies.kyverno.io/category: Security
+    policies.kyverno.io/severity: high
+spec:
+  admission: true
+  background: false
+  webhookConfiguration:
+    failurePolicy: Fail
+    matchConditions:
+      - name: app-namespaces
+        expression: "request.namespace in ['messages', 'company-crm']"
+  rules:
+    - name: only-known-keys
+      match:
+        any:
+          - resources:
+              kinds: [external-secrets.io/v1/ExternalSecret]
+              namespaces: [messages, company-crm]
+              operations: [CREATE, UPDATE]
+      validate:
+        failureAction: Enforce
+        allowExistingViolations: false
+        cel:
+          variables:
+            - name: allowed
+              expression: >-
+                object.metadata.namespace == 'messages' ? [
+                  'whatsapp-mcp/DB_USER', 'whatsapp-mcp/DB_PASSWORD',
+                  'whatsapp-mcp/CONNECTOR_SHARED_SECRET', 'whatsapp-mcp/SEND_TOKEN',
+                  'whatsapp-mcp/WHATSAPP_WEBHOOK_SECRET', 'litellm/SOCIALMEDIA_KEY',
+                  'ovh-object-storage-s3/access_key', 'ovh-object-storage-s3/secret_key',
+                  'infra-harbor-k8s-runtime-pull/dockerconfigjson'
+                ] : [
+                  'company-crm/DB_USER', 'company-crm/DB_PASSWORD',
+                  'infra-harbor-k8s-runtime-pull/dockerconfigjson'
+                ]
+            - name: connect
+              expression: "object.spec.secretStoreRef.name == 'onepassword-connect'"
+          expressions:
+            - expression: >-
+                object.spec.secretStoreRef.kind == 'ClusterSecretStore' &&
+                object.spec.secretStoreRef.name in ['onepassword', 'onepassword-connect']
+              message: "INFRA-1982: solo los ClusterSecretStore onepassword y onepassword-connect."
+            - expression: "!has(object.spec.dataFrom) || size(object.spec.dataFrom) == 0"
+              message: "INFRA-1982: sin dataFrom (find, extract ni sourceRef); cada clave va en data."
+            - expression: >-
+                !has(object.spec.data) || object.spec.data.all(d, !has(d.sourceRef) &&
+                (variables.connect
+                  ? has(d.remoteRef.property) && (d.remoteRef.key + '/' + d.remoteRef.property) in variables.allowed
+                  : !has(d.remoteRef.property) && d.remoteRef.key in variables.allowed))
+              message: >-
+                INFRA-1982: clave fuera de la lista de este namespace, o data[].sourceRef. Una clave
+                nueva se añade a externalsecret-app-namespaces-allowlist en k8s-infra-pocharlies.

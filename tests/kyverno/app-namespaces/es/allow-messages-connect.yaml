@@ -1,0 +1,7 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: allow-messages-connect, namespace: messages}
+spec:
+  secretStoreRef: {name: onepassword-connect, kind: ClusterSecretStore}
+  target: {name: t}
+  data: [{secretKey: a, remoteRef: {key: whatsapp-mcp, property: DB_USER}}, {secretKey: b, remoteRef: {key: ovh-object-storage-s3, property: secret_key}}, {secretKey: c, remoteRef: {key: litellm, property: SOCIALMEDIA_KEY}}]

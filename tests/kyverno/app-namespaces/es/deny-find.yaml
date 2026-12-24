@@ -1,0 +1,7 @@
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: deny-find, namespace: messages}
+spec:
+  secretStoreRef: {name: onepassword-connect, kind: ClusterSecretStore}
+  target: {name: t}
+  dataFrom: [{find: {name: {regexp: ".*"}}}]

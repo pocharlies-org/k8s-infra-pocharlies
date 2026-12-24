@@ -1,0 +1,8 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Values
+metadata: {name: values}
+namespaceSelector:
+  - name: messages
+    labels: {kubernetes.io/metadata.name: messages}
+  - name: company-crm
+    labels: {kubernetes.io/metadata.name: company-crm}
