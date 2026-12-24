@@ -240,12 +240,18 @@ spec:
           (variables.readerAccount != '' && object.spec.serviceAccountName == variables.readerAccount))
     - message: >-
         INFRA-1886: en un pod con la ServiceAccount de lectura de su repo, solo el contenedor `orca`
-        monta `modelos`, que lleva su token.
+        monta `modelos`, que lleva su token, y solo él lleva REPO_URL, una vez; sin shareProcessNamespace.
       expression: >-
         (has(object.spec.serviceAccountName) &&
           object.spec.serviceAccountName == 'orca-atlantic-pods-workspace') ||
-        variables.allContainers.all(c,
-          c.name == 'orca' || !has(c.volumeMounts) || c.volumeMounts.all(m, m.name != 'modelos'))
+        ((!has(object.spec.shareProcessNamespace) || object.spec.shareProcessNamespace == false) &&
+        (variables.initContainers + variables.ephemeralContainers).all(c,
+          !has(c.volumeMounts) || c.volumeMounts.all(m, m.name != 'modelos')) &&
+        variables.containers.all(c,
+          c.name == 'orca' || !has(c.volumeMounts) || c.volumeMounts.all(m, m.name != 'modelos')) &&
+        variables.containers.all(c, c.name == 'orca' ?
+          has(c.env) && c.env.filter(e, e.name == 'REPO_URL').size() == 1 :
+          !has(c.env) || !c.env.exists(e, e.name == 'REPO_URL')))
     - message: >-
         INFRA-1894: la receta no automonta el token de la ServiceAccount
         (automountServiceAccountToken: false).
