@@ -1,0 +1,19 @@
+# INFRA-1982, canario temporal aceptado por security (24-12): `default` no es
+# consumidor de kubernetes-cnpg, así que este ExternalSecret debe quedar
+# Ready=False. Se retira con la PR siguiente. Pide solo `username`.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: infra-1982-canario
+  namespace: default
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: kubernetes-cnpg
+  target:
+    name: infra-1982-canario
+  data:
+    - secretKey: username
+      remoteRef:
+        key: postgres-shared-superuser
+        property: username
