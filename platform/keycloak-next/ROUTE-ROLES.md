@@ -11,7 +11,7 @@ no cambia ningún `require:`: documenta el que hay y falla cuando se mueve.
 - Un **gate** es un par (ruta, rol). `require` = el rol se exige a nivel de ruta
   (regla `require:` o regla de autorización sin tool); `tools` = el rol se exige
   en reglas `mcpAuthorization` que nombran tools, con la lista exacta de tools.
-  Hoy: **53 rutas, 90 gates** en esta matriz (INFRA-1493, 20-11-2026: + gate `atlassian` × `agentgateway-write:atlassian-nova` (3 tools de Jira de Nova), declarado por delante del config vivo — pendiente del merge de la PR de escrituras de INFRA-1382 en k8s-agentgateway; el verificador lo señala hasta que la regla despliegue; SC-5827, 17-11-2026: − fila `offers`, retirada del gateway con offers-mcp (dictamen C7, el Brain se apaga); SC-5492, 15-11-2026: − filas `brain` y
+  Hoy: **56 rutas, 101 gates** en esta matriz (INFRA-1977, 24-12-2026: `1password`, `1password-admin` (fila nueva), `hermes`, `chat-hermes` (fila nueva), `chat-synapse`, `chat-stt`, `chat-studio`, `chat-analytics` y `chat-gsc` exigen rol en la ruta entera, k8s-agentgateway-pocharlies#341 y #342; INFRA-1493, 20-11-2026: + gate `atlassian` × `agentgateway-write:atlassian-nova` (3 tools de Jira de Nova), declarado por delante del config vivo — pendiente del merge de la PR de escrituras de INFRA-1382 en k8s-agentgateway; el verificador lo señala hasta que la regla despliegue; SC-5827, 17-11-2026: − fila `offers`, retirada del gateway con offers-mcp (dictamen C7, el Brain se apaga); SC-5492, 15-11-2026: − filas `brain` y
   `chat-brain`, retiradas del gateway con brain-mcp en k8s-agentgateway-pocharlies#287;
   INFRA-1234, 09-11-2026: + fila `nova`,
   declarada por delante del config vivo — pendiente del merge de
@@ -107,8 +107,8 @@ todos los roles del realm es `ROLES.yaml`.
 
 ## Resumen por ruta
 
-Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
-(usuario del chat); los roles que aparecen son los de sus tools de escritura.
+En las rutas `chat-*` el usuario del chat lo autentica `mcpAuthentication`; las que
+no tienen rol de ruta solo gatean sus tools de escritura.
 
 | ruta | path | rol de ruta | roles por tool (nº tools) |
 |---|---|---|---|
@@ -117,9 +117,9 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
 | `synapse-sre` | `/synapse-sre` | `agentgateway-read:synapse-sre` | — |
 | `synapse-agent-m2m` | `/synapse-agent-m2m` | `synapse-draft-m2m` | `synapse-draft-m2m` (2) |
 | `synapse-tools` | `/synapse-tools` | `agentgateway-read:synapse-tools` | `agentgateway-write` (5), `agentgateway-write:synapse` (5) |
-| `chat-synapse` | `/chat-synapse` | — | `agentgateway-write` (3), `agentgateway-write:synapse` (3) |
+| `chat-synapse` | `/chat-synapse` | `agentgateway-read:synapse` o `agentgateway-write` | `agentgateway-write` (3), `agentgateway-write:synapse` (3) |
 | `synapse` | `/synapse` | `agentgateway-read:synapse` | `agentgateway-write` (3), `agentgateway-write:synapse` (3) |
-| `chat-stt` | `/chat-stt` | — | — |
+| `chat-stt` | `/chat-stt` | `agentgateway-read:stt` o `agentgateway-write` | — |
 | `stt` | `/stt` | `agentgateway-read:stt` | — |
 | `nova` | `/nova` | `agentgateway-write:nova` | `agentgateway-write:nova` (3) |
 | `picqer` | `/picqer` | `agentgateway-read:picqer` | `agentgateway-write` (36), `agentgateway-write:picqer` (36) |
@@ -128,22 +128,23 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
 | `skirmshop-plugins` | `/skirmshop-plugins` | `agentgateway-read:skirmshop-plugins` | — |
 | `shopify-admin` | `/shopify-admin` | `agentgateway-read:shopify-admin` | `agentgateway-write` (18), `agentgateway-write:correo-ejecutor` (3), `agentgateway-write:shopify` (18) |
 | `shopify` | `/shopify` | `agentgateway-read:shopify` | `agentgateway-write` (5), `agentgateway-write:shopify` (5) |
-| `chat-analytics` | `/chat-analytics` | — | — |
+| `chat-analytics` | `/chat-analytics` | `agentgateway-read:analytics` o `agentgateway-write` | — |
 | `analytics` | `/analytics` | `agentgateway-read:analytics` | — |
 | `social` | `/social` | `agentgateway-read:social` | `agentgateway-write` (13), `agentgateway-write:social` (13) |
 | `chat-tts` | `/chat-tts` | — | `agentgateway-write` (2), `agentgateway-write:media` (2) |
-| `hermes` | `/hermes` | — | `agentgateway-write` (2), `agentgateway-write:hermes` (2) |
+| `chat-hermes` | `/chat-hermes` | `agentgateway-write` o `agentgateway-write:hermes` | `agentgateway-write` (2), `agentgateway-write:hermes` (2) |
+| `hermes` | `/hermes` | `agentgateway-write` | `agentgateway-write` (2), `agentgateway-write:hermes` (2) |
 | `browser` | `/browser` | — | `agentgateway-write` (40), `agentgateway-write:browser-navegacion` (27) |
 | `tts` | `/tts` | — | `agentgateway-write` (2), `agentgateway-write:media` (2) |
 | `weight` | `/weight` | `agentgateway-read:weight` | — |
 | `chat-dgx-control` | `/chat-dgx-control` | — | `agentgateway-write:dgx-control` (3) |
 | `dgx-control` | `/dgx-control` | — | `agentgateway-write:dgx-control` (3) |
-| `chat-studio` | `/chat-studio` | — | `agentgateway-write` (5), `agentgateway-write:media` (5) |
+| `chat-studio` | `/chat-studio` | `agentgateway-read:studio` o `agentgateway-write` | `agentgateway-write` (5), `agentgateway-write:media` (5) |
 | `studio` | `/studio` | `agentgateway-read:studio` | `agentgateway-write` (5), `agentgateway-write:media` (5) |
 | `grok` | `/grok` | — | `agentgateway-write` (2), `agentgateway-write:media` (2) |
 | `workspace` | `/workspace` | `agentgateway-read:workspace` | `agentgateway-write` (17), `agentgateway-write:workspace` (13), `agentgateway-write:workspace-borrador` (3), `agentgateway-write:workspace-envio` (4) |
 | `chat-workspace` | `/chat-workspace` | — | `agentgateway-write` (17), `agentgateway-write:workspace` (13), `agentgateway-write:workspace-borrador` (3), `agentgateway-write:workspace-envio` (4) |
-| `chat-gsc` | `/chat-gsc` | — | `agentgateway-write` (1), `agentgateway-write:gsc` (1) |
+| `chat-gsc` | `/chat-gsc` | `agentgateway-read:gsc` o `agentgateway-write` | `agentgateway-write` (1), `agentgateway-write:gsc` (1) |
 | `gsc` | `/gsc` | `agentgateway-read:gsc` | `agentgateway-write` (1), `agentgateway-write:gsc` (1) |
 | `plaud` | `/plaud` | `agentgateway-read:plaud` | — |
 | `photos` | `/photos` | `agentgateway-read:photos` | — |
@@ -151,7 +152,8 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
 | `company-metrics` | `/company-metrics` | `company-metrics-read` | `company-metrics-read` (5) |
 | `chat-atlassian` | `/chat-atlassian` | — | `agentgateway-write` (40) |
 | `atlassian` | `/atlassian` | `agentgateway-read:atlassian` | `agentgateway-write` (40), `agentgateway-write:atlassian-nova` (3) |
-| `1password` | `/1password` | — | `agentgateway-write` (8) |
+| `1password-admin` | `/1password-admin` | `agentgateway-write` | `agentgateway-write` (8) |
+| `1password` | `/1password` | `agentgateway-write` | `agentgateway-write` (8) |
 | `claude-sessions-read` | `/claude-sessions` | `agentgateway-read:claude-sessions` | — |
 | `claude-sessions-write` | `/claude-sessions` | `agentgateway-write:claude-sessions` | — |
 
@@ -204,7 +206,7 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
     {
       "route": "chat-synapse",
       "path": "/chat-synapse",
-      "require": [],
+      "require": ["agentgateway-read:synapse", "agentgateway-write"],
       "tools": {
         "agentgateway-write": ["product_creator_create_request", "refresh_api_docs", "skirmbooks_invoice_search_request"],
         "agentgateway-write:synapse": ["product_creator_create_request", "refresh_api_docs", "skirmbooks_invoice_search_request"]
@@ -222,7 +224,7 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
     {
       "route": "chat-stt",
       "path": "/chat-stt",
-      "require": [],
+      "require": ["agentgateway-read:stt", "agentgateway-write"],
       "tools": {}
     },
     {
@@ -292,7 +294,7 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
     {
       "route": "chat-analytics",
       "path": "/chat-analytics",
-      "require": [],
+      "require": ["agentgateway-read:analytics", "agentgateway-write"],
       "tools": {}
     },
     {
@@ -320,9 +322,18 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
       }
     },
     {
+      "route": "chat-hermes",
+      "path": "/chat-hermes",
+      "require": ["agentgateway-write", "agentgateway-write:hermes"],
+      "tools": {
+        "agentgateway-write": ["messages_send", "permissions_respond"],
+        "agentgateway-write:hermes": ["messages_send", "permissions_respond"]
+      }
+    },
+    {
       "route": "hermes",
       "path": "/hermes",
-      "require": [],
+      "require": ["agentgateway-write"],
       "tools": {
         "agentgateway-write": ["messages_send", "permissions_respond"],
         "agentgateway-write:hermes": ["messages_send", "permissions_respond"]
@@ -371,7 +382,7 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
     {
       "route": "chat-studio",
       "path": "/chat-studio",
-      "require": [],
+      "require": ["agentgateway-read:studio", "agentgateway-write"],
       "tools": {
         "agentgateway-write": ["studio_cancel_job", "studio_generate_image", "studio_generate_video", "studio_voice_clone", "studio_voice_clone_publish"],
         "agentgateway-write:media": ["studio_cancel_job", "studio_generate_image", "studio_generate_video", "studio_voice_clone", "studio_voice_clone_publish"]
@@ -420,7 +431,7 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
     {
       "route": "chat-gsc",
       "path": "/chat-gsc",
-      "require": [],
+      "require": ["agentgateway-read:gsc", "agentgateway-write"],
       "tools": {
         "agentgateway-write": ["submit_sitemap"],
         "agentgateway-write:gsc": ["submit_sitemap"]
@@ -539,9 +550,17 @@ Rutas `chat-*` sin rol de ruta: su entrada la autentica `mcpAuthentication`
       }
     },
     {
+      "route": "1password-admin",
+      "path": "/1password-admin",
+      "require": ["agentgateway-write"],
+      "tools": {
+        "agentgateway-write": ["item_archive", "item_delete", "item_edit", "note_create", "password_create", "password_generate", "password_generate_memorable", "password_update"]
+      }
+    },
+    {
       "route": "1password",
       "path": "/1password",
-      "require": [],
+      "require": ["agentgateway-write"],
       "tools": {
         "agentgateway-write": ["item_archive", "item_delete", "item_edit", "note_create", "password_create", "password_generate", "password_generate_memorable", "password_update"]
       }
