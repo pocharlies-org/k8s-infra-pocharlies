@@ -254,13 +254,15 @@ spec:
       # quedaba bloqueado. 100 = 4 réplicas + 2 de surge a ~17. Clúster medido: 366/500.
       # INFRA-1783 (14-12): el lado de LiteLLM fija database_connection_pool_limit 11 por pod y su
       # test_db_connection_budget_contract.py comprueba que el pico del rollout cabe en este 100.
+      # INFRA-2046: 100 -> 130 mientras conviven casa, OVH y la reserva de los masters (11 por pod mas surge).
+      # Vuelve a 100 al retirar litellm-ovh.
       - name: litellm
         ensure: present
         login: true
-        connectionLimit: 100
+        connectionLimit: 130
         passwordSecret:
           name: litellm-db-credentials
-        comment: "LiteLLM router (repo: pocharlies/k8s-litellm-pocharlies). CONNECTION LIMIT 100 (SC-6824, INFRA-1781)."
+        comment: "LiteLLM router (repo: pocharlies/k8s-litellm-pocharlies). CONNECTION LIMIT 130 (SC-6824, INFRA-1781, INFRA-2046)."
       - name: langfuse
         ensure: present
         login: true
