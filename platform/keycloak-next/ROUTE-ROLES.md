@@ -11,7 +11,7 @@ no cambia ningún `require:`: documenta el que hay y falla cuando se mueve.
 - Un **gate** es un par (ruta, rol). `require` = el rol se exige a nivel de ruta
   (regla `require:` o regla de autorización sin tool); `tools` = el rol se exige
   en reglas `mcpAuthorization` que nombran tools, con la lista exacta de tools.
-  Hoy: **56 rutas, 101 gates** en esta matriz (INFRA-1977, 24-12-2026: `1password`, `1password-admin` (fila nueva), `hermes`, `chat-hermes` (fila nueva), `chat-synapse`, `chat-stt`, `chat-studio`, `chat-analytics` y `chat-gsc` exigen rol en la ruta entera, k8s-agentgateway-pocharlies#341 y #342; INFRA-1493, 20-11-2026: + gate `atlassian` × `agentgateway-write:atlassian-nova` (3 tools de Jira de Nova), declarado por delante del config vivo — pendiente del merge de la PR de escrituras de INFRA-1382 en k8s-agentgateway; el verificador lo señala hasta que la regla despliegue; SC-5827, 17-11-2026: − fila `offers`, retirada del gateway con offers-mcp (dictamen C7, el Brain se apaga); SC-5492, 15-11-2026: − filas `brain` y
+  Hoy: **54 rutas, 97 gates** en esta matriz (DGX-2519, 25-12-2026: fuera `hermes` y `chat-hermes`, pendiente del merge de k8s-agentgateway-pocharlies#348; INFRA-1977, 24-12-2026: `1password`, `1password-admin` (fila nueva), `hermes`, `chat-hermes` (fila nueva), `chat-synapse`, `chat-stt`, `chat-studio`, `chat-analytics` y `chat-gsc` exigen rol en la ruta entera, k8s-agentgateway-pocharlies#341 y #342; INFRA-1493, 20-11-2026: + gate `atlassian` × `agentgateway-write:atlassian-nova` (3 tools de Jira de Nova), declarado por delante del config vivo — pendiente del merge de la PR de escrituras de INFRA-1382 en k8s-agentgateway; el verificador lo señala hasta que la regla despliegue; SC-5827, 17-11-2026: − fila `offers`, retirada del gateway con offers-mcp (dictamen C7, el Brain se apaga); SC-5492, 15-11-2026: − filas `brain` y
   `chat-brain`, retiradas del gateway con brain-mcp en k8s-agentgateway-pocharlies#287;
   INFRA-1234, 09-11-2026: + fila `nova`,
   declarada por delante del config vivo — pendiente del merge de
@@ -132,8 +132,6 @@ no tienen rol de ruta solo gatean sus tools de escritura.
 | `analytics` | `/analytics` | `agentgateway-read:analytics` | — |
 | `social` | `/social` | `agentgateway-read:social` | `agentgateway-write` (13), `agentgateway-write:social` (13) |
 | `chat-tts` | `/chat-tts` | — | `agentgateway-write` (2), `agentgateway-write:media` (2) |
-| `chat-hermes` | `/chat-hermes` | `agentgateway-write` o `agentgateway-write:hermes` | `agentgateway-write` (2), `agentgateway-write:hermes` (2) |
-| `hermes` | `/hermes` | `agentgateway-write` | `agentgateway-write` (2), `agentgateway-write:hermes` (2) |
 | `browser` | `/browser` | — | `agentgateway-write` (40), `agentgateway-write:browser-navegacion` (27) |
 | `tts` | `/tts` | — | `agentgateway-write` (2), `agentgateway-write:media` (2) |
 | `weight` | `/weight` | `agentgateway-read:weight` | — |
@@ -319,24 +317,6 @@ no tienen rol de ruta solo gatean sus tools de escritura.
       "tools": {
         "agentgateway-write": ["tts_design", "tts_speak"],
         "agentgateway-write:media": ["tts_design", "tts_speak"]
-      }
-    },
-    {
-      "route": "chat-hermes",
-      "path": "/chat-hermes",
-      "require": ["agentgateway-write", "agentgateway-write:hermes"],
-      "tools": {
-        "agentgateway-write": ["messages_send", "permissions_respond"],
-        "agentgateway-write:hermes": ["messages_send", "permissions_respond"]
-      }
-    },
-    {
-      "route": "hermes",
-      "path": "/hermes",
-      "require": ["agentgateway-write"],
-      "tools": {
-        "agentgateway-write": ["messages_send", "permissions_respond"],
-        "agentgateway-write:hermes": ["messages_send", "permissions_respond"]
       }
     },
     {

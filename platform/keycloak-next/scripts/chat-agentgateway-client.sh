@@ -35,8 +35,8 @@ KEYCLOAK_URL="${KEYCLOAK_URL:-http://keycloak.keycloak.svc.cluster.local}"
 REALM="${REALM:-edani}"
 CLIENT_ID="${CLIENT_ID:-chat-agentgateway}"
 # Space-separated and ORDER-INSENSITIVE for the guard below; keep it sorted.
-ROLE_NAMES="${ROLE_NAMES:-agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace}"
-EXPECTED_ROLE_NAMES="agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace"
+ROLE_NAMES="${ROLE_NAMES:-agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace}"
+EXPECTED_ROLE_NAMES="agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace"
 # SC-2029 (2026-10-07): reviewed EXTRA holders of agentgateway-write:social
 # and agentgateway-write:workspace — the four Hermes secretaria service
 # accounts — were retired on 10-12-2026 in SC-7662 with the Hermes profiles:

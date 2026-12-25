@@ -109,7 +109,7 @@ spec:
             # openclaw): la allowlist de holders la posee
             # agentgateway-read-grants.sh (wave 20).
             - name: ROLE_NAMES
-              value: agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace
+              value: agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace
             - { name: AGENTGATEWAY_AUDIENCE, value: mcp.lan.e-dani.com }
             - { name: FORBIDDEN_REALM_ROLE, value: agentgateway-write }
             - { name: RECONCILE_CONTRACT_VERSION, value: "2" }
