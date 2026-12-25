@@ -473,8 +473,8 @@ PostSync flips the flag back to `false`. Expected sanitized output:
 
 Open WebUI at `chat.e-dani.com` reaches AgentGateway through an
 `agentgateway-auth-proxy` sidecar that mints client-credentials tokens as
-`chat-agentgateway`. The token carries the six reviewed domain roles
-`agentgateway-write:` `gsc`, `hermes`, `media`, `social`, `synapse` and
+`chat-agentgateway`. The token carries the five reviewed domain roles
+`agentgateway-write:` `gsc`, `media`, `social`, `synapse` and
 `workspace` (created by the domain-roles hook, sync-wave 19); the umbrella
 `agentgateway-write` is forbidden. Contract v2 (2026-09-17): the set was
 `:media` alone while only `/studio` went through the sidecar; it grew when every
@@ -504,11 +504,11 @@ selective resource sync). Expected sanitized output:
 kubectl -n keycloak wait --for=condition=complete \
   job/keycloak-chat-agentgateway-client --timeout=300s
 kubectl -n keycloak logs job/keycloak-chat-agentgateway-client -c reconcile-client
-# {"client_id":"chat-agentgateway","realm_roles":"agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace","present":true,"exclusive_service_account":true}
+# {"client_id":"chat-agentgateway","realm_roles":"agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace","present":true,"exclusive_service_account":true}
 ```
 
 On the next sync the domain-roles hook reports `"human_assigned":false` with one
-service-account grant per reviewed role; any other holder of one of the six, or
+service-account grant per reviewed role; any other holder of one of the five, or
 this service account on a domain role outside the set, fails that hook and
 therefore the whole sync.
 

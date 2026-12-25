@@ -11,7 +11,7 @@ no cambia ningún `require:`: documenta el que hay y falla cuando se mueve.
 - Un **gate** es un par (ruta, rol). `require` = el rol se exige a nivel de ruta
   (regla `require:` o regla de autorización sin tool); `tools` = el rol se exige
   en reglas `mcpAuthorization` que nombran tools, con la lista exacta de tools.
-  Hoy: **56 rutas, 101 gates** en esta matriz (INFRA-1977, 24-12-2026: `1password`, `1password-admin` (fila nueva), `hermes`, `chat-hermes` (fila nueva), `chat-synapse`, `chat-stt`, `chat-studio`, `chat-analytics` y `chat-gsc` exigen rol en la ruta entera, k8s-agentgateway-pocharlies#341 y #342; INFRA-1493, 20-11-2026: + gate `atlassian` × `agentgateway-write:atlassian-nova` (3 tools de Jira de Nova), declarado por delante del config vivo — pendiente del merge de la PR de escrituras de INFRA-1382 en k8s-agentgateway; el verificador lo señala hasta que la regla despliegue; SC-5827, 17-11-2026: − fila `offers`, retirada del gateway con offers-mcp (dictamen C7, el Brain se apaga); SC-5492, 15-11-2026: − filas `brain` y
+  Hoy: **54 rutas, 97 gates** en esta matriz (DGX-2519, 25-12-2026: fuera `hermes` y `chat-hermes`, pendiente del merge de k8s-agentgateway-pocharlies#348; INFRA-1977, 24-12-2026: `1password`, `1password-admin` (fila nueva), `hermes`, `chat-hermes` (fila nueva), `chat-synapse`, `chat-stt`, `chat-studio`, `chat-analytics` y `chat-gsc` exigen rol en la ruta entera, k8s-agentgateway-pocharlies#341 y #342; INFRA-1493, 20-11-2026: + gate `atlassian` × `agentgateway-write:atlassian-nova` (3 tools de Jira de Nova), declarado por delante del config vivo — pendiente del merge de la PR de escrituras de INFRA-1382 en k8s-agentgateway; el verificador lo señala hasta que la regla despliegue; SC-5827, 17-11-2026: − fila `offers`, retirada del gateway con offers-mcp (dictamen C7, el Brain se apaga); SC-5492, 15-11-2026: − filas `brain` y
   `chat-brain`, retiradas del gateway con brain-mcp en k8s-agentgateway-pocharlies#287;
   INFRA-1234, 09-11-2026: + fila `nova`,
   declarada por delante del config vivo — pendiente del merge de
@@ -92,6 +92,7 @@ los pares de `chat-agentgateway`. No se toca el `require:` de ninguna ruta.
 | `agentgateway-read:dgx-control` | reservado | /dgx-control y /chat-dgx-control no exigen rol lector: compute_mode_get y refusal_lambda_get se permiten a cualquier JWT valido del issuer y la audiencia. agentgateway-read-grants.sh lo concede a agentgateway-mcp (matriz R2, INFRA-44) para que la ruta pueda adoptar un require sin cortar a su cliente. |
 | `agentgateway-read:image` | reservado | Ruta /image retirada 24-09 (imagen = solo studio_generate_image en /studio y /chat-studio); el rol sigue vivo, no se borra. Concedido a agentgateway-mcp por agentgateway-read-grants.sh (INFRA-44). |
 | `agentgateway-read:tts` | reservado | /tts y /chat-tts no exigen rol lector: tts_list_voices, tts_health y tts_voice_design_spec se permiten a cualquier JWT valido. Concedido a agentgateway-mcp por agentgateway-read-grants.sh (INFRA-44) para cuando la ruta adopte un require. |
+| `agentgateway-write:hermes` | reservado | Rutas /hermes y /chat-hermes retiradas (DGX-2519, 25-12-2026: Hermes se cierra). El rol sigue vivo en el realm sin concesiones: agentgateway-domain-roles.sh le quita la unica que tenia. |
 | `claude-sessions` | aplicacion | Rol de aplicacion del servicio chat-session-trigger (OWU-27): el propio backend decide quien crea y sigue sesiones de Claude CLI desde el chat. El gateway no lo lee; /claude-sessions se gatea con agentgateway-read:claude-sessions y agentgateway-write:claude-sessions. |
 
 `analytics`, `skirmshop-plugins`, `stt` y `weight` figuraban sin ruta en el
@@ -132,8 +133,6 @@ no tienen rol de ruta solo gatean sus tools de escritura.
 | `analytics` | `/analytics` | `agentgateway-read:analytics` | — |
 | `social` | `/social` | `agentgateway-read:social` | `agentgateway-write` (13), `agentgateway-write:social` (13) |
 | `chat-tts` | `/chat-tts` | — | `agentgateway-write` (2), `agentgateway-write:media` (2) |
-| `chat-hermes` | `/chat-hermes` | `agentgateway-write` o `agentgateway-write:hermes` | `agentgateway-write` (2), `agentgateway-write:hermes` (2) |
-| `hermes` | `/hermes` | `agentgateway-write` | `agentgateway-write` (2), `agentgateway-write:hermes` (2) |
 | `browser` | `/browser` | — | `agentgateway-write` (40), `agentgateway-write:browser-navegacion` (27) |
 | `tts` | `/tts` | — | `agentgateway-write` (2), `agentgateway-write:media` (2) |
 | `weight` | `/weight` | `agentgateway-read:weight` | — |
@@ -319,24 +318,6 @@ no tienen rol de ruta solo gatean sus tools de escritura.
       "tools": {
         "agentgateway-write": ["tts_design", "tts_speak"],
         "agentgateway-write:media": ["tts_design", "tts_speak"]
-      }
-    },
-    {
-      "route": "chat-hermes",
-      "path": "/chat-hermes",
-      "require": ["agentgateway-write", "agentgateway-write:hermes"],
-      "tools": {
-        "agentgateway-write": ["messages_send", "permissions_respond"],
-        "agentgateway-write:hermes": ["messages_send", "permissions_respond"]
-      }
-    },
-    {
-      "route": "hermes",
-      "path": "/hermes",
-      "require": ["agentgateway-write"],
-      "tools": {
-        "agentgateway-write": ["messages_send", "permissions_respond"],
-        "agentgateway-write:hermes": ["messages_send", "permissions_respond"]
       }
     },
     {
@@ -604,6 +585,7 @@ no tienen rol de ruta solo gatean sus tools de escritura.
     {"role": "agentgateway-write:compania", "disposition": "reservado", "purpose": "Medido en el realm vivo el 16-10 (SC-2522): concedido por admin API a service-account-hermes-secretaria y -casa sin declaracion en GitOps; revocado con los perfiles de Hermes en SC-7662 (10-12-2026); ninguna ruta de k8s-agentgateway-pocharlies lo exige todavia. Entra en unrouted como llego (precedente INFRA-380); cuando la ruta /compania se declare, sale de aqui y pasa a su fila de la matriz."},
     {"role": "agentgateway-write:analisis", "disposition": "reservado", "purpose": "Medido en el realm vivo el 27-10 (SC-1282): creado y concedido por security a service-account-analisis en SC-2967 ([SEC] de SC-2951) con limite de tools (navigate, resize, screenshot, snapshot, console_messages, evaluate) para /playwright; la regla del gateway para ese limite queda pendiente (devops). Entra en unrouted como llego (precedente SC-2522); cuando la ruta lo declare, sale de aqui y pasa a su fila de la matriz."},
     {"role": "agentgateway-write:compania-propuestas", "disposition": "reservado", "purpose": "Medido en el realm vivo el 27-10 (SC-1282): creado y concedido por security a service-account-analisis en SC-2967 con el veredicto de SC-2963 (SC-2955 P4): solo propuesta_crear y propuestas_rechazadas de /compania, nunca compania_responder. La regla del gateway para la ruta queda pendiente. Entra en unrouted como llego (precedente SC-2522); cuando la ruta lo declare, sale de aqui y pasa a su fila de la matriz."},
+    {"role": "agentgateway-write:hermes", "disposition": "reservado", "purpose": "Rutas /hermes y /chat-hermes retiradas (DGX-2519, 25-12-2026: Hermes se cierra). El rol sigue vivo en el realm sin concesiones: agentgateway-domain-roles.sh le quita la unica que tenia."},
     {"role": "claude-sessions", "disposition": "aplicacion", "purpose": "Rol de aplicacion del servicio chat-session-trigger (OWU-27): el propio backend decide quien crea y sigue sesiones de Claude CLI desde el chat. El gateway no lo lee; /claude-sessions se gatea con agentgateway-read:claude-sessions y agentgateway-write:claude-sessions."}
   ]
 }

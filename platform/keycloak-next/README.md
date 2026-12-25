@@ -136,8 +136,8 @@ gate and explicit state rollback.
 without assigning them (`agentgateway-write:dgx-control` joined inert in
 INFRA-249: no allowlist entry, so its gated tool stays denied). The hook fails if one is composite, mapped to a group,
 or held by any user other than the reviewed service accounts in its
-immutable `ALLOWED_SERVICE_ACCOUNTS` map: the six chat pairs (`:media`,
-`:social`, `:workspace`, `:gsc`, `:synapse` and `:hermes`, all of them
+immutable `ALLOWED_SERVICE_ACCOUNTS` map: the five chat pairs (`:media`,
+`:social`, `:workspace`, `:gsc` and `:synapse`, all of them
 `=service-account-chat-agentgateway`). The Hermes secretaria pairs (SC-2005)
 and the hermes-enviar / secretaria-skirmshop pairs of INFRA-676 were retired
 in SC-7662 (10-12-2026), so `:workspace-envio` and `:workspace-borrador` are
@@ -213,9 +213,9 @@ surface (Open WebUI at `chat.e-dani.com`) uses, through its
 `agentgateway-auth-proxy` sidecar, to reach AgentGateway. The client has client
 credentials only, the exact `mcp.lan.e-dani.com` audience,
 `fullScopeAllowed=false`, and the REVIEWED SET of realm roles in its scope and
-on its service account: `agentgateway-write:` `gsc`, `hermes`, `media`,
+on its service account: `agentgateway-write:` `gsc`, `media`,
 `social`, `synapse`, `workspace` (contract v2, 2026-09-17 — it was `:media`
-alone while only `/studio` went through the sidecar). Those six are exactly the
+alone while only `/studio` went through the sidecar). Those domains (and `hermes`, gone with DGX-2519) are the
 domains the chat already reached with the hand-pasted umbrella token its MCP
 tool servers used until that date, so moving every server onto the sidecar loses
 no capability and drops the umbrella's reach over shopify, picqer,

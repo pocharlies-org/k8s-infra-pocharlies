@@ -637,12 +637,10 @@
     {
       "name": "agentgateway-write:hermes",
       "status": "active",
-      "meaning": "Escrituras enumeradas del dominio hermes en AgentGateway (write por dominio).",
-      "grantees": [
-        "service-account-chat-agentgateway"
-      ],
+      "meaning": "Inerte desde DGX-2519 (25-12-2026): Hermes se retira y las rutas /hermes y /chat-hermes dejan de existir; agentgateway-domain-roles.sh revoca su unica concesion.",
+      "grantees": [],
       "privilege": {
-        "allows": "Las tools de escritura explícitamente enumeradas del dominio hermes, con GATEWAY_WRITE activo en la ruta.",
+        "allows": "Nada: ninguna ruta exige el rol y nadie lo tiene.",
         "denies": "Escrituras de otros dominios, el write global agentgateway-write y cualquier lectura que no esté concedida por su rol agentgateway-read:<ruta>."
       },
       "origin": "agentgateway-domain-roles.sh (PostSync agentgateway-domain-roles-job.yaml)"
