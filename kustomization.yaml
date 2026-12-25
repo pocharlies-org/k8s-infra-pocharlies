@@ -107,7 +107,6 @@ resources:
   # DGX-2300: el panel solo puede hacer cordon/uncordon de los Macs (spec.unschedulable), nada más del Node.
   - platform/mac/vap-cordon-panel.yaml
   - platform/reflector/rbac.yaml
-  - platform/arc/rbac-hermes-despliegue.yaml
   - platform/arc/rbac-manifestguard.yaml
   - platform/arc/rbac-llm-cache-warm.yaml
   - platform/qa-rbac/rbac.yaml
