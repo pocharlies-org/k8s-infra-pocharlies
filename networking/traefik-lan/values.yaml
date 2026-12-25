@@ -1,8 +1,11 @@
 # Traefik LAN values — internal ingress, exposed via MetalLB VIP 192.168.50.240
 deployment:
-  # La entrada LAN vive en dgx3 (192.168.50.143), el unico nodo de casa en el SAI: el
-  # 21-12 un corte de luz apago el x86 y con el todo *.lan.e-dani.com, Orca incluido.
-  replicas: 1
+  # Una replica en cada nodo de casa que recibe trafico para la VIP (INFRA-2007):
+  # - dgx3, el unico en el SAI: el 21-12 un corte de luz apago el x86 y con el todo
+  #   *.lan.e-dani.com, Orca incluido.
+  # - ubuntu, el router de subred de Tailscale: con externalTrafficPolicy Local, sin un pod
+  #   ahi su kube-proxy descarta todo lo que entra de fuera de casa hacia 192.168.50.240.
+  replicas: 2
   # Prueba de borde X-Edge-Proof (networking/traefik-lan/dgx-edge-proof.yaml): sidecar que solo
   # escucha en 127.0.0.1 del pod, fuera del alcance de la red del nodo.
   additionalContainers:
@@ -40,9 +43,9 @@ deployment:
 podDisruptionBudget:
   enabled: false
 
-# Single pod pinned to one node with pod anti-affinity: a surge pod can never
-# schedule, so a rolling update with maxSurge 1 / maxUnavailable 0 hangs forever
-# (01-10: the 1Gi rollout sat Pending). Same strategy as traefik-edge.
+# One pod per node with pod anti-affinity: a surge pod can never schedule, so a
+# rolling update with maxSurge 1 / maxUnavailable 0 hangs forever (01-10: the 1Gi
+# rollout sat Pending). Same strategy as traefik-edge.
 updateStrategy:
   type: RollingUpdate
   rollingUpdate:
@@ -161,15 +164,11 @@ readinessProbe:
   successThreshold: 1
   timeoutSeconds: 5
 
-nodeSelector:
-  kubernetes.io/hostname: dgx3
-
 # Misma prioridad que adguard, que ya vive en dgx3: el kubelet da oom_score_adj -997 a los
 # pods node-critical, asi que si un LLM agota la memoria unificada no muere la entrada LAN.
 priorityClassName: system-node-critical
 
-# Repeat the node constraint in affinity so server-side apply overwrites the
-# former multi-node required affinity owned by an older Helm deployment.
+# One replica on each home node: the anti-affinity keeps the two from sharing one.
 affinity:
   nodeAffinity:
     requiredDuringSchedulingIgnoredDuringExecution:
@@ -177,7 +176,14 @@ affinity:
         - matchExpressions:
             - key: kubernetes.io/hostname
               operator: In
-              values: [dgx3]
+              values: [dgx3, ubuntu]
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - topologyKey: kubernetes.io/hostname
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: traefik
+            app.kubernetes.io/instance: traefik-lan-traefik-lan
 topologySpreadConstraints: []
 tolerations:
   # Taint de los Spark: dgx3 es el unico nodo de casa que esta en el SAI.
