@@ -6,9 +6,7 @@ el PUT del mapa solo lo autorizan los mismos emails que la alarma; la superficie
 import pathlib
 import unittest
 
-import yaml
-
-from tests.traefik_rules import cadena as _cadena, gana as _gana, rutas as _rutas
+from tests.traefik_rules import cadena as _cadena, gana as _gana, ruta as _ruta, rutas as _rutas
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LAN = ("networking/traefik-lan/dgx-public-host-lan.yaml", "lan-dgx-dashboard-public-host")
@@ -17,19 +15,9 @@ DE_CASA = ("192.168.50.23", "100.101.102.103", "10.42.3.4")
 SSO = [("dgx-strip-identity-headers", "traefik-lan"), ("sso-chain", "keycloak"), ("dgx-edge-proof", "traefik-lan")]
 
 
-def _ruta(path, name, priority):
-    for doc in yaml.safe_load_all(path.read_text()):
-        if doc and doc.get("kind") == "IngressRoute" and doc["metadata"]["name"] == name:
-            for route in doc["spec"]["routes"]:
-                if route.get("priority") == priority:
-                    return route
-    raise AssertionError(f"{path.name}: sin ruta {priority} en {name}")
-
-
 class CasaSSOContract(unittest.TestCase):
     def test_lan_415_casa_tras_sso_y_prueba_de_borde(self):
-        path = ROOT / LAN[0]
-        route = _ruta(path, LAN[1], 415)
+        route = _ruta(ROOT, LAN[0], LAN[1], 415)
         self.assertIn("Path(`/casa`)", route["match"])
         self.assertIn("PathPrefix(`/api/app/casa`)", route["match"])
         self.assertNotIn("ClientIP(", route["match"], "vale para todos: también LAN/tailnet")
@@ -38,7 +26,7 @@ class CasaSSOContract(unittest.TestCase):
                           ("dgx-edge-proof", "traefik-lan")])
 
     def test_borde_400_tiene_casa_en_el_control_set(self):
-        route = _ruta(ROOT / EDGE[0], EDGE[1], 400)
+        route = _ruta(ROOT, EDGE[0], EDGE[1], 400)
         self.assertIn("PathPrefix(`/api/app/casa`)", route["match"])
         self.assertNotIn("PathPrefix(`/api/casa`)", route["match"])
         self.assertNotIn("Path(`/api/casa`)", route["match"])

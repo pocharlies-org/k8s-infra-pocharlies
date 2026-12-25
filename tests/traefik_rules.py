@@ -57,6 +57,14 @@ def rutas(root, fichero, nombre):
     raise AssertionError(f"{nombre} no está en {fichero}")
 
 
+def ruta(root, fichero, nombre, priority):
+    """La ruta de prioridad `priority` de la IngressRoute `nombre` en `fichero`."""
+    for r in rutas(root, fichero, nombre):
+        if r.get("priority") == priority:
+            return r
+    raise AssertionError(f"{fichero}: sin ruta {priority} en {nombre}")
+
+
 def gana(listas, host, ip, method, path, headers=None, query=None):
     casan = [r for r in listas if casa(r["match"], host, ip, method, path, headers=headers, query=query)]
     return max(casan, key=lambda r: r.get("priority", 0)) if casan else None
