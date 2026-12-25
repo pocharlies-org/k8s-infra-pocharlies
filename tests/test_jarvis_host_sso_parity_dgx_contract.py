@@ -99,6 +99,15 @@ class ParidadJarvisConDgx(unittest.TestCase):
                        _gana(rutas_j, JARVIS[2], ip, method, path),
                        _gana(rutas_d, DGX[2], ip, method, path))
 
+    def test_dgx2526_app_y_voz_van_tras_sso_en_dgx_y_dgx_lan(self):
+        rutas = _rutas(*DGX[:2])
+        for host in (DGX[2], "dgx.lan.e-dani.com"):
+            for ip in DE_CASA:
+                for method, path in (("GET", "/api/app/inbox"), ("POST", "/api/studio/hermes/chat"),
+                                     ("POST", "/api/hermes/jarvis/turn")):
+                    with self.subTest(f"{method} {path} en {host} desde {ip}"):
+                        self.assertIn(("sso-chain", "keycloak"), _cadena(_gana(rutas, host, ip, method, path)))
+
     def test_misma_cadena_de_middlewares_que_dgx(self):
         """Lo que en dgx va tras sso-chain va tras sso-chain en jarvis; lo abierto, abierto en los dos.
 
