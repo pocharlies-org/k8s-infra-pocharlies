@@ -31,7 +31,7 @@ FAKE_SECRET = "not-a-real-client-secret-7f3a"
 FAKE_ADMIN_PASSWORD = "not-a-real-admin-password-91c2"
 DEFAULTS = ["default-roles-edani", "offline_access", "uma_authorization"]
 CHAT_ROLES = [
-    "agentgateway-write:gsc", "agentgateway-write:hermes", "agentgateway-write:media",
+    "agentgateway-write:gsc", "agentgateway-write:media",
     "agentgateway-write:social", "agentgateway-write:synapse", "agentgateway-write:workspace",
 ]
 MCP_SCOPE = ["agentgateway-read:analytics", "agentgateway-read:social", "agentgateway-write"]
@@ -256,7 +256,7 @@ class AgentgatewayTokenSmokeContractTest(unittest.TestCase):
         out = {l.get("client", l.get("check", l.get("result"))): l for l in self.lines(proc)}
         self.assertEqual(out["realm-role-mapper"]["claim"], "realm_access.roles")
         self.assertEqual(out["chat-agentgateway"]["token_realm_roles"], sorted(CHAT_ROLES))
-        self.assertEqual(out["chat-agentgateway"]["agentgateway_roles"], 6)
+        self.assertEqual(out["chat-agentgateway"]["agentgateway_roles"], 5)
         self.assertEqual(
             out["company-metrics-agentgateway"]["token_realm_roles"],
             sorted(["company-metrics-read"] + DEFAULTS),

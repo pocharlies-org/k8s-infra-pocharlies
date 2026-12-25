@@ -226,8 +226,9 @@ class KeycloakAgentGatewayDomainRolesContractTest(unittest.TestCase):
                       "dedicated-client rollout is not ready", result.stderr)
 
     def test_reconciler_tolerates_only_the_reviewed_chat_service_account(self):
-        # Contract v2: the chat identity is reviewed on six domains, so the hook
-        # tolerates its grant on each of them and counts one per role.
+        # Contract v2: the chat identity is reviewed on five domains, so the hook
+        # tolerates its grant on each of them and counts one per role; a leftover
+        # hermes grant is revoked and not counted (DGX-2519).
         result, calls = self._run_reconciler({
             "roles/agentgateway-write:media/users": "service-account-chat-agentgateway",
             "roles/agentgateway-write:social/users": "service-account-chat-agentgateway",

@@ -186,7 +186,7 @@ def _run(mode, state, env_overrides=None):
         return result, log.read_text().splitlines(), json.loads(state_path.read_text())
 
 
-# Contract v2 (2026-09-17): the chat identity holds the six reviewed domains.
+# Contract v2 (2026-09-17): the chat identity holds the reviewed domains.
 # SC-699 (2026-09-26): plus the shared route role agentgateway-read:studio —
 # the only role whose other reviewed holders (agentgateway-mcp, openclaw) must
 # NOT trip the exclusive-service-account check.
@@ -346,7 +346,7 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
 
     def test_ensure_grants_the_read_role_on_a_write_only_client(self):
         # The state qa measured live on 2026-09-26: the client exists with
-        # exactly the six write roles. Ensure must map and grant
+        # only the write roles. Ensure must map and grant
         # agentgateway-read:studio and converge.
         client = _existing_client(sa_roles=list(WRITE_ROLES), scope_roles=list(WRITE_ROLES))
         result, calls, state = _run("ensure", _state(client=client))

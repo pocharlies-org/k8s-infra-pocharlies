@@ -17,7 +17,7 @@
 # la org: cualquier workflow de cualquier repo obtendria crear pods en `llm`, y crear un pod en un
 # namespace permite montar CUALQUIERA de sus Secrets (harbor-pull, hf-token, omnivoice-litellm,
 # voicelab-s3...) o usar cualquiera de sus SA sin leerlos por API. Con scale set propio y acotado al
-# repo dgx-infra, el privilegio lo recibe solo esa CI. Precedentes del mismo patron:
+# repo dgx-infra, el privilegio lo recibe solo esa CI. Precedente del mismo patron:
 # platform/arc/rbac-manifestguard.yaml
 # (INFRA-1407).
 #

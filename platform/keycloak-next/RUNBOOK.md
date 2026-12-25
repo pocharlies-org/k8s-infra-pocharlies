@@ -508,7 +508,7 @@ kubectl -n keycloak logs job/keycloak-chat-agentgateway-client -c reconcile-clie
 ```
 
 On the next sync the domain-roles hook reports `"human_assigned":false` with one
-service-account grant per reviewed role; any other holder of one of the six, or
+service-account grant per reviewed role; any other holder of one of the five, or
 this service account on a domain role outside the set, fails that hook and
 therefore the whole sync.
 

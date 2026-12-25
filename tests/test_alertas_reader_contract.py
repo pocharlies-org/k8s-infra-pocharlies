@@ -36,8 +36,8 @@ class AlertasReaderContract(unittest.TestCase):
 
     def test_el_store_solo_lo_pueden_nombrar_los_ns_listados(self):
         """Condición 3 de security en DGX-1628 (comentario 54304): un ClusterSecretStore sin
-        `conditions` lo puede nombrar un ExternalSecret de cualquier namespace. Desde DGX-1999
-        entran dos: `hermes` y `whatsapp-mcp` (el dispatch de notificaciones de chats)."""
+        `conditions` lo puede nombrar un ExternalSecret de cualquier namespace. Desde DGX-2519
+        solo entra `whatsapp-mcp` (el dispatch de notificaciones de chats)."""
         (store,) = _kind("ClusterSecretStore")
         self.assertEqual(store["spec"]["conditions"], [{"namespaces": ["whatsapp-mcp"]}])
 
