@@ -81,64 +81,27 @@ spec:
           type: Unconfined
       containers:
         - name: buildkitd
-          image: docker.io/moby/buildkit:v0.31.0-rootless@sha256:e335bfb48eec12110318aced51f75161f01e765dd13e6041c0f4600b7c93507f
+          image: docker.io/moby/buildkit:v0.35.2-rootless@sha256:0d706fe3ed5604c894881c3c2b15a15f786f90520c3e40d3954b93c03db52585
           args:
             - --addr
             - unix:///run/user/1000/buildkit/buildkitd.sock
             - --addr
             - tcp://0.0.0.0:1234
             - --oci-worker-no-process-sandbox
-            # GC enabled, with NO --oci-worker-gc-keepstorage flag. Note on
-            # --oci-worker-gc itself: in v0.31.0 it has Value: true by default
-            # (cmd/buildkitd/main_oci_worker.go) and getGCPolicy only disables
-            # GC on an explicit =false, so passing it or omitting it is
-            # BEHAVIOUR-EQUIVALENT to arm64 (which passes no GC flag at all),
-            # though the args are not literally identical. With no
-            # [[worker.oci.gcpolicy]] in a buildkitd.toml (none is mounted) and
-            # no flag, buildkitd v0.31.0 applies DefaultGCPolicy computed from
-            # the REAL size of the cache volume (cmd/buildkitd/config/
-            # gcpolicy.go): 4 policies, the last one `all = true`, with
-            # reservedSpace = min(10%, 10GB), maxUsedSpace = min(80%, 100GB)
-            # and minFreeSpace = 20% of the volume -> on this 30Gi tmpfs the GC
-            # targets ~24Gi used / ~6Gi free and CAN reclaim.
-            # History of this flag (third recurrence of the same mechanism):
-            # - 2026-08-20: PVC was full at 98% on 25Gi; raised 25->50Gi and
-            #   changed keepstorage 8192,8192,12288 -> 6144,6144,10240.
-            # - 2026-09-05 (SC-285): full again, 48.9G/49.0G (142M free) and
-            #   `buildctl du` reports a Total of 52.39GB.
-            #   Cause: keepstorage sets reservedSpace on ALL FOUR default
-            #   policies and calculateKeepBytes() floors each policy's keep at
-            #   its reservedSpace (cache/manager.go) -> keep >= 6+6+10 GiB of
-            #   guaranteed retention, above what the GC may drop; plus the
-            #   60-day and 48h keepDuration windows are never crossed with
-            #   active CI. The GC could therefore never fire at any number
-            #   under ~52G: shrinking the flag further only moves the ceiling.
-            #   Contrast buildkitd-arm64.yaml: same image, no GC flags at all,
-            #   and its GC reclaims.
-            #   Evidence: df 49.0G/48.9G used/142M free/100%; buildctl du
-            #   --verbose: 132 records, all Type: regular, none shared; and
-            #   the keepstorage math above. The du "Reclaimable" column is
-            #   NOT valid evidence of anything: in v0.31.0 the CLI derives it
-            #   per record as !InUse (cmd/buildctl/diskusage.go), so on this
-            #   busy CI builder every record reads false and the summary
-            #   shows Reclaimable: 0B even though the API has records to
-            #   reclaim. Valid verification metrics after the sync: `df` on
-            #   the PVC and the Total in `buildctl du` — never Reclaimable.
-            # INFRA-937 (2026-10-18): finer control now exists — the
-            # buildkitd-amd64-config ConfigMap below mounts a buildkitd.toml
-            # with an explicit [[worker.oci.gcpolicy]]: GC fires only on
-            # pressure (>8 GiB used or <2 GiB free on the tmpfs) and trims to
-            # a 1 GiB floor. The flag cannot express per-policy rules; the toml
-            # replaces the four default policies.
-            # SC-2759 (2026-10-19): that policy first carried keepDuration =
-            # "24h", and in v0.31.0 pruneOnce() skips every record used inside
-            # keepDuration whatever the size limits say (cache/manager.go:
-            # `if lastUsedAt.After(cutOff) { continue }`). A tmpfs cache is
-            # born empty at every pod start and every record had been used in
-            # the last 24 h, so the GC found nothing to delete and the 10 GiB
-            # tmpfs filled up: ENOSPC on every amd64 build of the org. Same
-            # mechanism as SC-285 above. Do not put a keepDuration in this
-            # policy.
+            # GC on. --oci-worker-gc is already true by default (v0.35.2,
+            # cmd/buildkitd/main_oci_worker.go); the policy is the toml of the
+            # buildkitd-amd64-config ConfigMap below (INFRA-937), which replaces
+            # the default policies. No --oci-worker-gc-keepstorage: it raises
+            # the guaranteed retention above what the GC may drop (SC-285).
+            # No keepDuration in that policy either: the GC skips every record
+            # used inside it (cache/manager.go) and this tmpfs, born empty,
+            # filled up (SC-2759).
+            # INFRA-2069: v0.31.0 leaked cache records after canceled builds
+            # (~30 GB that never went down), so maxUsedSpace deleted every new
+            # record. The v0.34.0 and v0.35.0 release notes list those fixes.
+            # Verify GC with `df` on the volume and the Total in `buildctl du`,
+            # never the "Reclaimable" column: the CLI derives it as !InUse
+            # (cmd/buildctl/diskusage.go).
             - --oci-worker-gc
           # INFRA-475: timeoutSeconds was 1 (the default) — on a busy builder
           # the exec probe (fork + gRPC dial) exceeded it and kubelet killed a
@@ -199,7 +162,9 @@ spec:
               # steady state; builds burst above it up to the limit.
               memory: 12Gi
             limits:
-              cpu: "4"
+              # INFRA-2069: 4 -> 12. A build was CPU-throttled for over a
+              # minute with sauvage (48 cores) at 22-29 %.
+              cpu: "12"
               # sizeLimit (48 GiB) + build headroom (peak RSS of the daemon and
               # its builds: 5.7 GiB over 4 days); an OOM kill of the daemon is
               # visible and Recreate brings it back with an empty cache.
@@ -240,7 +205,7 @@ spec:
           # dashboard, correo — hit ENOSPC). RAM is used only as it is written:
           # the GC trims to 8 GiB after each build. Verification after GC
           # changes is `df` on the volume and the Total in `buildctl du` —
-          # NEVER the "Reclaimable" column (v0.31.0 derives it per record as
+          # NEVER the "Reclaimable" column (it is derived per record as
           # !InUse, so on a busy builder it always reads 0B; SC-285).
           # INFRA-1014 (2026-11-03): this tmpfs filled 4 times since August with
           # no warning (INFRA-953). There is now an alert for it: VMRule
@@ -301,7 +266,7 @@ data:
   # a las cuatro por defecto: se dispara solo bajo presión (>8 GiB usados o
   # <2 GiB libres en el tmpfs) y poda hasta el suelo de 1 GiB. Antes el
   # default mantenía ~24 GiB de cache en RAM.
-  # SC-2759: sin keepDuration. Con él, buildkit v0.31 no borra nada usado
+  # SC-2759: sin keepDuration. Con él, buildkit no borra nada usado
   # dentro de esa ventana, y en una caché en RAM, que nace vacía en cada
   # arranque del pod, todo se había usado en las últimas 24 h: el GC no tenía
   # qué podar y el tmpfs se llenó. Lo que sí se poda va del menos al más
