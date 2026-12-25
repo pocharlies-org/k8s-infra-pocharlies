@@ -31,8 +31,8 @@ ROUTING = ROOT / "platform" / "keycloak-next" / "routing.yaml"
 # DGX-1628: /api/app/alertas* (la alerta urgente: detalle, imagen y respuesta «Lo hago/No») entra igual que pagos;
 # /api/alertas* es la de máquina (firma X-Dgx-*) y NO entra.
 APP_PREFIXES = ("PathPrefix(`/api/app/pagos`)", "PathPrefix(`/api/app/alertas`)", "PathPrefix(`/api/app/push`)",
-                "PathPrefix(`/api/app/alarma`)", "PathPrefix(`/api/hermes-panel`)", "PathPrefix(`/api/studio/agent`)",
-                "PathPrefix(`/api/skills-uso`)")
+                "PathPrefix(`/api/app/alarma`)", "PathPrefix(`/api/app/casa`)", "PathPrefix(`/api/hermes-panel`)",
+                "PathPrefix(`/api/studio/agent`)", "PathPrefix(`/api/skills-uso`)")
 
 
 def _docs(path):
@@ -59,6 +59,8 @@ class PagosSSOContract(unittest.TestCase):
         self.assertNotIn("Path(`/api/pagos`)", match)
         self.assertNotIn("PathPrefix(`/api/alarma`)", match)
         self.assertNotIn("Path(`/api/alarma`)", match)
+        self.assertNotIn("PathPrefix(`/api/casa`)", match)
+        self.assertNotIn("Path(`/api/casa`)", match)
         # DGX-729: la prueba de borde va al final de la cadena; el strip solo vacía las
         # 7 de identidad, nunca X-Edge-Proof, así que el proof sobrevive al strip.
         chain = [(m["name"], m.get("namespace", "")) for m in route["middlewares"]]
