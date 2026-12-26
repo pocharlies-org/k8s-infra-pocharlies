@@ -179,14 +179,18 @@ spec:
       cpu: "1"
       # INFRA-942 (2026-10-26): 5Gi -> 16Gi, para que el scheduler cuente con la memoria (el webhook de CNPG exige
       # además request >= shared_buffers). ks5-cp-2/3: 62,5 GiB, con 22-26 GiB libres en el peor momento de 7 días.
-      memory: "16Gi"
+      # INFRA-2112 (2026-12-26): 16Gi -> 24Gi (límite 32Gi). Cabe: ks5-cp-2 pasa a ~35 GiB pedidos y ks5-cp-3 a ~32,
+      # de ~55 asignables.
+      memory: "24Gi"
     limits:
       # SC-6471 (2026-11-24): 4 -> 5 (era «se queda en 4: ks5-cp-2 usa ~6,6 de sus 8 cores»). Con 4 el cupo se agota en régimen normal: 2,1-4,3 períodos CFS
       # throttled/s medidos sobre ~10 períodos/s (21-43% de los períodos, también fuera de la ventana del
       # incidente; p99 1m = 4 cores). 5 absorbe el pico sin comerse el nodo: a cp-2 le quedan ~1,9 cores
       # para etcd/apiserver incluso con postgres bursts-hitting-5.
       cpu: "5"
-      memory: "24Gi"
+      # INFRA-2112 (2026-12-26): 24Gi -> 32Gi. nvme-1 murió por OOM del cgroup (working set 23,66 GiB sobre 24, el
+      # nodo con 26-31 GiB libres) y hubo failover. shared_buffers, work_mem y max_connections no cambian.
+      memory: "32Gi"
 
   monitoring:
     enablePodMonitor: false
