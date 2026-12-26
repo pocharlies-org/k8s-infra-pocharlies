@@ -93,6 +93,7 @@ resources:
   - storage/longhorn/longhorn-default-backup.yaml
   - kubernetes/storage/longhorn-openclaw-encrypted.yaml
   - kubernetes/storage/longhorn-strict-local.yaml
+  - kubernetes/storage/longhorn-scratch-nvme.yaml
   - kubernetes/storage/local-path-retain.yaml
   # INFRA-1760: platform/keycloak-next sale a su propia Application `keycloak-next`
   # (patrón keycloak-sso / postgres-shared): sus ~40 Jobs PostSync ya no corren en cada

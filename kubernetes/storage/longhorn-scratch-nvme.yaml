@@ -1,0 +1,18 @@
+# Volumen de usar y tirar fuera del nodo del pod (INFRA-2124): 1 réplica en los NVMe de los ks5 y se borra con el PVC.
+# Para temporales que no caben en el disco del nodo; nunca para un dato que haya que conservar.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: longhorn-scratch-nvme
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "false"
+provisioner: driver.longhorn.io
+allowVolumeExpansion: true
+reclaimPolicy: Delete
+volumeBindingMode: Immediate
+parameters:
+  numberOfReplicas: "1"
+  staleReplicaTimeout: "30"
+  fsType: ext4
+  nodeSelector: ks5-nvme
+  diskSelector: nvme
