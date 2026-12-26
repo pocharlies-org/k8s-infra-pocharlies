@@ -32,7 +32,8 @@ ROUTING = ROOT / "platform" / "keycloak-next" / "routing.yaml"
 # /api/alertas* es la de máquina (firma X-Dgx-*) y NO entra.
 APP_PREFIXES = ("PathPrefix(`/api/app/pagos`)", "PathPrefix(`/api/app/alertas`)", "PathPrefix(`/api/app/push`)",
                 "PathPrefix(`/api/app/alarma`)", "PathPrefix(`/api/hermes-panel`)", "PathPrefix(`/api/studio/agent`)",
-                "PathPrefix(`/api/skills-uso`)")
+                "PathPrefix(`/api/skills-uso`)", "PathPrefix(`/api/app/inbox`)",
+                "PathPrefix(`/api/studio/hermes`)", "PathPrefix(`/api/hermes/`)")
 
 
 def _docs(path):
@@ -106,7 +107,7 @@ class PagosSSOContract(unittest.TestCase):
                     if route.get("priority", 0) > 400:
                         if [(m["name"], m.get("namespace", "")) for m in route.get("middlewares", [])] == canonica:
                             continue
-                        for prefix in ("/api/app", "/api/hermes-panel", "/api/studio/agent", "/api/skills-uso"):
+                        for prefix in ("/api/app", "/api/hermes/", "/api/studio/hermes", "/api/hermes-panel", "/api/studio/agent", "/api/skills-uso"):
                             self.assertNotIn(prefix, route["match"],
                                              f"{name}@{route.get('priority')} would shadow the control set")
 
