@@ -99,6 +99,9 @@ Nº de casos: **pendiente de medir**.
 - `ci.yml`: `reusable-ci.yml@acad6869…` + jobs de contrato (reconciliador de roles Keycloak con imagen fijada,
   auditor RBAC, registro `ROLES.yaml`, operabilidad Velero, propiedad de external-dns…), `duplicados.yml`,
   `pr-review.yml`, `release.yml`.
+  En el tronco no se cancela la ejecución en marcha; queda como mucho una pendiente, que la fusión siguiente
+  sustituye (sale `cancelled`). La tanda de un fallo es `git log <sha del push anterior cuya ejecución de ese
+  workflow acabó en success o failure>..<sha que falla>` (INFRA-2082).
 - Despliegue: merge a `main` → ArgoCD (`k8s-infra`, `keycloak-next`, `postgres-shared`, `traefik-*`). **Validación en producción**: probar el
   host nuevo extremo a extremo (`curl -I https://<host>` por edge y por LAN) y `kubectl get applications -n argocd`;
   Synced ≠ funcionando. Pendiente de ejecutar.
