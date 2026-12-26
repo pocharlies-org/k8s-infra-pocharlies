@@ -1,0 +1,147 @@
+# INFRA-2175 (épica INFRA-2139): cara LAN de https://artifacts.e-dani.com. Portero, oauth2-proxy y Dex
+# corren en el ns `artifacts` (overlay k8s-artifacts-pocharlies); los objetos salen de objectstore-edge.
+# SOLO LAN/tailnet/pods: este host no tiene ruta en traefik-edge (la cara pública es INFRA-2178).
+# No hay ruta a lan/, pub/, g/ ni /_gate/: todo lo demás es el 404 de Traefik.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: artifacts-host-root
+  namespace: traefik-lan
+spec:
+  redirectRegex:
+    regex: ^https://artifacts\.e-dani\.com/.*$
+    replacement: https://artifacts.e-dani.com/admin
+    permanent: false
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: artifacts-host-index
+  namespace: traefik-lan
+spec:
+  replacePathRegex:
+    regex: ^/([a-z0-9][a-z0-9-]{0,79})$
+    replacement: /artifacts/u/$1/index.html
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: artifacts-host-file
+  namespace: traefik-lan
+spec:
+  replacePathRegex:
+    regex: ^/([a-z0-9][a-z0-9-]{0,79}/.+)$
+    replacement: /artifacts/u/$1
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: artifacts-host-gate-auth
+  namespace: traefik-lan
+spec:
+  forwardAuth:
+    address: http://artifact-gate.artifacts.svc.cluster.local:8081/_gate/auth
+    # false: el portero autoriza la ruta que Traefik sirve (ya reescrita), no la que mande el cliente.
+    trustForwardHeader: false
+    authResponseHeaders: [Authorization, X-Amz-Date, X-Amz-Content-Sha256]
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: artifacts-host-strip
+  namespace: traefik-lan
+spec:
+  headers:
+    customRequestHeaders:
+      Cookie: ""
+      Authorization: ""
+      X-Auth-Request-User: ""
+      X-Auth-Request-Email: ""
+      X-Auth-Request-Preferred-Username: ""
+      X-Auth-Request-Groups: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: artifacts-host-csp
+  namespace: traefik-lan
+spec:
+  headers:
+    customResponseHeaders:
+      # La misma que el chart de artifacts (gate-middlewares.yaml): sin allow-same-origin, porque el
+      # artifact comparte host con la cookie de login y el panel.
+      Content-Security-Policy: sandbox allow-scripts allow-downloads
+      X-Content-Type-Options: nosniff
+      Referrer-Policy: no-referrer
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: lan-artifacts-host
+  namespace: traefik-lan
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: >-
+        Host(`artifacts.e-dani.com`) && Path(`/`)
+      priority: 500
+      middlewares:
+        - {name: artifacts-host-root, namespace: traefik-lan}
+      services:
+        - {name: noop@internal, kind: TraefikService}
+    # Panel (INFRA-2177): sin filtro de método, sus cambios son POST.
+    - kind: Rule
+      match: >-
+        Host(`artifacts.e-dani.com`) && (Path(`/admin`) || PathRegexp(`^/[a-z0-9][a-z0-9-]{0,79}/admin$`))
+      priority: 450
+      services:
+        - {name: artifact-gate, namespace: artifacts, port: 8080}
+    # Dex: el navegador (GET/HEAD) y, solo en la LAN, los endpoints que usa oauth2-proxy.
+    - kind: Rule
+      match: >-
+        Host(`artifacts.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && (Path(`/dex/auth`) || Path(`/dex/auth/google`) || Path(`/dex/callback`) || PathRegexp(`^/dex/static/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$`) || PathRegexp(`^/dex/theme/[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$`))
+      priority: 400
+      services:
+        - {name: dex, namespace: artifacts, port: 5556}
+    - kind: Rule
+      match: >-
+        Host(`artifacts.e-dani.com`) && (Path(`/dex/.well-known/openid-configuration`) || Path(`/dex/keys`) || Path(`/dex/token`) || Path(`/dex/userinfo`))
+      priority: 400
+      services:
+        - {name: dex, namespace: artifacts, port: 5556}
+    # Lista cerrada: cualquier otra ruta de oauth2-proxy responde 202 con el id_token.
+    - kind: Rule
+      match: >-
+        Host(`artifacts.e-dani.com`) && (Path(`/oauth2-artifacts/sign_in`) || Path(`/oauth2-artifacts/start`) || Path(`/oauth2-artifacts/callback`) || Path(`/oauth2-artifacts/sign_out`) || PathRegexp(`^/oauth2-artifacts/static/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)+$`))
+      priority: 400
+      services:
+        - {name: oauth2-proxy-artifacts, namespace: artifacts, port: 4180}
+    # /NOMBRE y /NOMBRE/RUTA -> u/NOMBRE/ del bucket, reescrito ANTES del forwardAuth.
+    - kind: Rule
+      match: >-
+        Host(`artifacts.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && PathRegexp(`^/[a-z0-9][a-z0-9-]{0,79}$`) && !Path(`/admin`) && !Path(`/dex`) && !Path(`/artifacts`) && !Path(`/oauth2-artifacts`)
+      priority: 200
+      middlewares:
+        - {name: artifacts-host-index, namespace: traefik-lan}
+        - {name: artifacts-host-gate-auth, namespace: traefik-lan}
+        - {name: artifacts-host-strip, namespace: traefik-lan}
+        - {name: artifacts-host-csp, namespace: traefik-lan}
+      services:
+        - {name: objectstore-edge, namespace: objectstore-edge, port: 8000}
+    - kind: Rule
+      match: >-
+        Host(`artifacts.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && PathRegexp(`^/[a-z0-9][a-z0-9-]{0,79}/.+$`) && !PathPrefix(`/dex/`) && !PathPrefix(`/oauth2-artifacts/`) && !PathPrefix(`/admin/`) && !PathPrefix(`/artifacts/`)
+      priority: 200
+      middlewares:
+        - {name: artifacts-host-file, namespace: traefik-lan}
+        - {name: artifacts-host-gate-auth, namespace: traefik-lan}
+        - {name: artifacts-host-strip, namespace: traefik-lan}
+        - {name: artifacts-host-csp, namespace: traefik-lan}
+      services:
+        - {name: objectstore-edge, namespace: objectstore-edge, port: 8000}
+  tls:
+    store:
+      name: default
+      namespace: traefik-lan

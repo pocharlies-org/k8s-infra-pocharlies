@@ -22,6 +22,7 @@ resources:
   - networking/traefik-lan/admin-skirmshop-canonical-lan.yaml
   - networking/traefik-lan/sauvage-bot-lan.yaml
   - networking/traefik-lan/artifacts-lan.yaml
+  - networking/traefik-lan/artifacts-host-lan.yaml
   - networking/traefik-lan/labs-lan.yaml
   - networking/traefik-lan/instagram-callback-lan.yaml
   - networking/traefik-lan/cine-lan.yaml

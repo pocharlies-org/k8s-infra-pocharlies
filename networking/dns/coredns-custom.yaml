@@ -46,6 +46,7 @@ data:
       rewrite name exact agentgateway-mcp.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact alertmanager.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact argocd.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
+      rewrite name exact artifacts.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact aurora-api.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact aurora.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact bambulab.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
