@@ -26,6 +26,7 @@ resources:
   - agentgateway-social-mcp-client.yaml
   - agentgateway-chat-mcp-client.yaml
   - agentgateway-chat-hindsight-mcp-client.yaml
+  - agentgateway-muse-mcp-client.yaml
   - jarvis-echo-client.yaml
   - correo-agente-clients.yaml
   - hindsight-reader-clients.yaml
@@ -137,6 +138,17 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: agentgateway-chat-hindsight-mcp-client
+  - name: keycloak-agentgateway-muse-mcp-client
+    files:
+      - agentgateway-muse-mcp-client.sh=scripts/agentgateway-muse-mcp-client.sh
+      - agentgateway-muse-grant-daniel.sh=scripts/agentgateway-muse-grant-daniel.sh
+      - agentgateway-chat-mcp-client.sh=scripts/agentgateway-chat-mcp-client.sh
+      - human-role-grant-daniel-lib.sh=scripts/human-role-grant-daniel-lib.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agentgateway-muse-mcp-client
   - name: keycloak-agentgateway-hindsight-personal-grants
     files:
       - agentgateway-hindsight-personal-grants.sh=scripts/agentgateway-hindsight-personal-grants.sh

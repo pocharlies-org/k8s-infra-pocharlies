@@ -507,6 +507,12 @@ no tienen rol de ruta solo gatean sus tools de escritura.
       "tools": {}
     },
     {
+      "route": "muse",
+      "path": "/muse",
+      "require": ["agentgateway-muse"],
+      "tools": {}
+    },
+    {
       "route": "hindsight-codigo",
       "path": "/hindsight-codigo",
       "require": ["agentgateway-read:hindsight-codigo"],

@@ -8,6 +8,19 @@
   },
   "roles": [
     {
+      "name": "agentgateway-muse",
+      "status": "active",
+      "meaning": "Única puerta de la ruta /muse de AgentGateway (INFRA-2159): la app Muse de Dani, un agente de Meta.",
+      "grantees": [
+        "me@e-dani.com"
+      ],
+      "privilege": {
+        "allows": "Por /muse: ver y escribir a las mesas y sesiones permitidas de Orca, leer sus respuestas, y buscar y cargar skills.",
+        "denies": "Cualquier otra ruta (el token lleva audiencia propia) y cualquier otra herramienta."
+      },
+      "origin": "agentgateway-muse-grant-daniel.sh (PostSync agentgateway-muse-mcp-client.yaml; INFRA-2159)"
+    },
+    {
       "name": "agentgateway-read:alphalink",
       "status": "active",
       "meaning": "Lectura de la ruta /alphalink de AgentGateway (SC-2725: MCP del planificador de horarios de AlphaLink).",
