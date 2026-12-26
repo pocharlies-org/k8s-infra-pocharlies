@@ -1001,7 +1001,7 @@ permanently, git revert the commit owning the reconciler (which also retires the
 
 ## 22. Hindsight read identities (`socialmedia-hindsight` + the five of Nova + `synapse-hindsight-personal`, SC-4304 S6 / INFRA-1245 / SC-5237)
 
-`hindsight-reader-clients.yaml` (seven PostSync Jobs, sync-wave 24) reconciles the
+`hindsight-reader-clients.yaml` (eight PostSync Jobs, sync-wave 24) reconciles the
 read-only Hindsight identities with `scripts/hindsight-reader-client.sh`, whose
 reviewed role set is fixed per `CLIENT_ID`; the flow is
 `keycloak-scoped-client-lib.sh`, shared with `correo-agente`:
@@ -1081,6 +1081,10 @@ ExternalSecret (`nova-herramientas`, ns `nova`) is its own PR in
 k8s-nova-pocharlies, merged once these clients exist. Rotation (weekly session,
 not on the spot): new value in 1Password, set it on the client through the admin
 API, force-sync the consumer ExternalSecret.
+
+INFRA-2037: `orca-secretaria-agentgateway` holds `agentgateway-read:hindsight-alpha` and `agentgateway-read:hindsight-secretaria`,
+two private roles this hook creates itself. Security copies the generated secret to
+the 1Password item `orca-secretaria-agentgateway`, field `KC_CLIENT_SECRET`.
 
 ## 23. Skirmbooks QA fixture user (`qa@e-dani.com`, SKIRM-494)
 

@@ -280,6 +280,7 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
 | `service-account-openclaw-readonly-agentgateway` | sa | DevOps | activo | Identidad de solo lectura de OpenClaw ante AgentGateway, más cto-office-send. |
 | `service-account-openwebui-ios-owui` | sa | DevOps | activo | SA derivada del cliente confidencial `openwebui-ios-owui` (OWU-116, S1 de OWU-95): la identidad con la que Open WebUI se autentica ante Keycloak para validar el token del usuario (userinfo/introspección) en el exchange nativo de la app. Sin roles de realm. |
 | `service-account-orca-atlantic-pods-agentgateway` | sa | DevOps | activo | Identidad de la instancia de producción de orca-pods (ns orca) ante AgentGateway: las 28 lecturas de la matriz agentgateway-read-grants más agentgateway-read:hindsight-personal y ningún agentgateway-write*. Creada por su PostSync, nunca a mano. (INFRA-1776) |
+| `service-account-orca-secretaria-agentgateway` | sa | DevOps | activo | Identidad de solo lectura de la mesa secretaria ante AgentGateway: sus bancos `secretaria` y `alpha` de Hindsight. Exactamente `agentgateway-read:hindsight-alpha` y `agentgateway-read:hindsight-secretaria` (INFRA-2037, veredicto de security). Creada por su PostSync (hindsight-reader-clients.yaml), nunca a mano. |
 | `service-account-orca-pods-test-agentgateway` | sa | DevOps | activo | Identidad de la instancia de prueba de orca-pods (ns orca-pods-test) ante AgentGateway: las 28 lecturas de la matriz agentgateway-read-grants más agentgateway-read:hindsight-personal y ningún agentgateway-write*. Creada por su PostSync, nunca a mano. (INFRA-1748) |
 | `service-account-synapse-draft-orchestrator` | sa | DevOps | activo | M2M de los borradores de Synapse; porta synapse-draft-m2m. |
 | `service-account-synapse-hindsight-personal` | sa | DevOps | activo | Identidad de solo lectura de synapse-adapter-brain-summary (ns synapse) ante AgentGateway: brain.summarize del tenant family lee el banco `personal` por /hindsight-personal (ruta MCP fija de synapse_shared.hindsight_reader, synapse#337), veredicto SC-5237 que levanta la contención SC-4823/SC-4304. Exactamente agentgateway-read:hindsight-personal y ningún agentgateway-write. Creada por su PostSync (hindsight-reader-clients.yaml), nunca a mano. |
@@ -882,6 +883,20 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "purpose": "Identidad M2M de solo lectura de Nova (el agente de voz, ns nova): banco `personal` de Hindsight por AgentGateway /hindsight-personal, en sus propias llamadas (el perfil personal existe para las llamadas de Dani, decisión 09/10-11; la decisión del 03-11 acota los lectores humanos, no las identidades de servicio dedicadas — precedente secretarias y socialmedia-hindsight). Solo lectura: agentgateway-read:hindsight-personal, ningún agentgateway-write (C2); titular revisado del PostSync agentgateway-hindsight-personal-grants (wave 25).",
       "realm_roles": [
         "agentgateway-read:hindsight-personal",
+        "default-roles-edani"
+      ],
+      "status": "activo"
+    },
+    {
+      "username": "service-account-orca-secretaria-agentgateway",
+      "type": "sa",
+      "client": "orca-secretaria-agentgateway",
+      "owner": "DevOps",
+      "source": "INFRA-2037 (veredicto de security, 26-12-2026); platform/keycloak-next/hindsight-reader-clients.yaml",
+      "purpose": "Identidad M2M de solo lectura de la mesa secretaria: bancos `secretaria` y `alpha` de Hindsight por AgentGateway. La usa un auth-proxy propio en su pod; otro proceso del mismo pod puede llamar a ese puerto.",
+      "realm_roles": [
+        "agentgateway-read:hindsight-alpha",
+        "agentgateway-read:hindsight-secretaria",
         "default-roles-edani"
       ],
       "status": "activo"

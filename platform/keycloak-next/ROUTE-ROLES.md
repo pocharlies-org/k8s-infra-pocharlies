@@ -566,6 +566,18 @@ no tienen rol de ruta solo gatean sus tools de escritura.
       }
     },
     {
+      "route": "hindsight-alpha",
+      "path": "/hindsight-alpha",
+      "require": ["agentgateway-read:hindsight-alpha"],
+      "tools": {}
+    },
+    {
+      "route": "hindsight-secretaria",
+      "path": "/hindsight-secretaria",
+      "require": ["agentgateway-read:hindsight-secretaria"],
+      "tools": {}
+    },
+    {
       "route": "hindsight-leila",
       "path": "/hindsight-leila",
       "require": ["agentgateway-read:hindsight-leila"],
