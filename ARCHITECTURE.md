@@ -217,5 +217,8 @@ Nº de casos: **pendiente de medir**.
   solo con user agent `DGXSesion/1`. `/api` y `/oauth2` no entran. Contrato:
   `tests/test_dgx_messages_mac_estaticos_contract.py`.
 
+- `buildkitd-amd64` (INFRA-2123): la caché es tmpfs en sauvage y el GC no borra capas en uso; una sola base de 36 GB
+  dejó sin caché a las demás. No entran bases de más de 8 GB comprimidas (regla en `docs/images/bases.md`, sin
+  control automático).
 
 Última verificación contra el código: 2026-10-08 · e5fe657 (origin/main)

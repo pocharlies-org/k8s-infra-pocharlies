@@ -7,11 +7,16 @@ los 24 Dockerfiles resolubles del inventario). Las imágenes hijas (INFRA-537..5
 consumen estas bases **por digest**, nunca por tag.
 
 Construcción: buildx dual-builder sobre los buildkitd remotos del namespace
-`buildkit` (`buildkitd-amd64` en atlantic, `buildkitd-arm64` en gx10-ec3d), sin QEMU;
+`buildkit` (`buildkitd-amd64` en sauvage, `buildkitd-arm64` en gx10-ec3d), sin QEMU;
 patrón canónico `dgx-infra/.github/workflows/build-bge-embedding.yml`. Cada índice
 OCI lleva manifiestos `linux/amd64` y `linux/arm64` nativos más las attestations
 de buildx. Medido el 2026-11-11 con dgx3 en modo `llm` (`phase: ready`, ventana
-creative cerrada) y el builder de atlantic libre.
+creative cerrada) y el builder amd64 (entonces en atlantic) libre.
+
+**Qué entra en `buildkitd-amd64` (INFRA-2123).** No entra una imagen cuya base
+pese más de 8 GB comprimida (suma de las capas del manifiesto); las
+`nvcr.io/nvidia/pytorch` pesan 10-14 GB. Las grandes van por su propio Job o por
+arm64 nativo. Nada lo aplica solo: se comprueba al escribir el workflow.
 
 ## base-python-slim-uv
 - tag: 3.12
