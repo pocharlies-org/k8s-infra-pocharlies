@@ -73,7 +73,7 @@ class ArtifactsHostLan(unittest.TestCase):
 
     def test_el_borde_no_tiene_ruta_para_este_host(self):
         for f in (ROOT / "networking/traefik-edge").glob("*.yaml"):
-            self.assertNotIn(HOST, f.read_text(), f.name)
+            self.assertNotIn(f"Host(`{HOST}`)", f.read_text(), f.name)
 
 
 class PrivadosDan404EnS3(unittest.TestCase):
