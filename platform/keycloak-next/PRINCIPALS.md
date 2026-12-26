@@ -395,6 +395,7 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "source": "SC-320 (alias SC-100), criterio 6 de SC-44: el usuario main; identity-bindings.yaml (usuario humano de Daniel); agentgateway-write por OWU-80 (veredicto de security de OWU-28, condición (b))",
       "purpose": "Usuario principal del operador; admin del realm por grupos, cto-office-send para /cto-office, el write global agentgateway-write concedido por OWU-80, lectura de /social concedida el 30-10 como prerrequisito C4 de P1 de SC-705/SC-1144 (SC-3805), photos-confirm-delete, el rol humano del gate de borrado del gestor de fotos (INFRA-402 G1; lo concede el PostSync photos-confirm-delete-grant-daniel-job), lectura de la memoria personal de Hindsight (agentgateway-read:hindsight-personal, rutas /hindsight-personal y /chat-hindsight-personal) por la decisión de Dani de 03-11-2026, concedida por el PostSync agentgateway-hindsight-personal-grants-job (SC-4304 S6), y agentgateway-read:photos, la lectura de /photos que trae el token de su app nativa photos-ios (INFRA-1180; lo concede el PostSync photos-app-client-job junto al client público photos-app).",
       "realm_roles": [
+        "agentgateway-muse",
         "agentgateway-read:hindsight-personal",
         "agentgateway-read:photos",
         "agentgateway-read:social",
