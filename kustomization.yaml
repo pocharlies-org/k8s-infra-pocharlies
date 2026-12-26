@@ -53,6 +53,7 @@ resources:
   - networking/traefik-edge/canonical-hosts-public.yaml
   - networking/traefik-edge/chat-public.yaml
   - networking/arc-runners/networkpolicy.yaml
+  - networking/arc-runners/arbiter-read-rbac.yaml
   - platform/casa-egress/namespace.yaml
   - platform/casa-egress/squid-config.yaml
   - platform/casa-egress/deployment.yaml

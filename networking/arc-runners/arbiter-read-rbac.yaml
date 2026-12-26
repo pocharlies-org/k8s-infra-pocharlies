@@ -1,0 +1,26 @@
+# DGX-2548: `build-dsv41-exl3-image` (k8s-ai) lee el modo de cómputo antes de compilar en un Spark. Solo `get` de ese
+# ConfigMap, que no lleva secretos. El SA es el del set `arc-k8s-sauvage`: lo comparten todos los jobs de ese set.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: arc-runners-arbiter-state-read
+  namespace: comfyui
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [gpu-arbiter-state]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: arc-runners-arbiter-state-read
+  namespace: comfyui
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: arc-runners-arbiter-state-read
+subjects:
+  - kind: ServiceAccount
+    name: arc-k8s-sauvage-gha-rs-no-permission
+    namespace: arc-runners
