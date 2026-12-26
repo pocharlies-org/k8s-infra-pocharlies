@@ -137,7 +137,7 @@ spec:
         app: oauth2-proxy
       annotations:
         # oauth2-proxy solo lee el .cfg al arrancar: subir esto con cada cambio del ConfigMap.
-        e-dani.com/config-rev: "2026-12-26-csrf-per-request"
+        e-dani.com/config-rev: "2026-12-26-casa-app-audience-csrf-per-request"
     spec:
       enableServiceLinks: false
       nodeSelector:
