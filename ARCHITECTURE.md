@@ -19,7 +19,7 @@ automático `prune: false`, `selfHeal: true`):
 
 ## 2. Dependencias, en ambos sentidos
 
-- **Depende de** — `k8s-gitops-pocharlies` (registra las Applications y su CI reutilizable `reusable-ci.yml@96ec4d91…`),
+- **Depende de** — `k8s-gitops-pocharlies` (registra las Applications y su CI reutilizable `reusable-ci.yml@acad6869…`),
   charts upstream, Cloudflare/OVH (DNS y servidores KS-5), Tailscale, Vault/1Password (ExternalSecrets), 1Password
   Connect en el propio clúster (`platform/onepassword-connect`; secretos fuera de banda: `op-credentials` en el ns
   `onepassword-connect` y `onepassword-connect-token` en `external-secrets-operator`; imagen en Harbor).
@@ -93,7 +93,10 @@ Nº de casos: **pendiente de medir**.
 
 ## 7. CI/CD y despliegue
 
-- `ci.yml` (`arc-k8s`): `reusable-ci.yml@96ec4d91…` + jobs de contrato (reconciliador de roles Keycloak con imagen fijada,
+- `ci.yml`, `duplicados.yml` y el job `ci` de `release.yml` corren en runners de GitHub (`ubuntu-latest`, INFRA-2090:
+  repo público, sin secretos con valor ni red de casa). En ARC siguen `release`, el juez de PR, el build de valkey y el
+  aviso de fallo (`notify`).
+- `ci.yml`: `reusable-ci.yml@acad6869…` + jobs de contrato (reconciliador de roles Keycloak con imagen fijada,
   auditor RBAC, registro `ROLES.yaml`, operabilidad Velero, propiedad de external-dns…), `duplicados.yml`,
   `pr-review.yml`, `release.yml`.
 - Despliegue: merge a `main` → ArgoCD (`k8s-infra`, `keycloak-next`, `postgres-shared`, `traefik-*`). **Validación en producción**: probar el
