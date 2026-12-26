@@ -34,6 +34,7 @@ CONTROL_SET = [("GET", p) for p in (
     "/api/app/secure/x",
     "/api/app/pagos/lista", "/api/app/alertas/a_x", "/api/app/alarma/estado", "/api/app/push/token", "/api/email/state",
     "/entregas", "/static/entregas/app.js", "/api/model-routing", "/api/hermes-panel", "/api/studio/agent/sessions", "/api/skills-uso/logs",
+    "/api/app/inbox", "/api/studio/hermes/chat", "/api/hermes/jarvis/turn",  # DGX-2526
     "/api/secretaria/despacho/temas", "/despacho-secretaria",
 )]
 # Escrituras del backend (regla 350): solo por POST; los GET de esas rutas se compran abajo, abiertos.
@@ -97,6 +98,15 @@ class ParidadJarvisConDgx(unittest.TestCase):
                 yield (f"{method} {path} desde {ip}",
                        _gana(rutas_j, JARVIS[2], ip, method, path),
                        _gana(rutas_d, DGX[2], ip, method, path))
+
+    def test_dgx2526_app_y_voz_van_tras_sso_en_dgx_y_dgx_lan(self):
+        rutas = _rutas(*DGX[:2])
+        for host in (DGX[2], "dgx.lan.e-dani.com"):
+            for ip in DE_CASA:
+                for method, path in (("GET", "/api/app/inbox"), ("POST", "/api/studio/hermes/chat"),
+                                     ("POST", "/api/hermes/jarvis/turn")):
+                    with self.subTest(f"{method} {path} en {host} desde {ip}"):
+                        self.assertIn(("sso-chain", "keycloak"), _cadena(_gana(rutas, host, ip, method, path)))
 
     def test_misma_cadena_de_middlewares_que_dgx(self):
         """Lo que en dgx va tras sso-chain va tras sso-chain en jarvis; lo abierto, abierto en los dos.

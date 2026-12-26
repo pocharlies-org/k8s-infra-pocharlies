@@ -11,20 +11,24 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   standard:
-    uses: pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-ci.yml@96ec4d91e103d5b62159fe5ac3d5ae9f84340063
+    uses: pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-ci.yml@ad09343718ef7bf1ed19c2af49906ed6a7a49ee1
     with:
-      runner: arc-k8s
+      # INFRA-2090: repo publico, las pruebas van a GitHub. Solo los secretos del aviso.
+      runner: ubuntu-latest
       run_node: false
       run_docker_build: false
       kustomize_paths: "."
-    secrets: inherit
+    secrets:
+      TELEGRAM_CI_BOT_TOKEN: ${{ secrets.TELEGRAM_CI_BOT_TOKEN }}
+      TELEGRAM_CI_CHAT_ID: ${{ secrets.TELEGRAM_CI_CHAT_ID }}
+      TELEGRAM_CI_THREAD_ID: ${{ secrets.TELEGRAM_CI_THREAD_ID }}
 
   keycloak-agentgateway-role-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -128,7 +132,7 @@ jobs:
   # no Keycloak image, no PyYAML; the verifiers run against a fake Keycloak
   # on 127.0.0.1. Later parts add tests with the same file pattern.
   keycloak-rbac-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -159,7 +163,7 @@ jobs:
   # SC-2822: un realm de Keycloak por web (docs/sso-por-app.md). Renderiza el
   # chart platform/keycloak-sso y comprueba la norma contra todas las rutas.
   keycloak-realm-per-web:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -179,14 +183,14 @@ jobs:
             tests/test_skirmbooks_sso_reconciler_contract.py
 
   velero-operability-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Validate Velero operability contract
         run: python3 -m unittest tests/test_velero_operability_contract.py
 
   external-dns-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Validate external-dns ownership boundary
@@ -199,7 +203,7 @@ jobs:
   # contrato cruza el regex del generador con un parseo independiente (arc-k8s +
   # setup-python 3.12 + PyYAML==6.0.2, precedente en este mismo fichero).
   coredns-edani-guard:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
@@ -215,7 +219,7 @@ jobs:
           python3 -m unittest tests/test_edani_dns_divergence_watch_contract.py -v
 
   private-service-exposure-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -227,7 +231,7 @@ jobs:
         run: python3 -m unittest tests/test_private_service_exposure_contract.py
 
   sauvage-bot-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -239,7 +243,7 @@ jobs:
         run: python3 -m unittest tests/test_sauvage_bot_contract.py
 
   onepassword-change-detector-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -251,7 +255,7 @@ jobs:
         run: python3 -m unittest tests/test_onepassword_change_detector.py tests/test_onepassword_quota_floor_contract.py tests/test_harbor_pull_ces_lists_disjoint.py -v
 
   onepassword-connect-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -260,10 +264,10 @@ jobs:
       - name: Install YAML parser
         run: python3 -m pip install --user --disable-pip-version-check PyYAML==6.0.2
       - name: Validate the 1Password Connect read path (INFRA-523)
-        run: python3 -m unittest tests/test_onepassword_connect_contract.py tests/test_onepassword_onchange_policy_contract.py tests/test_onepassword_store_wave_contract.py tests/test_alibaba_plan_policy_contract.py tests/test_spark_gpu_policy_contract.py tests/test_mac_dedicated_policy_contract.py tests/test_rtx_gpu_policy_contract.py tests/test_job_ttl_default_policy_contract.py tests/test_arc_runner_ttl_policy_contract.py tests/test_control_plane_toleration_policy_contract.py tests/test_orca_pods_admission_policy_contract.py tests/test_app_namespaces_policy_contract.py -v
+        run: python3 -m unittest tests/test_onepassword_connect_contract.py tests/test_onepassword_onchange_policy_contract.py tests/test_onepassword_store_wave_contract.py tests/test_alibaba_plan_policy_contract.py tests/test_spark_gpu_policy_contract.py tests/test_mac_dedicated_policy_contract.py tests/test_rtx_gpu_policy_contract.py tests/test_job_ttl_default_policy_contract.py tests/test_arc_runner_ttl_policy_contract.py tests/test_control_plane_toleration_policy_contract.py tests/test_orca_pods_admission_policy_contract.py tests/test_app_namespaces_policy_contract.py tests/test_arc_fork_hook_contract.py -v
 
   synapse-sre-postgres-role-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Validate least-privilege SRE database roles
@@ -274,7 +278,7 @@ jobs:
   # incidente: retry del daily failed en la misma pasada, catch-up del ScheduledBackup,
   # tope de 4 intentos, las carreras SC-6103 y los umbrales por evento.
   cnpg-backup-guard-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -290,7 +294,7 @@ jobs:
   # postgres-shared-role-settings ante indisponibilidad transitoria del primario
   # (SC-6473), como sus hermanos agent-transcripts y catalogo-schema.
   postgres-shared-postsync-sql-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -302,7 +306,7 @@ jobs:
         run: python3 -m unittest tests/test_postgres_shared_postsync_sql_contract.py -v
 
   skirmbooks-ui-db-role-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -314,7 +318,7 @@ jobs:
         run: python3 -m unittest tests/test_skirmbooks_ui_db_role_contract.py
 
   shared-valkey-acl-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -337,7 +341,7 @@ jobs:
   # (Role sin pods/exec, NetworkPolicy del 26379, Services *-master intactos).
   # La decisión es stdlib; el YAML parser es para los contratos de manifiesto.
   valkey-master-labeler-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -349,7 +353,7 @@ jobs:
         run: python3 -m unittest tests/test_valkey_master_labeler_contract.py tests/test_valkey_master_labeler_loop.py -v
 
   longhorn-strict-local-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -363,7 +367,7 @@ jobs:
   # INFRA-1099 ronda 2 (INFRA-1276): el pin de /etc/hosts que fija el destino
   # del espejo de Harbor al borde publico en los nodos OVH.
   harbor-registries-ovh-hosts-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -375,7 +379,7 @@ jobs:
         run: python3 -m unittest tests/test_harbor_registries_ovh_hosts_contract.py -v
 
   image-inventory-graph-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -388,7 +392,7 @@ jobs:
 
   # SC-5299 (CA8): cut/undo scripts pinned by sha256 and the inotify limit of the nodes.
   ca8-scripts-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -407,7 +411,7 @@ jobs:
   # ship a Metadata-only policy, write policy+dir before the config, and
   # carry a disk preflight whose ceiling math matches the rotation values.
   k3s-apiserver-audit-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6
@@ -421,7 +425,7 @@ jobs:
   # INFRA-1736: la ClusterPolicy company-control-solo-panel es la puerta de la
   # ventana de reinicio de Orca; su contrato se valida aqui, no en produccion.
   company-control-policy-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v6

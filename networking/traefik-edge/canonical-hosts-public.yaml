@@ -186,7 +186,7 @@ spec:
     - kind: Rule
       match: Host(`litellm.e-dani.com`)
       services:
-        - {name: litellm, namespace: litellm, port: 4000}
+        - {name: litellm, namespace: litellm, port: 4000, nativeLB: true}
   tls:
     store:
       name: default

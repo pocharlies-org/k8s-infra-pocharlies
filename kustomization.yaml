@@ -110,6 +110,8 @@ resources:
   - platform/arc/rbac-hermes-despliegue.yaml
   - platform/arc/rbac-manifestguard.yaml
   - platform/arc/rbac-llm-cache-warm.yaml
+  # INFRA-1994: hook de los runners de organizacion que mata el job de un PR de fork.
+  - platform/arc/hook-fork.yaml
   - platform/qa-rbac/rbac.yaml
   - platform/orca-pods-rbac/dgx-messages.yaml
   - platform/orca-pods-rbac/company-crm.yaml
