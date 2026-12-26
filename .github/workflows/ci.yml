@@ -68,6 +68,7 @@ jobs:
           sh -n platform/keycloak-next/scripts/jarvis-echo-client.sh
           sh -n platform/keycloak-next/scripts/correo-agente-client.sh
           sh -n platform/keycloak-next/scripts/hindsight-reader-client.sh
+          sh -n platform/keycloak-next/scripts/hindsight-secretaria-roles.sh
           sh -n platform/keycloak-next/scripts/keycloak-scoped-client-lib.sh
           sh -n platform/keycloak-next/scripts/agentgateway-read-grants.sh
           sh -n platform/keycloak-next/scripts/agentgateway-social-mcp-client.sh

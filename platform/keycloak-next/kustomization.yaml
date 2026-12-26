@@ -29,6 +29,7 @@ resources:
   - jarvis-echo-client.yaml
   - correo-agente-clients.yaml
   - hindsight-reader-clients.yaml
+  - hindsight-secretaria-roles.yaml
   - hindsight-leila-grants.yaml
   - agentgateway-smoke-operator-client.yaml
   - orca-pods-test-agentgateway-client.yaml
@@ -169,6 +170,14 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: hindsight-reader-client
+  - name: keycloak-hindsight-secretaria-roles
+    files:
+      - hindsight-secretaria-roles.sh=scripts/hindsight-secretaria-roles.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: hindsight-secretaria-roles
   - name: keycloak-agentgateway-smoke-operator-client
     files:
       - agentgateway-smoke-operator-client.sh=scripts/agentgateway-smoke-operator-client.sh
