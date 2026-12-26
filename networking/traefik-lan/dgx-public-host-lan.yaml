@@ -231,15 +231,20 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
-    # SC-5366 (Dani, 11-11): la Alarma sí pide Keycloak en LAN y tailnet, como Nova (420).
     # Su guarda (`guarda_app`) lee la identidad solo del JWT verificado (DGX-807) y la 300 estampa
     # cabeceras, que el backend no cree: sin Bearer el email es vacío y `/api/app/alarma` daba 403
     # hasta a Dani (medido: /api/identidad 200 en la misma página y el mismo minuto). Va la página
     # (/alarma) para que la carga lleve al login, y la API entera: `PathPrefix` cubre las órdenes
     # (/confirmar, /desarmar), las cámaras (/directo, /foto, /eventos) y la planta. El borde ya la
     # tenía en su control set (networking/traefik-edge/dgx-dashboard-public.yaml); faltaba el espejo.
+    # DGX-2536 (25-12): el plano de la casa (/casa y /api/app/casa*) pide Keycloak en LAN y tailnet,
+    # con la misma regla que la Alarma (SC-5366): su PUT lee la identidad solo del JWT verificado y
+    # la 300 estampa cabeceras, así que sin sso-chain hasta Dani recibiría 403 al guardar.
+    # Va la página (/casa) para que la carga lleve al login y la API entera (lecturas y PUT); el
+    # borde la tiene en su control set (networking/traefik-edge/dgx-dashboard-public.yaml).
+    # La superficie de máquina /api/casa/* (HMAC V2) NO entra: sigue en la 300, como /api/alarma*.
     - kind: Rule
-      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (Path(`/alarma`) || PathPrefix(`/api/app/alarma`))
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (Path(`/alarma`) || PathPrefix(`/api/app/alarma`) || Path(`/casa`) || PathPrefix(`/api/app/casa`))
       priority: 415
       middlewares:
         - name: dgx-strip-identity-headers

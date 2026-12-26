@@ -203,6 +203,8 @@ spec:
     # SC-1316: la pagina /entregas del dashboard y sus assets propios van
     # tambien por sso-chain para LAN/tailnet/cluster (C3): sin esto, la lista
     # queda abierta mientras su API (/api/company/entregas) exige login.
+    # DGX-2536 (25-12): /api/app/casa* entra igual que /api/app/alarma* (SSO del panel; el PUT solo
+    # autorizados); /api/casa/* es la superficie de máquina con HMAC V2 y no entra, como /api/alarma*.
     # dgx.app.pagos.v1 (03-10-2026): mismo control-set que traefik-lan para el
     # acceso LAN/tailnet al host publico (la app usa dgx.lan, pero un caller de
     # tailnet que entre por dgx.e-dani.com no debe saltarse el sso-chain que
@@ -231,7 +233,7 @@ spec:
     # DGX-2526 (security): /api/app/inbox, /api/studio/hermes y /api/hermes/ (voz: Jarvis es solo de Dani)
     # entran igual: el backend solo cree en el JWT verificado y sin sso-chain darían 403/401.
     - kind: Rule
-      match: Host(`dgx.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && (PathPrefix(`/api/company`) || PathPrefix(`/api/litellm/keys`) || PathPrefix(`/api/litellm/config`) || PathPrefix(`/api/messages`) || PathPrefix(`/api/autoreply`) || PathPrefix(`/api/claude-sessions`) || PathPrefix(`/api/hermes-sessions`) || PathPrefix(`/api/app/secure`) || PathPrefix(`/api/app/pagos`) || PathPrefix(`/api/app/alertas`) || PathPrefix(`/api/app/alarma`) || PathPrefix(`/api/app/push`) || PathPrefix(`/api/email/state`) || PathPrefix(`/plaud`) || PathPrefix(`/api/plaud`) || PathPrefix(`/entregas`) || PathPrefix(`/static/entregas`) || PathPrefix(`/api/model-routing`) || PathPrefix(`/api/hermes-panel`) || PathPrefix(`/api/studio/agent`) || PathPrefix(`/api/skills-uso`) || PathPrefix(`/api/app/inbox`) || PathPrefix(`/api/studio/hermes`) || PathPrefix(`/api/hermes/`) || PathPrefix(`/api/nova`) || PathPrefix(`/api/cine`) || Path(`/api/arreglar/auditoria`) || (PathPrefix(`/api/secretaria`) && !PathRegexp(`^/api/secretaria/despacho(/secretaria(-[a-z]+)?)?/escalar$`)) || PathPrefix(`/despacho-secretaria`))
+      match: Host(`dgx.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && (PathPrefix(`/api/company`) || PathPrefix(`/api/litellm/keys`) || PathPrefix(`/api/litellm/config`) || PathPrefix(`/api/messages`) || PathPrefix(`/api/autoreply`) || PathPrefix(`/api/claude-sessions`) || PathPrefix(`/api/hermes-sessions`) || PathPrefix(`/api/app/secure`) || PathPrefix(`/api/app/pagos`) || PathPrefix(`/api/app/alertas`) || PathPrefix(`/api/app/alarma`) || PathPrefix(`/api/app/casa`) || PathPrefix(`/api/app/push`) || PathPrefix(`/api/email/state`) || PathPrefix(`/plaud`) || PathPrefix(`/api/plaud`) || PathPrefix(`/entregas`) || PathPrefix(`/static/entregas`) || PathPrefix(`/api/model-routing`) || PathPrefix(`/api/hermes-panel`) || PathPrefix(`/api/studio/agent`) || PathPrefix(`/api/skills-uso`) || PathPrefix(`/api/app/inbox`) || PathPrefix(`/api/studio/hermes`) || PathPrefix(`/api/hermes/`) || PathPrefix(`/api/nova`) || PathPrefix(`/api/cine`) || Path(`/api/arreglar/auditoria`) || (PathPrefix(`/api/secretaria`) && !PathRegexp(`^/api/secretaria/despacho(/secretaria(-[a-z]+)?)?/escalar$`)) || PathPrefix(`/despacho-secretaria`))
       priority: 400
       middlewares:
         - name: dgx-strip-identity-headers
