@@ -1,7 +1,8 @@
 """DGX-2363: contract of the public OIDC client `casa-app` (app casa-ios).
 
-The PostSync reconciler `casa-app-client.sh` owns one IdP fact: the public
-client `casa-app` in realm `edani` that opens the native iOS app casa-ios
+The PostSync reconciler `casa-app-client.sh` owns the `edani` realm session
+times, the optional scope `offline_access` of `casa-app` (INFRA-2234) and the
+public client `casa-app` in realm `edani` that opens the native iOS app casa-ios
 (pocharlies-org/casa-ios, bundle com.e-dani.casa): Authorization Code + PKCE
 S256, exact single redirect `dgx://oauth/callback`, empty webOrigins,
 fullScopeAllowed=false, an audience mapper `aud-casa-app` (aud=casa-app in
