@@ -103,6 +103,8 @@ def test_public_ui_routes_are_sso_gated_and_dns_is_wildcard_owned():
             "external-dns.alpha.kubernetes.io/exclude": "true"
         }
     assert hosts(api) == API_EDGE_HOSTS
+    # INFRA-2171: Home Assistant is LAN and tailnet only.
+    assert "home-assistant.e-dani.com" not in hosts(ui)
 
     for rule in ui["spec"]["routes"]:
         middleware_names = {item["name"] for item in rule.get("middlewares", [])}
