@@ -108,7 +108,6 @@ providers:
       - harbor
       - cv
       - web
-      - homeassistant
       - teslamate
       - jarvis
       - keycloak
@@ -149,7 +148,6 @@ providers:
       - harbor
       - cv
       - web
-      - homeassistant
       - teslamate
       - jarvis
       - keycloak
