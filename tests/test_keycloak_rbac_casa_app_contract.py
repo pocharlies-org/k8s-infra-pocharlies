@@ -146,6 +146,12 @@ mapper_doc() {
 case "$command" in
   get)
     case "$endpoint" in
+      realms/edani)
+        sed 's|^\([^=]*\)=\(.*\)$|"\1":\2,|' "$state/realm" | tr -d '\n' | sed 's|^|{|;s|,$|}|'
+        exit 0
+        ;;
+      client-scopes) printf 'off-uuid,offline_access\n'; exit 0 ;;
+      clients/*/optional-client-scopes) cat "$state/optional" 2>/dev/null; exit 0 ;;
       clients)
         if [ -f "$state/client" ]; then
           case "$fields" in *clientId*) printf 'casa-uuid,casa-app\n' ;; *) printf 'casa-uuid\n' ;; esac
@@ -168,7 +174,7 @@ case "$command" in
         ;;
       clients/*/evaluate-scopes/*)
         if [ -f "$state/token" ]; then cat "$state/token"; else
-          printf '{"azp":"casa-app","aud":"casa-app","email":"me@e-dani.com","groups":["/edani-admins"]}\n'
+          printf '{"azp":"casa-app","aud":"casa-app","email":"me@e-dani.com","groups":["/edani-admins"],"realm_access":{"roles":["offline_access"]}}\n'
         fi
         exit 0
         ;;
@@ -201,6 +207,8 @@ case "$command" in
     ;;
   update)
     case "$endpoint" in
+      realms/edani) cp "$pending" "$state/realm"; exit 0 ;;
+      clients/*/optional-client-scopes/off-uuid) echo offline_access > "$state/optional"; exit 0 ;;
       clients/*/protocol-mappers/models/*)
         n="$(flag name "$pending")"; [ -n "$n" ] || exit 2
         cp "$pending" "$state/mapper-$n"
@@ -218,10 +226,20 @@ esac
 """
 
 
+REALM_SESSIONS = [
+    "ssoSessionIdleTimeout=2592000",
+    "ssoSessionMaxLifespan=31536000",
+    "offlineSessionIdleTimeout=2592000",
+    "offlineSessionMaxLifespanEnabled=false",
+]
+
+
 def complete_fixtures():
     lines = list(CLIENT_FLAGS)
     return {
         "client": "\n".join(lines) + "\n",
+        "realm": "\n".join(REALM_SESSIONS) + "\n",
+        "optional": "offline_access\n",
         "mapper-aud-casa-app": "\n".join(AUD_MAPPER) + "\n",
         "mapper-casa-app-email": "\n".join(EMAIL_MAPPER) + "\n",
         "mapper-casa-app-groups": "\n".join(GROUPS_MAPPER) + "\n",
@@ -252,6 +270,8 @@ class CasaAppClientFunctionalTest(unittest.TestCase):
             self.assertIn(expected, flags)
         for mapper in ("aud-casa-app", "casa-app-email", "casa-app-groups"):
             self.assertIn("mapper-" + mapper, state)
+        self.assertEqual("offline_access\n", state["optional"])
+        self.assertEqual(REALM_SESSIONS, state["realm"].splitlines())
         self.assertIn("create clients", journal)
         self.assertIn("evaluate-scopes/generate-example-access-token", journal)
         # Never touches AgentGateway roles or grants.
@@ -312,6 +332,21 @@ class CasaAppClientFunctionalTest(unittest.TestCase):
         result, _, _ = self.run_reconciler("audit", fixtures=fixtures)
         self.assertNotEqual(0, result.returncode)
         self.assertIn("no email claim", result.stderr)
+
+    def test_audit_fails_without_offline_scope(self):
+        fixtures = complete_fixtures()
+        del fixtures["optional"]
+        result, _, _ = self.run_reconciler("audit", fixtures=fixtures)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("offline_access is not an optional scope", result.stderr)
+
+    def test_audit_fails_on_realm_session_drift(self):
+        fixtures = complete_fixtures()
+        fixtures["realm"] = fixtures["realm"].replace(
+            "ssoSessionIdleTimeout=2592000", "ssoSessionIdleTimeout=1800")
+        result, _, _ = self.run_reconciler("audit", fixtures=fixtures)
+        self.assertNotEqual(0, result.returncode)
+        self.assertIn("realm ssoSessionIdleTimeout is not 2592000", result.stderr)
 
     def test_rollback_disables_client_and_never_deletes(self):
         result, journal, state = self.run_reconciler("rollback", fixtures=complete_fixtures())
