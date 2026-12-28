@@ -3,6 +3,9 @@
 # harbor_registries_enabled, so home nodes running this role are untouched.
 - ansible.builtin.include_tasks: registries.yml
 - ansible.builtin.include_tasks: config.yml
+- ansible.builtin.include_role:
+    name: k3s_worker
+    tasks_from: image_max_age
 
 - name: Install k3s server
   ansible.builtin.shell:
