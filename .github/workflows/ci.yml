@@ -129,6 +129,7 @@ jobs:
             tests/test_keycloak_hook_cpu_request_contract.py \
             tests/test_google_broker_link_only_contract.py \
             tests/test_arc_manifestguard_rbac_contract.py \
+            tests/test_chat_deny_hooks_contract.py \
             tests/test_mac_worker_agent_apaga.py
 
   # INFRA-219: realm RBAC catalog (ROLES.yaml) and its verifiers. Stdlib only:
