@@ -1,18 +1,10 @@
-# DGX-787 P2: builder arm64 temporal en dgx3 para la imagen vllm-glm53-kindling
-# (k8s-ai-pocharlies, images/glm53-kindling + .github/workflows/build-glm53-image.yml).
+# Builder arm64 de dgx3 (DGX-787 P2), hermano de buildkitd-arm64.yaml: misma configuración rootless, GC 40GB y secreto
+# harbor-push, fijado a dgx3 y sin GPU.
 #
-# Copia de buildkitd-arm64.yaml (misma imagen por digest, rootless, seccomp,
-# GC 40GB, secreto harbor-push) con tres diferencias:
-#   - fijado a dgx3 (no a gx10-ec3d: allí comparte nodo con el residente y tiene
-#     16Gi / 2 CPU, y la compilación de FlashKDA/CUTLASS no cabe);
-#   - requests 32Gi / limits 64Gi y 8-10 CPU, sin GPU (el smoke GPU es un Job aparte);
-#   - `replicas: 0` (DGX-815): se encendió con #279 para construir la imagen nccl-ring
-#     (k8s-ai-pocharlies, .github/workflows/build-nccl-ring-image.yml, sha256:79db26e7…)
-#     y se apagó al acabarla (rama DGX-815-builder-dgx3-off), como #278 de DGX-796.
-#     El PVC de caché se queda.
+# `replicas: 0` en git: las réplicas vivas las mueve el árbitro (DGX-2548) y la Application `buildkit` las ignora.
 #
-# Labels propios (arch: arm64-dgx3): el Service `buildkitd-arm64` selecciona
-# app=buildkitd + arch=arm64 y no debe repartir builds hacia este pod.
+# Los Deployments conservan selectores distintos (arch: arm64 / arm64-dgx3); los dos pods llevan builder-pool: arm64,
+# que es lo que selecciona el Service `buildkitd-arm64` (INFRA-2308).
 # Los runners arc-k8s ya llegan al :1234 del ns buildkit (networking/arc-runners).
 apiVersion: apps/v1
 kind: Deployment
@@ -37,6 +29,7 @@ spec:
       labels:
         app: buildkitd
         arch: arm64-dgx3
+        builder-pool: arm64 # INFRA-2308: la que selecciona el Service buildkitd-arm64
       annotations:
         # Sin inyección del agente de Vault: el webhook pone allowPrivilegeEscalation
         # a false en TODOS los contenedores y rompe rootlesskit.
@@ -104,16 +97,13 @@ spec:
                 - SETUID
                 - SETGID
           resources:
-            # La memoria de dgx3 es unificada con la GPU (~121 GiB asignables): 64Gi
-            # de techo dejan margen al residente y al tercer rango de qwen38. El
-            # paralelismo de nvcc se acota con MAX_JOBS en el workflow de la imagen;
-            # los 8-10 CPU se ajustan con la primera medida.
+            # INFRA-2308: la memoria de dgx3 es unificada con la GPU; el builder pide poco para convivir con sus residentes.
             requests:
-              cpu: "8"
-              memory: 32Gi
+              cpu: "500m"
+              memory: 2Gi
             limits:
-              cpu: "10"
-              memory: 64Gi
+              cpu: "4"
+              memory: 12Gi
           ports:
             - name: buildkit
               containerPort: 1234

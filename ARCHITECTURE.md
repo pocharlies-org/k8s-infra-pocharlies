@@ -219,6 +219,9 @@ Nº de casos: **pendiente de medir**.
   solo con user agent `DGXSesion/1`. `/api` y `/oauth2` no entran. Contrato:
   `tests/test_dgx_messages_mac_estaticos_contract.py`.
 
+- `buildkit/` lo aplica la Application `buildkit` (k8s-gitops), no `k8s-infra` (INFRA-2308): las réplicas de
+  `buildkitd-arm64` y `buildkitd-arm64-dgx3` las mueve el árbitro y Argo las ignora. El Service `buildkitd-arm64`
+  selecciona `builder-pool: arm64`, que llevan los dos pods.
 - `buildkitd-amd64` (INFRA-2123): la caché es tmpfs en sauvage y el GC no borra capas en uso; una sola base de 36 GB
   dejó sin caché a las demás. No entran bases de más de 8 GB comprimidas (regla en `docs/images/bases.md`, sin
   control automático).

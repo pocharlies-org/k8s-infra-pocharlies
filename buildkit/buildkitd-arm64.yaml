@@ -21,6 +21,7 @@ spec:
       labels:
         app: buildkitd
         arch: arm64
+        builder-pool: arm64 # INFRA-2308: la que selecciona el Service buildkitd-arm64
       annotations:
         # Disable Vault agent injection: the injector's MutatingWebhook resets
         # allowPrivilegeEscalation to false on ALL containers, breaking rootlesskit.
@@ -223,9 +224,10 @@ metadata:
     arch: arm64
 spec:
   type: ClusterIP
+  # INFRA-2308: reparte a buildkitd-arm64 y a buildkitd-arm64-dgx3; el que esté encendido atiende los builds.
   selector:
     app: buildkitd
-    arch: arm64
+    builder-pool: arm64
   ports:
     - name: buildkit
       port: 1234

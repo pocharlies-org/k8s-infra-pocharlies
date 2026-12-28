@@ -134,7 +134,7 @@ resources:
   - platform/harbor/s3-credentials.yaml
   - platform/harbor/generated-keys.yaml
   - networking/traefik-edge/videovigilancia-public.yaml
-  - buildkit
+  # INFRA-2308: buildkit/ lo aplica su propia Application `buildkit` (k8s-gitops-pocharlies), que no revierte réplicas.
   - kubernetes/apps/sauvage-bot
   - kubernetes/workloads/sauvage-zombie-watchdog.yaml
   - kubernetes/workloads/company-dreaming-cronjob.yaml
