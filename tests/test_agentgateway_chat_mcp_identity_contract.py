@@ -107,7 +107,7 @@ class AgentGatewayChatMcpIdentityContractTest(unittest.TestCase):
     def test_manifest_pins_the_realm_scope_env(self):
         manifest = (BASE / "agentgateway-chat-mcp-client.yaml").read_text()
         self.assertIn(
-            "{ name: REALM_SCOPE_ROLE_NAMES, value: agentgateway-write }", manifest
+            '{ name: REALM_SCOPE_ROLE_NAMES, value: "agentgateway-write agentgateway-write:chat-navegador" }', manifest
         )
 
     def test_manifest_is_a_hardened_postsync_job_with_no_secret(self):
@@ -124,7 +124,7 @@ class AgentGatewayChatMcpIdentityContractTest(unittest.TestCase):
         self.assertIn('agentgateway.e-dani.com/reconcile-contract-version: "1"', manifest)
         self.assertIn("name: CLIENT_ID, value: agentgateway-chat-mcp", manifest)
         self.assertIn(
-            'name: REDIRECT_URIS, value: "https://chat.e-dani.com/oauth/clients/mcp:chat-atlassian/callback"',
+            'name: REDIRECT_URIS, value: "https://chat.e-dani.com/oauth/clients/mcp:chat-atlassian/callback https://chat.e-dani.com/oauth/clients/mcp:chat-playwright/callback"',
             manifest,
         )
         self.assertIn("name: MAPPER_NAME, value: aud-mcp", manifest)

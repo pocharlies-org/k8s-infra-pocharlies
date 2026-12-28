@@ -56,7 +56,7 @@ spec:
             # pins as the candidate (measured precedents: mcp:social, mcp:workspace).
             # Adding a connection id later is one additive token here, never a
             # wildcard.
-            - { name: REDIRECT_URIS, value: "https://chat.e-dani.com/oauth/clients/mcp:chat-atlassian/callback" }
+            - { name: REDIRECT_URIS, value: "https://chat.e-dani.com/oauth/clients/mcp:chat-atlassian/callback https://chat.e-dani.com/oauth/clients/mcp:chat-playwright/callback" }
             - { name: AGENTGATEWAY_AUDIENCE, value: mcp.lan.e-dani.com }
             - { name: MAPPER_NAME, value: aud-mcp }
             - { name: PKCE_METHOD, value: S256 }
@@ -69,7 +69,9 @@ spec:
             # agentgateway-write-role.sh / agentgateway-write-grant-daniel.sh).
             # The set is pinned immutable in the script; widening it is a
             # reviewed contract change.
-            - { name: REALM_SCOPE_ROLE_NAMES, value: agentgateway-write }
+            # DGX-2616: chat-navegador lo crea la wave 22 y abre solo /chat-playwright.
+            - { name: REALM_SCOPE_ROLE_NAMES, value: "agentgateway-write agentgateway-write:chat-navegador" }
+            - { name: EXPECTED_REALM_SCOPE_ROLE_NAMES, value: "agentgateway-write agentgateway-write:chat-navegador" }
             - { name: RECONCILE_CONTRACT_VERSION, value: "1" }
             - { name: HOME, value: /tmp }
           resources:
