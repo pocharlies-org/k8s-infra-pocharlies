@@ -35,6 +35,7 @@ CONTROL_SET = [("GET", p) for p in (
     "/api/app/pagos/lista", "/api/app/alertas/a_x", "/api/app/alarma/estado", "/api/app/push/token", "/api/email/state",
     "/entregas", "/static/entregas/app.js", "/api/model-routing", "/api/hermes-panel", "/api/studio/agent/sessions", "/api/skills-uso/logs",
     "/api/app/inbox", "/api/studio/hermes/chat", "/api/hermes/jarvis/turn",  # DGX-2526
+    "/api/jarvis/ws", "/api/jarvis/settings",  # DGX-2655
     "/api/secretaria/despacho/temas", "/despacho-secretaria",
 )]
 # Escrituras del backend (regla 350): solo por POST; los GET de esas rutas se compran abajo, abiertos.
@@ -104,7 +105,9 @@ class ParidadJarvisConDgx(unittest.TestCase):
         for host in (DGX[2], "dgx.lan.e-dani.com"):
             for ip in DE_CASA:
                 for method, path in (("GET", "/api/app/inbox"), ("POST", "/api/studio/hermes/chat"),
-                                     ("POST", "/api/hermes/jarvis/turn")):
+                                     ("POST", "/api/hermes/jarvis/turn"),
+                                     ("GET", "/api/jarvis/ws"), ("GET", "/api/jarvis/settings"),  # DGX-2655
+                                     ("POST", "/api/jarvis/settings")):
                     with self.subTest(f"{method} {path} en {host} desde {ip}"):
                         self.assertIn(("sso-chain", "keycloak"), _cadena(_gana(rutas, host, ip, method, path)))
 
