@@ -31,6 +31,16 @@
 # ExternalName DENTRO de la ns traefik-edge apuntando al FQDN del servicio real;
 # la IngressRoute referencia ese Service (misma ns, sin namespace). El provider
 # lo permite vía `allowExternalNameServices: true`.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: chat-deny-hooks
+  namespace: traefik-edge
+spec:
+  ipAllowList:
+    sourceRange:
+      - 127.0.0.1/32
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -157,6 +167,18 @@ spec:
       services:
         - name: edge-oauth2-proxy-chat
           port: 4180
+    # DGX-2612 (security C1): el hook de automatizaciones se autentica solo con el
+    # token de la URL y con `Authorization: Bearer x` saltaba la SSO. Solo se llama
+    # dentro del cluster; por aqui, 403. Mismo match en el otro borde.
+    - kind: Rule
+      match: Host(`chat.e-dani.com`) && PathPrefix(`/api/v1/automations/hooks`)
+      priority: 101
+      middlewares:
+        - name: chat-deny-hooks
+          namespace: traefik-edge
+      services:
+        - name: edge-chat-public
+          port: 80
     # SC-2732: pareo Universal Links de la app iOS. Sin cadena SSO: swcd no
     # manda credenciales. `priority` para ganar a la regla genérica (más larga).
     - kind: Rule
