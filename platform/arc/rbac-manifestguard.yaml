@@ -21,7 +21,7 @@
 #
 # ALCANCE EXACTO. Un solo recurso, tres verbos de lectura. Ningún verbo de escritura en ningún
 # sitio de este fichero: el guard lee el esquema, no toca nada. Precedente del mismo patrón con
-# privilegio real: platform/arc/rbac-hermes-despliegue.yaml (SC-5371).
+# privilegio real: SC-5371.
 #
 # ClusterRoleBinding y NO RoleBinding: `customresourcedefinitions` es cluster-scoped y un
 # RoleBinding no otorga acceso a un recurso cluster-scoped (la spec de la historia decía

@@ -1,19 +1,5 @@
-"""El ClusterSecretStore kubernetes `kubernetes-control-nexus-pagos` y su RBAC mínimo: los secretos HMAC
-de la alerta urgente del dashboard, que viven en `control-nexus` y genera in-cluster el ESO del
-dashboard (nunca 1Password):
-
-  - `dgx-dashboard-alertas-hermes`    → POST /api/alertas (DGX-1628: la alerta urgente de Hermes)
-  - `dgx-dashboard-alertas-notificaciones` → POST /api/alertas con la clase `notificaciones`
-    (DGX-1999: el dispatch de notificaciones de chats, que vive en el ns `whatsapp-mcp`)
-
-SC-7652 (09-12-2026): fuera `dgx-dashboard-pagos` y `dgx-dashboard-pagos-decision`, que solo leía el plugin
-`confirmar-pago` de Hermes, retirado con la secretaría.
-
-Este test fija el alcance, que es lo que hace segura la apertura: `get` exacto y nada más, esos
-nombres y ningún otro Secret, una sola identidad (la SA del store) y que SOLO los ns `hermes` y
-`whatsapp-mcp` puedan nombrar el store (whatsapp-mcp solo consume el secreto de notificaciones).
-Un `list`/`watch`, un resourceNames suelto, una segunda SA vinculada o un store sin `conditions`
-son escándalo.
+"""El store `kubernetes-control-nexus-pagos`: solo `get` de `dgx-dashboard-alertas-notificaciones` (POST /api/alertas,
+DGX-1999), una sola identidad (la SA del store, en `whatsapp-mcp`) y solo ese namespace puede nombrarlo (DGX-1628).
 """
 import pathlib
 import unittest
@@ -25,7 +11,7 @@ STORE = ROOT / "platform" / "external-secrets" / "cluster-secret-store-control-n
 KUSTOMIZATION = ROOT / "kustomization.yaml"
 
 SA = "eso-control-nexus-pagos-reader"
-SECRETS = ["dgx-dashboard-alertas-hermes", "dgx-dashboard-alertas-notificaciones"]
+SECRETS = ["dgx-dashboard-alertas-notificaciones"]
 
 
 def _docs():
@@ -36,13 +22,13 @@ def _kind(kind):
     return [d for d in _docs() if d["kind"] == kind]
 
 
-class PagosHermesReaderContract(unittest.TestCase):
-    def test_store_kubernetes_lee_de_control_nexus_como_sa_de_hermes(self):
+class AlertasReaderContract(unittest.TestCase):
+    def test_store_kubernetes_lee_de_control_nexus_como_sa_de_whatsapp(self):
         (store,) = _kind("ClusterSecretStore")
         self.assertEqual(store["metadata"]["name"], "kubernetes-control-nexus-pagos")
         self.assertEqual(store["metadata"]["annotations"]["argocd.argoproj.io/sync-wave"], "-4")
         k = store["spec"]["provider"]["kubernetes"]
-        self.assertEqual(k["auth"]["serviceAccount"], {"name": SA, "namespace": "hermes"})
+        self.assertEqual(k["auth"]["serviceAccount"], {"name": SA, "namespace": "whatsapp-mcp"})
         self.assertEqual(k["remoteNamespace"], "control-nexus")
         self.assertEqual(k["server"]["url"], "kubernetes.default")
         self.assertEqual(k["server"]["caProvider"], {"type": "ConfigMap", "name": "kube-root-ca.crt",
@@ -50,10 +36,10 @@ class PagosHermesReaderContract(unittest.TestCase):
 
     def test_el_store_solo_lo_pueden_nombrar_los_ns_listados(self):
         """Condición 3 de security en DGX-1628 (comentario 54304): un ClusterSecretStore sin
-        `conditions` lo puede nombrar un ExternalSecret de cualquier namespace. Desde DGX-1999
-        entran dos: `hermes` y `whatsapp-mcp` (el dispatch de notificaciones de chats)."""
+        `conditions` lo puede nombrar un ExternalSecret de cualquier namespace. Desde DGX-2519
+        solo entra `whatsapp-mcp` (el dispatch de notificaciones de chats)."""
         (store,) = _kind("ClusterSecretStore")
-        self.assertEqual(store["spec"]["conditions"], [{"namespaces": ["hermes", "whatsapp-mcp"]}])
+        self.assertEqual(store["spec"]["conditions"], [{"namespaces": ["whatsapp-mcp"]}])
 
     def test_role_solo_get_sobre_los_secretos_de_alertas_y_nada_mas(self):
         (role,) = _kind("Role")
@@ -70,12 +56,12 @@ class PagosHermesReaderContract(unittest.TestCase):
 
     def test_una_sola_identidad_y_un_solo_vinculo(self):
         (sa,) = _kind("ServiceAccount")
-        self.assertEqual((sa["metadata"]["name"], sa["metadata"]["namespace"]), (SA, "hermes"))
+        self.assertEqual((sa["metadata"]["name"], sa["metadata"]["namespace"]), (SA, "whatsapp-mcp"))
         (binding,) = _kind("RoleBinding")
         self.assertEqual(binding["metadata"]["namespace"], "control-nexus")
         self.assertEqual(binding["roleRef"]["name"], SA)
         self.assertEqual(binding["subjects"], [{"kind": "ServiceAccount", "name": SA,
-                                                "namespace": "hermes"}])  # la del store y ninguna otra
+                                                "namespace": "whatsapp-mcp"}])  # la del store y ninguna otra
 
     def test_el_fichero_entra_por_el_kustomization(self):
         rel = "platform/external-secrets/cluster-secret-store-control-nexus-pagos.yaml"
