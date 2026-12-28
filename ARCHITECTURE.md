@@ -146,6 +146,9 @@ Nº de casos: **pendiente de medir**.
   SC-2532). **No** se amplía `providers.kubernetescrd.namespaces` con la namespace del producto: cambia los
   args del DaemonSet (reinicio en cada nodo, hostPort 443) y dejaría que una namespace de producto cargue sus
   propias rutas en el edge compartido sin pasar por este repo.
+- `NodeDiskFilling` (`kubernetes/node-capacity-alerts.yaml`) avisa al 80 %, salvo en los Sparks `gx10-ec3d` y
+  `nvidia-dgx`, que avisan al 90 % (INFRA-2335: gx10-ec3d vive al ~88 % por diseño), y `dgx3`, excluido (SC-5400).
+  `NodeDiskNearEviction` (crítica, >90 %) cubre todos los nodos.
 - `prune: false` en `k8s-infra`: quitar un fichero de `kustomization.yaml` no borra el recurso en el cluster.
 - El ConfigMap de runtime `control-nexus/company-control` (mandos del host, lo escribe el panel
   dgx-dashboard; no está en git) tiene su clave `desired` protegida por la ClusterPolicy
