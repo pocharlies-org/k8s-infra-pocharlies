@@ -25,19 +25,29 @@ spec:
           # familia sigue cubriendo el 90 % crítico (NodeDiskNearEviction). El
           # join con kube_pod_info es porque las series de node-exporter no
           # traen label de nodo (instance = podIP:9100).
+          # INFRA-2335: en los Sparks (gx10-ec3d y nvidia-dgx) el aviso salta al
+          # 90 %, no al 80 %. gx10-ec3d vive al ~88 % por diseño (64 GiB de
+          # ds41_kv_nvme, que se recrea al arrancar tp3, y ~36 GiB de dsv41-exl3
+          # fijada) y el riesgo real ya lo cubre NodeDiskNearEviction (>90 %).
           expr: |
             (node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_avail_bytes{mountpoint="/"})
               / node_filesystem_size_bytes{mountpoint="/"} > 0.80
             and on(pod)
-            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node!="dgx3"}
+            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node!~"dgx3|gx10-ec3d|nvidia-dgx"}
+            or
+            (node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_avail_bytes{mountpoint="/"})
+              / node_filesystem_size_bytes{mountpoint="/"} > 0.90
+            and on(pod)
+            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*", node=~"gx10-ec3d|nvidia-dgx"}
           for: 30m
           labels:
             severity: warning
             area: storage
           annotations:
-            summary: "Raíz de {{ $labels.instance }} por encima del 80 %"
+            summary: "Raíz de {{ $labels.instance }} al {{ $value | humanizePercentage }}"
             description: >-
-              Lleva 30 minutos por encima del 80 % de uso. El kubelet desaloja
+              Lleva 30 minutos por encima del umbral de uso (80 %; 90 % en los
+              Sparks). El kubelet desaloja
               pods al quedarse por debajo del 10 % libre (eviction-hard), y en
               sauvage eso tumba MinIO y deja a Harbor sin plano de datos. Revisar
               retenciones: velero (TTL), cnpg (barman), langfuse (ILM de eventos),
