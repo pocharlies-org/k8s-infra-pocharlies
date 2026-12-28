@@ -109,6 +109,9 @@ class AgentGatewayChatMcpIdentityContractTest(unittest.TestCase):
         self.assertIn(
             '{ name: REALM_SCOPE_ROLE_NAMES, value: "agentgateway-write agentgateway-write:chat-navegador" }', manifest
         )
+        self.assertIn(
+            '{ name: EXPECTED_REALM_SCOPE_ROLE_NAMES, value: "agentgateway-write agentgateway-write:chat-navegador" }', manifest
+        )
 
     def test_manifest_is_a_hardened_postsync_job_with_no_secret(self):
         manifest = (BASE / "agentgateway-chat-mcp-client.yaml").read_text()

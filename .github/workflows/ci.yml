@@ -73,6 +73,7 @@ jobs:
           sh -n platform/keycloak-next/scripts/agentgateway-read-grants.sh
           sh -n platform/keycloak-next/scripts/agentgateway-social-mcp-client.sh
           sh -n platform/keycloak-next/scripts/agentgateway-chat-mcp-client.sh
+          sh -n platform/keycloak-next/scripts/agentgateway-chat-navegador-grants.sh
           sh -n platform/keycloak-next/scripts/agentgateway-chat-hindsight-mcp-client.sh
           sh -n platform/keycloak-next/scripts/agentgateway-muse-mcp-client.sh
           sh -n platform/keycloak-next/scripts/agentgateway-muse-grant-daniel.sh
@@ -109,6 +110,7 @@ jobs:
             tests/test_agentgateway_chat_hindsight_personal_contract.py \
             tests/test_admin_keycloack_impersonation_grant_contract.py \
             tests/test_agentgateway_write_grant_daniel_contract.py \
+            tests/test_agentgateway_chat_navegador_grants_contract.py \
             tests/test_agentgateway_write_fixture_user_contract.py \
             tests/test_skirmbooks_qa_fixture_user_contract.py \
             tests/test_qa_admin_fixture_user_contract.py \

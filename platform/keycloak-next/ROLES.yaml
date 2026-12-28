@@ -601,7 +601,7 @@
     {
       "name": "agentgateway-write:chat-navegador",
       "status": "active",
-      "meaning": "Única puerta de la ruta /chat-playwright de AgentGateway (DGX-2616): el navegador sin sesiones de los usuarios del chat, sin acceso a la red privada. Declarado por delante del realm vivo: hasta que corra el PostSync, keycloak-role-drift da DRIFT a propósito.",
+      "meaning": "Puerta propia de la ruta /chat-playwright de AgentGateway (DGX-2616; agentgateway-write entra como emergencia): el navegador sin sesiones de los usuarios del chat, sin acceso a la red privada. Declarado por delante del realm vivo: hasta que corra el PostSync, keycloak-role-drift da DRIFT a propósito.",
       "grantees": [
         "me@e-dani.com",
         "qa-owu95@e-dani.com"

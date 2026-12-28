@@ -25,8 +25,10 @@ KCADM_TMP_FILES="${KCADM_OUT}"
 . "${0%/*}/human-role-grant-daniel-lib.sh"
 
 REALM_PIN=edani
-ROLE_NAME=agentgateway-write:chat-navegador
-ROLE_PIN=agentgateway-write:chat-navegador
+ROLE_NAME="agentgateway-write:chat-navegador"
+ROLE_PIN="agentgateway-write:chat-navegador"
+# id=usuario, separados por comas: asi los lee la guarda SC-4414.
+HUMAN_GRANTEE_IDS="e51253a7-c137-4c6c-9fb9-af9cecd3b147=me@e-dani.com,1a0330c2-43d7-4a6c-b631-d3ed2a65f88a=qa-owu95@e-dani.com"
 
 assert_role_present() {
   # Este hook es el unico dueno del rol.
@@ -41,9 +43,7 @@ assert_role_present() {
 }
 
 # Una subshell por titular: reconcile_human_grant termina con exit.
-for holder in \
-  e51253a7-c137-4c6c-9fb9-af9cecd3b147=me@e-dani.com \
-  1a0330c2-43d7-4a6c-b631-d3ed2a65f88a=qa-owu95@e-dani.com; do
+for holder in $(printf '%s' "${HUMAN_GRANTEE_IDS}" | tr ',' ' '); do
   (
     USER_ID="${holder%%=*}"
     USER_ID_PIN="${holder%%=*}"
