@@ -201,7 +201,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   # local-path: el volumen vive en el disco del nodo, así que cambiar de nodo es un PVC nuevo (el de dgx3 se borra a
-  # mano: la app k8s-infra no hace prune). No confundir con buildkitd-arm64-dgx3-cache, el del builder grande apagado.
+  # mano). No confundir con buildkitd-arm64-dgx3-cache, el del builder de dgx3.
   name: buildkitd-arm64-cache-gx10-ec3d
   namespace: buildkit
   labels:
