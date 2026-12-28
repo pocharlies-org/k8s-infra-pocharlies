@@ -124,7 +124,7 @@ class AgentGatewayChatMcpIdentityContractTest(unittest.TestCase):
         self.assertIn('agentgateway.e-dani.com/reconcile-contract-version: "1"', manifest)
         self.assertIn("name: CLIENT_ID, value: agentgateway-chat-mcp", manifest)
         self.assertIn(
-            'name: REDIRECT_URIS, value: "https://chat.e-dani.com/oauth/clients/mcp:chat-atlassian/callback"',
+            'name: REDIRECT_URIS, value: "https://chat.e-dani.com/oauth/clients/mcp:chat-atlassian/callback https://chat.e-dani.com/oauth/clients/mcp:dgx-studio/callback"',
             manifest,
         )
         self.assertIn("name: MAPPER_NAME, value: aud-mcp", manifest)

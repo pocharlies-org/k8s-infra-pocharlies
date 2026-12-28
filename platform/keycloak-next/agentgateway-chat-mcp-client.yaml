@@ -56,7 +56,7 @@ spec:
             # pins as the candidate (measured precedents: mcp:social, mcp:workspace).
             # Adding a connection id later is one additive token here, never a
             # wildcard.
-            - { name: REDIRECT_URIS, value: "https://chat.e-dani.com/oauth/clients/mcp:chat-atlassian/callback" }
+            - { name: REDIRECT_URIS, value: "https://chat.e-dani.com/oauth/clients/mcp:chat-atlassian/callback https://chat.e-dani.com/oauth/clients/mcp:dgx-studio/callback" }
             - { name: AGENTGATEWAY_AUDIENCE, value: mcp.lan.e-dani.com }
             - { name: MAPPER_NAME, value: aud-mcp }
             - { name: PKCE_METHOD, value: S256 }
