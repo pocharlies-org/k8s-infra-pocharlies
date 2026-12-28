@@ -195,6 +195,20 @@ spec:
       services:
         - name: edge-chat-public
           port: 80
+    # DGX-2625: el socket de la app nativa (mensaje en vivo). Sin esta regla da
+    # 302 al SSO, la app envia sin `session_id` y OWUI no le da sus herramientas
+    # nativas (search_web). Mismo trato que la ruta bearer de `/api/`; la hermana
+    # LAN (dgx-infra ingressroute.yaml) lleva el MISMO match. El borde no valida
+    # el token: lo hace OWUI al unirse a sus salas.
+    - kind: Rule
+      match: Host(`chat.e-dani.com`) && HeaderRegexp(`Authorization`, `^Bearer `) && PathPrefix(`/ws/socket.io`)
+      priority: 100
+      middlewares:
+        - name: chat-strip-auth-request
+          namespace: traefik-edge
+      services:
+        - name: edge-chat-public
+          port: 80
     # OWU-95 (P25): el canje de tokens de la app nativa y el catalogo de modelos
     # viajan SIN bearer a proposito (asercion `ExchangeTests` en
     # pocharlies-org/openwebui-ios): OWUI pone el bearer dentro del canje — el
