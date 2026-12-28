@@ -7,7 +7,7 @@ metadata:
     app: buildkitd
     arch: arm64
 spec:
-  replicas: 1
+  replicas: 0 # INFRA-2302: temporal (prueba de creative, DGX-2548); vuelve a 1 cuando lo indique esa sesión
   # buildkitd holds a node-local cache PVC (RWO, local-path) -> Recreate avoids
   # two pods racing the same volume during a rollout.
   strategy:
