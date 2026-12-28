@@ -40,11 +40,11 @@ class TestRtxGpuPolicyContract(unittest.TestCase):
         self.assertEqual(rules[0]["match"]["any"][0]["resources"], {"kinds": ["Pod"], "operations": ["CREATE"]})
         self.assertIn("SC-7014", rules[0]["validate"]["message"])
 
-    def test_the_four_slot_tenants_stay_listed(self):
+    def test_the_slot_tenants_stay_listed(self):
         context = {c["name"]: c["variable"] for c in policy()["spec"]["rules"][0]["context"]}
         tenants = context["tenants"]["value"]
         for tenant in ("hindsight/hindsight-decision", "llm/bge-m3-embedding",
-                       "llm/bge-reranker", "llm/stt-parakeet"):
+                       "llm/bge-reranker", "llm/stt-parakeet", "llm/stt-turbo"):
             self.assertIn(tenant, tenants)
 
     def test_incident_and_bypass_fixtures_exist(self):
