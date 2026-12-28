@@ -42,6 +42,11 @@ class Oauth2ProxyRefreshContract(unittest.TestCase):
         self.assertLess(refresh, SSO_SESSION_IDLE_TIMEOUT_S)
         self.assertEqual(self.cfg["cookie_refresh"], '"4m"')
 
+    def test_parallel_logins_get_their_own_csrf_cookie(self):
+        """INFRA-2102: without it, two logins in one browser overwrite each other's CSRF cookie."""
+        self.assertEqual(self.cfg["cookie_csrf_per_request"], "true")
+        self.assertEqual(self.cfg["cookie_csrf_per_request_limit"], "10")
+
 
 if __name__ == "__main__":
     unittest.main()

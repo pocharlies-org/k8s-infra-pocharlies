@@ -4,5 +4,8 @@
 # sauvage requires a password — INFRA-937), so the restart needs no ansible
 # become anywhere.
 - name: Restart k3s-agent
-  ansible.builtin.command: sudo -n systemctl restart k3s-agent
+  # Control planes run the kubelet inside k3s.service (image_max_age.yml).
+  ansible.builtin.command: >-
+    sudo -n systemctl restart
+    {{ 'k3s' if inventory_hostname in groups.get('ks5_control_plane', []) else 'k3s-agent' }}
   changed_when: true

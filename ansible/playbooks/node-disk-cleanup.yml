@@ -1,0 +1,46 @@
+---
+# INFRA-2291: 24 h cleanup of the root disk. The kubelet removes unused images
+# (20-image-max-age.conf) and dead containers/sandboxes; journald stays capped.
+# Nothing else is deleted: no /srv, models, caches or session data.
+# Merging applies nothing. One node at a time; the kubelet restart keeps
+# containers running.
+#
+#   cd ansible
+#   ansible-playbook -i inventory/ks5-tailscale.ini playbooks/node-disk-cleanup.yml --check --diff
+#   ansible-playbook -i inventory/ks5-tailscale.ini playbooks/node-disk-cleanup.yml
+#
+# atlantic only in an Orca restart window that Dani gives (as INFRA-2000):
+#
+#   ansible-playbook -i inventory/ks5-tailscale.ini playbooks/node-disk-cleanup.yml -e node=atlantic
+- name: Delete images unused for 24 h
+  hosts: "{{ node | default('sparks:home_workers:ks5_control_plane:ovh_workers:garage_workers:!atlantic') }}"
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Write the kubelet drop-in
+      ansible.builtin.include_role:
+        name: k3s_worker
+        tasks_from: image_max_age
+
+    - name: Restart k3s now if the drop-in changed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for the node to be Ready
+      ansible.builtin.command: kubectl wait --for=condition=Ready node/{{ inventory_hostname }} --timeout=300s
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      when: not ansible_check_mode
+
+# sauvage is left out: no full sudo (INFRA-937), and its journal is already capped at 500M.
+- name: Cap the journal
+  hosts: "{{ node | default('sparks:home_workers:ks5_control_plane:ovh_workers:garage_workers') }}:!sauvage"
+  become: true
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Apply the journald cap of log_retention
+      ansible.builtin.include_role:
+        name: log_retention
+        tasks_from: journald

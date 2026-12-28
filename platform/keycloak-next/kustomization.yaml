@@ -26,9 +26,11 @@ resources:
   - agentgateway-social-mcp-client.yaml
   - agentgateway-chat-mcp-client.yaml
   - agentgateway-chat-hindsight-mcp-client.yaml
+  - agentgateway-muse-mcp-client.yaml
   - jarvis-echo-client.yaml
   - correo-agente-clients.yaml
   - hindsight-reader-clients.yaml
+  - hindsight-secretaria-roles.yaml
   - hindsight-leila-grants.yaml
   - agentgateway-smoke-operator-client.yaml
   - orca-pods-test-agentgateway-client.yaml
@@ -56,6 +58,7 @@ resources:
   # INFRA-1522: grant humano agentgateway-read:photos a qa-sso-test (segundo
   # usuario de la app photos-ios; sin photos-confirm-delete: QA solo propone).
   - photos-read-grant-qa-job.yaml
+  - agentgateway-chat-navegador-grants-job.yaml
   # SKIRM-494: fixture humano de QA para la web de Skirmbooks (qa@e-dani.com
   # en /skirmbooks-users; contraseña desde el item 1Password keycloak-next-qa).
   - skirmbooks-qa-fixture-user-job.yaml
@@ -136,6 +139,17 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: agentgateway-chat-hindsight-mcp-client
+  - name: keycloak-agentgateway-muse-mcp-client
+    files:
+      - agentgateway-muse-mcp-client.sh=scripts/agentgateway-muse-mcp-client.sh
+      - agentgateway-muse-grant-daniel.sh=scripts/agentgateway-muse-grant-daniel.sh
+      - agentgateway-chat-mcp-client.sh=scripts/agentgateway-chat-mcp-client.sh
+      - human-role-grant-daniel-lib.sh=scripts/human-role-grant-daniel-lib.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agentgateway-muse-mcp-client
   - name: keycloak-agentgateway-hindsight-personal-grants
     files:
       - agentgateway-hindsight-personal-grants.sh=scripts/agentgateway-hindsight-personal-grants.sh
@@ -169,6 +183,14 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: hindsight-reader-client
+  - name: keycloak-hindsight-secretaria-roles
+    files:
+      - hindsight-secretaria-roles.sh=scripts/hindsight-secretaria-roles.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: hindsight-secretaria-roles
   - name: keycloak-agentgateway-smoke-operator-client
     files:
       - agentgateway-smoke-operator-client.sh=scripts/agentgateway-smoke-operator-client.sh
@@ -326,6 +348,14 @@ configMapGenerator:
   # INFRA-1522: grant simple (solo kc-admin-common.sh + la lib de grants
   # humanos): concede agentgateway-read:photos a qa-sso-test, sin crear el rol
   # (lo posee la matriz de lectura, wave 20).
+  - name: keycloak-agentgateway-chat-navegador-grants
+    files:
+      - agentgateway-chat-navegador-grants.sh=scripts/agentgateway-chat-navegador-grants.sh
+      - kc-admin-common.sh=scripts/kc-admin-common.sh
+      - human-role-grant-daniel-lib.sh=scripts/human-role-grant-daniel-lib.sh
+    options:
+      labels:
+        app.kubernetes.io/component: agentgateway-chat-navegador-grants
   - name: keycloak-photos-read-grant-qa
     files:
       - photos-read-grant-qa.sh=scripts/photos-read-grant-qa.sh

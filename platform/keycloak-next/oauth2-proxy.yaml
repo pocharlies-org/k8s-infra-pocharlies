@@ -77,6 +77,13 @@ data:
     # oauth2-proxy-messages: lifespan minus one minute.
     cookie_refresh = "4m"
 
+    # INFRA-2102: sin esto todos los logins en curso de un navegador comparten la cookie
+    # `_edani_sso_csrf` y el segundo pisa al primero (403 «CSRF token mismatch»). El límite borra
+    # las más viejas: cada una ocupa ~215 bytes, viaja a todo .e-dani.com (10 = ~2 KB) y una
+    # página con muchas peticiones sin sesión crea una por petición.
+    cookie_csrf_per_request = true
+    cookie_csrf_per_request_limit = 10
+
     # SC-2816: la sesión en la cookie no cabe. Con pass_access_token + set_xauthrequest pasa de 4 KB y
     # oauth2-proxy la parte en `_edani_sso_0`, `_1`…; con cookie_domains en .e-dani.com el navegador se
     # queda sin un fragmento, al callback no le cuadra el `state` y devuelve 403 («CSRF token mismatch»)
@@ -130,7 +137,7 @@ spec:
         app: oauth2-proxy
       annotations:
         # oauth2-proxy solo lee el .cfg al arrancar: subir esto con cada cambio del ConfigMap.
-        e-dani.com/config-rev: "2026-12-20-casa-app-audience"
+        e-dani.com/config-rev: "2026-12-26-casa-app-audience-csrf-per-request"
     spec:
       enableServiceLinks: false
       nodeSelector:

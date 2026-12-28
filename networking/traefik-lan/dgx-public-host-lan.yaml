@@ -231,15 +231,20 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
-    # SC-5366 (Dani, 11-11): la Alarma sí pide Keycloak en LAN y tailnet, como Nova (420).
     # Su guarda (`guarda_app`) lee la identidad solo del JWT verificado (DGX-807) y la 300 estampa
     # cabeceras, que el backend no cree: sin Bearer el email es vacío y `/api/app/alarma` daba 403
     # hasta a Dani (medido: /api/identidad 200 en la misma página y el mismo minuto). Va la página
     # (/alarma) para que la carga lleve al login, y la API entera: `PathPrefix` cubre las órdenes
     # (/confirmar, /desarmar), las cámaras (/directo, /foto, /eventos) y la planta. El borde ya la
     # tenía en su control set (networking/traefik-edge/dgx-dashboard-public.yaml); faltaba el espejo.
+    # DGX-2536 (25-12): el plano de la casa (/casa y /api/app/casa*) pide Keycloak en LAN y tailnet,
+    # con la misma regla que la Alarma (SC-5366): su PUT lee la identidad solo del JWT verificado y
+    # la 300 estampa cabeceras, así que sin sso-chain hasta Dani recibiría 403 al guardar.
+    # Va la página (/casa) para que la carga lleve al login y la API entera (lecturas y PUT); el
+    # borde la tiene en su control set (networking/traefik-edge/dgx-dashboard-public.yaml).
+    # La superficie de máquina /api/casa/* (HMAC V2) NO entra: sigue en la 300, como /api/alarma*.
     - kind: Rule
-      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (Path(`/alarma`) || PathPrefix(`/api/app/alarma`))
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (Path(`/alarma`) || PathPrefix(`/api/app/alarma`) || Path(`/casa`) || PathPrefix(`/api/app/casa`))
       priority: 415
       middlewares:
         - name: dgx-strip-identity-headers
@@ -262,8 +267,10 @@ spec:
     # (la gana la 415). Espejo en jarvis: tests/test_jarvis_host_sso_parity_dgx_contract.py.
     # DGX-1621 (dgx-infra#2114): /api/studio/agent* entra también: Studio web exige el JWT verificado (401 sin él).
     # SC-6852: /api/skills-uso* (Uso y Logs del catálogo de skills) igual: 401 sin el JWT verificado.
+    # DGX-2526 (security): /api/app/inbox, /api/studio/hermes y /api/hermes/ (voz: Jarvis es solo de Dani)
+    # entran igual: el backend solo cree en el JWT verificado y sin sso-chain darían 403/401.
     - kind: Rule
-      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && (PathPrefix(`/api/company`) || PathPrefix(`/api/litellm/keys`) || PathPrefix(`/api/litellm/config`) || PathPrefix(`/api/claude-sessions`) || PathPrefix(`/api/hermes-sessions`) || PathPrefix(`/api/app/secure`) || PathPrefix(`/api/app/pagos`) || PathPrefix(`/api/app/alertas`) || PathPrefix(`/api/app/push`) || PathPrefix(`/api/email/state`) || PathPrefix(`/plaud`) || PathPrefix(`/api/plaud`) || PathPrefix(`/entregas`) || PathPrefix(`/static/entregas`) || PathPrefix(`/api/model-routing`) || PathPrefix(`/api/hermes-panel`) || PathPrefix(`/api/studio/agent`) || PathPrefix(`/api/skills-uso`) || (PathPrefix(`/api/secretaria`) && !PathRegexp(`^/api/secretaria/despacho(/secretaria(-[a-z]+)?)?/escalar$`)) || PathPrefix(`/despacho-secretaria`) || PathPrefix(`/cuentas`))
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`)) && (PathPrefix(`/api/company`) || PathPrefix(`/api/litellm/keys`) || PathPrefix(`/api/litellm/config`) || PathPrefix(`/api/claude-sessions`) || PathPrefix(`/api/hermes-sessions`) || PathPrefix(`/api/app/secure`) || PathPrefix(`/api/app/pagos`) || PathPrefix(`/api/app/alertas`) || PathPrefix(`/api/app/push`) || PathPrefix(`/api/email/state`) || PathPrefix(`/plaud`) || PathPrefix(`/api/plaud`) || PathPrefix(`/entregas`) || PathPrefix(`/static/entregas`) || PathPrefix(`/api/model-routing`) || PathPrefix(`/api/hermes-panel`) || PathPrefix(`/api/studio/agent`) || PathPrefix(`/api/skills-uso`) || PathPrefix(`/api/app/inbox`) || PathPrefix(`/api/studio/hermes`) || PathPrefix(`/api/hermes/`) || (PathPrefix(`/api/secretaria`) && !PathRegexp(`^/api/secretaria/despacho(/secretaria(-[a-z]+)?)?/escalar$`)) || PathPrefix(`/despacho-secretaria`) || PathPrefix(`/cuentas`))
       priority: 400
       middlewares:
         - name: dgx-strip-identity-headers

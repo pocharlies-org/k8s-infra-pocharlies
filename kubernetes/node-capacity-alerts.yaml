@@ -44,13 +44,19 @@ spec:
               GC de Harbor, y la poda de imágenes de containerd.
 
         - alert: NodeDiskNearEviction
+          # INFRA-2191: el join trae `node` para que `mesa: sre` salga solo en los Sparks.
           expr: |
-            (node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_avail_bytes{mountpoint="/"})
-              / node_filesystem_size_bytes{mountpoint="/"} > 0.90
+            (
+              (node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_avail_bytes{mountpoint="/"})
+                / node_filesystem_size_bytes{mountpoint="/"} > 0.90
+            )
+            * on(pod) group_left(node)
+            kube_pod_info{namespace="monitoring", pod=~"vm-prometheus-node-exporter-.*"}
           for: 10m
           labels:
             severity: critical
             area: storage
+            mesa: '{{ if match "^(nvidia-dgx|gx10-ec3d|dgx3)$" $labels.node }}sre{{ end }}'
           annotations:
             summary: "{{ $labels.instance }} a punto de desalojar por disco"
             description: >-

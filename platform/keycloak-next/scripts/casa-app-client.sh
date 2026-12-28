@@ -18,6 +18,10 @@ umask 077
 #      oidc_extra_audiences y el dashboard por su allowlist de audiencias);
 #   3. mappers `email` y `groups` (full.path) en el access token: el dashboard
 #      autoriza por email y oauth2-proxy aplica allowed_groups por grupos.
+#   4. INFRA-2234 (sesion permanente, CASA-14): `offline_access` como scope
+#      opcional de casa-app y los tiempos de sesion del realm `edani` (SSO y
+#      offline: 30 d sin uso; SSO 365 d max., offline sin maximo). Los tiempos
+#      son del realm entero: cambiarlos aqui afecta a todos sus clientes.
 #   Sin roles ni concesiones de AgentGateway. Sin secreto: client publico, no
 #   hay ExternalSecret.
 #   Y VERIFICA antes de dar el OK (falla si no): los booleanos del cliente, el
@@ -48,6 +52,10 @@ CHECK_USER_EMAIL="${CHECK_USER_EMAIL:-me@e-dani.com}"
 KCADM="${KCADM:-/opt/keycloak/bin/kcadm.sh}"
 ADMIN_CONFIG=/tmp/kcadm-casa-app-admin.config
 KCADM_OUT=/tmp/kcadm-casa-app-reply.txt
+
+# Tiempos del realm (segundos), los medidos en vivo el 27-12-2026.
+REALM_SESSION_SETTINGS="ssoSessionIdleTimeout=2592000 ssoSessionMaxLifespan=31536000
+offlineSessionIdleTimeout=2592000 offlineSessionMaxLifespanEnabled=false"
 
 KCADM_TMP_FILES="${KCADM_OUT}"
 . "${0%/*}/kc-admin-common.sh"
@@ -90,6 +98,45 @@ upsert_client() {
     -s 'config."id.token.claim"=false' \
     -s 'config."userinfo.token.claim"=true' \
     -s 'config."introspection.token.claim"=true'
+}
+
+offline_scope_is_optional() {
+  kget "clients/${CLIENT_UUID}/optional-client-scopes" --fields name \
+    --format csv --noquotes | nonempty_lines | grep -qxF offline_access
+}
+
+ensure_offline_scope() {
+  offline_scope_is_optional && return 0
+  scope_id="$(kget client-scopes --fields id,name --format csv --noquotes | \
+    sed -n 's/^\([^,]*\),offline_access$/\1/p')"
+  [ -n "${scope_id}" ] || fail "client scope offline_access is missing from realm ${REALM}"
+  "${KCADM}" update "clients/${CLIENT_UUID}/optional-client-scopes/${scope_id}" \
+    --config "${ADMIN_CONFIG}" -r "${REALM}" >/dev/null 2>&1 || \
+    fail "failed to add optional scope offline_access to ${CLIENT_ID}"
+}
+
+ensure_realm_sessions() {
+  set --
+  for setting in ${REALM_SESSION_SETTINGS}; do set -- "$@" -s "${setting}"; done
+  "${KCADM}" update "realms/${REALM}" --config "${ADMIN_CONFIG}" "$@" > "${KCADM_OUT}" 2>&1 || \
+    fail "failed to set realm session times: server replied [$(tr '\n' ' ' < "${KCADM_OUT}")]"
+}
+
+verify_offline_session() {
+  offline_scope_is_optional || fail "offline_access is not an optional scope of ${CLIENT_ID}"
+  realm="$(kget "realms/${REALM}" | tr -d '\n')"
+  for setting in ${REALM_SESSION_SETTINGS}; do
+    printf '%s' "${realm}" | \
+      grep -Eq "\"${setting%=*}\"[[:space:]]*:[[:space:]]*${setting#*=}[[:space:]]*[,}]" || \
+      fail "realm ${setting%=*} is not ${setting#*=}"
+  done
+  unset realm
+  access="$(kget "clients/${CLIENT_UUID}/evaluate-scopes/generate-example-access-token" \
+    -q "scope=openid offline_access" -q "userId=${CHECK_USER_ID}" | tr -d '\n')" || \
+    fail "example offline access token failed"
+  printf '%s' "${access}" | grep -Eq '"roles"[[:space:]]*:[[:space:]]*\[[^]]*"offline_access"' || \
+    { unset access; fail "example access token has no offline_access role"; }
+  unset access
 }
 
 verify_client_list_fields() {
@@ -159,13 +206,17 @@ login_admin
 case "${MODE}" in
   ensure)
     upsert_client
+    ensure_offline_scope
+    ensure_realm_sessions
     verify_client_state
     verify_example_token
+    verify_offline_session
     report "ensure done"
     ;;
   audit)
     verify_client_state
     verify_example_token
+    verify_offline_session
     report "audit done"
     ;;
   rollback)

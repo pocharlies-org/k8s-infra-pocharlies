@@ -247,12 +247,12 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
 | `dom.greco@alphalinkcrossfit.com` | humano | Dani (operador) (origen-desconocido) | activo | Usuario de origen desconocido (alta por API de admin el 16-10, SC-2522); sin atributos ni roles propios. |
 | `info@e-dani.com` | humano | Dani (operador) | activo | Buzón del negocio (Skirmshop Spain); SSO del realm, grupos edani-operators y skirmbooks-users. |
 | `lays84.mv@gmail.com` | humano | Leila | activo | Cuenta Google de Leila; SSO del realm (grupo edani-users), su buzón en /workspace, la lectura de /social concedida el 30-10 (SC-1144 C4, SC-3805) y la lectura de la memoria personal de Hindsight concedida el 03-11 por decisión de Dani (SC-4304 S6). |
-| `me@e-dani.com` | humano | Dani (operador) | activo | Usuario principal del operador; admin del realm por grupos, cto-office-send para /cto-office, el write global agentgateway-write concedido por OWU-80, la lectura de /social concedida el 30-10 (SC-1144 C4, SC-3805), la lectura de la memoria personal de Hindsight concedida el 03-11 por decisión de Dani (SC-4304 S6), el gate de borrado photos-confirm-delete (INFRA-402) y la lectura de /photos del token de su app photos-ios (INFRA-1180). |
+| `me@e-dani.com` | humano | Dani (operador) | activo | Usuario principal del operador; admin del realm por grupos, cto-office-send para /cto-office, el write global agentgateway-write concedido por OWU-80, la lectura de /social concedida el 30-10 (SC-1144 C4, SC-3805), la lectura de la memoria personal de Hindsight concedida el 03-11 por decisión de Dani (SC-4304 S6), el gate de borrado photos-confirm-delete (INFRA-402) y la lectura de /photos del token de su app photos-ios (INFRA-1180). Además agentgateway-write:chat-navegador (DGX-2616). |
 | `pocharlies@gmail.com` | humano | Dani (operador) | activo | Cuenta Google de administración de la plataforma (Plataforma Admin); grupos edani-admins y company-operator. |
-| `qa-con-rol@e-dani.com` | humano | QA | activo | Usuario de prueba autenticado CON el grupo company-operator; fixture de la prueba de drift de C5 (INFRA-219) y del mando del panel (INFRA-1736 C4: un mando escrito con esta identidad debe llegar al ConfigMap sin tocar el SSO de Dani). Alta, contraseña (ítem 1Password keycloak-next-qa-con-rol, lo escribe security) y membresía por GitOps (qa-con-rol-fixture-user-job.yaml, patrón SC-7504). |
+| `qa-con-rol@e-dani.com` | humano | QA | activo | Usuario de prueba autenticado CON el grupo company-operator; fixture de la prueba de drift de C5 (INFRA-219) y del mando del panel (INFRA-1736 C4: un mando escrito con esta identidad debe llegar al ConfigMap sin tocar el SSO de Dani). Alta, contraseña (ítem 1Password keycloak-next-qa-con-rol, lo escribe security) y membresía por GitOps (qa-con-rol-fixture-user-job.yaml, patrón SC-7504). Además está en /edani-operators, que no concede ese Job: se mantiene para la QA de producción (DGX-2622). |
 | `qa-sin-rol@e-dani.com` | humano | QA | retirada-propuesta | Usuario de prueba autenticado SIN company-operator, para el 403 del backend de company.e-dani.com. |
 | `qa-write-sin-vinculo@e-dani.com` | humano | QA | activo | Fixture C2 reverso de OWU-28-g: usuario de prueba CON agentgateway-write, SIN grupos y SIN entrada en atlassian-identity-bindings; login scriptado PKCE por el cliente público agentgateway-chat-mcp. Su alta y contraseña las posee GitOps (agentgateway-write-fixture-user.sh + ítem 1Password); retirada propuesta al cerrar la épica. |
-| `qa-owu95@e-dani.com` | humano | QA | activo | Fixture de OWU-116 (S1 de OWU-95): usuaria de la ruta bearer de la app nativa en chat.e-dani.com; grupo /edani-users, sin roles directos. Alta y contraseña por GitOps (openwebui-ios-client.sh + ítem 1Password keycloak-next-qa-owu95, lo escribe security); entra una vez por la web antes de probar (el exchange no auto-registra); retirada al cerrar la épica. |
+| `qa-owu95@e-dani.com` | humano | QA | activo | Fixture de OWU-116 (S1 de OWU-95): usuaria de la ruta bearer de la app nativa en chat.e-dani.com; grupo /edani-users, con agentgateway-write:chat-navegador, que usa DGX-2616 (retirarla antes rompe su Job de keycloak-next). Alta y contraseña por GitOps (openwebui-ios-client.sh + ítem 1Password keycloak-next-qa-owu95, lo escribe security); entra una vez por la web antes de probar (el exchange no auto-registra); no retirar mientras la use DGX-2616. |
 | `qa-sso-test` | humano | QA | activo | Usuario de prueba de QA para cadenas SSO con TOTP; grupo edani-operators; con agentgateway-read:photos (INFRA-1522: segundo usuario humano de la app nativa photos-ios, para que QA valide la app y bench_search.py; sin photos-confirm-delete: QA solo propone borrados). Concesión por GitOps (photos-read-grant-qa-job, wave 25). |
 | `qa-admin@e-dani.com` | humano | QA | activo | Fixture de SC-7504 (DGX-1950): cuenta QA que entra en las rutas de escritura del panel (POST /api/cron/run, /api/connectors/restart/{name}) — grupo /edani-admins, el único que admite la guarda ESCRITURA_CLUSTER en el borde y en el backend; sin roles directos (hoy qa-con-rol recibe 403, esta debe recibir 200). Alta, contraseña y retirada por GitOps (qa-admin-fixture-user-job.yaml + ítem 1Password keycloak-next-qa-admin, lo escribe security). |
 | `qa@e-dani.com` | humano | QA | activo | Fixture de SKIRM-494 (criterio 3 de SKIRM-484): cuenta QA que entra en la web de Skirmbooks (skirmbooks.e-dani.com); grupo /skirmbooks-users, sin roles directos. Ya nominal en gestoria_identity (migración 0096: tenant skirmshop, rol owner). Alta, contraseña y retirada por GitOps (skirmbooks-qa-fixture-user.sh + ítem 1Password keycloak-next-qa, lo escribe security). |
@@ -280,6 +280,7 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
 | `service-account-openclaw-readonly-agentgateway` | sa | DevOps | activo | Identidad de solo lectura de OpenClaw ante AgentGateway, más cto-office-send. |
 | `service-account-openwebui-ios-owui` | sa | DevOps | activo | SA derivada del cliente confidencial `openwebui-ios-owui` (OWU-116, S1 de OWU-95): la identidad con la que Open WebUI se autentica ante Keycloak para validar el token del usuario (userinfo/introspección) en el exchange nativo de la app. Sin roles de realm. |
 | `service-account-orca-atlantic-pods-agentgateway` | sa | DevOps | activo | Identidad de la instancia de producción de orca-pods (ns orca) ante AgentGateway: las 28 lecturas de la matriz agentgateway-read-grants más agentgateway-read:hindsight-personal y ningún agentgateway-write*. Creada por su PostSync, nunca a mano. (INFRA-1776) |
+| `service-account-orca-secretaria-agentgateway` | sa | DevOps | activo | Identidad de solo lectura de la mesa secretaria ante AgentGateway: sus bancos `secretaria` y `alpha` de Hindsight. Exactamente `agentgateway-read:hindsight-alpha` y `agentgateway-read:hindsight-secretaria` (INFRA-2037, veredicto de security). Creada por su PostSync (hindsight-reader-clients.yaml), nunca a mano. |
 | `service-account-orca-pods-test-agentgateway` | sa | DevOps | activo | Identidad de la instancia de prueba de orca-pods (ns orca-pods-test) ante AgentGateway: las 28 lecturas de la matriz agentgateway-read-grants más agentgateway-read:hindsight-personal y ningún agentgateway-write*. Creada por su PostSync, nunca a mano. (INFRA-1748) |
 | `service-account-synapse-draft-orchestrator` | sa | DevOps | activo | M2M de los borradores de Synapse; porta synapse-draft-m2m. |
 | `service-account-synapse-hindsight-personal` | sa | DevOps | activo | Identidad de solo lectura de synapse-adapter-brain-summary (ns synapse) ante AgentGateway: brain.summarize del tenant family lee el banco `personal` por /hindsight-personal (ruta MCP fija de synapse_shared.hindsight_reader, synapse#337), veredicto SC-5237 que levanta la contención SC-4823/SC-4304. Exactamente agentgateway-read:hindsight-personal y ningún agentgateway-write. Creada por su PostSync (hindsight-reader-clients.yaml), nunca a mano. |
@@ -392,12 +393,14 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "client": null,
       "owner": "Dani (operador)",
       "source": "SC-320 (alias SC-100), criterio 6 de SC-44: el usuario main; identity-bindings.yaml (usuario humano de Daniel); agentgateway-write por OWU-80 (veredicto de security de OWU-28, condición (b))",
-      "purpose": "Usuario principal del operador; admin del realm por grupos, cto-office-send para /cto-office, el write global agentgateway-write concedido por OWU-80, lectura de /social concedida el 30-10 como prerrequisito C4 de P1 de SC-705/SC-1144 (SC-3805), photos-confirm-delete, el rol humano del gate de borrado del gestor de fotos (INFRA-402 G1; lo concede el PostSync photos-confirm-delete-grant-daniel-job), lectura de la memoria personal de Hindsight (agentgateway-read:hindsight-personal, rutas /hindsight-personal y /chat-hindsight-personal) por la decisión de Dani de 03-11-2026, concedida por el PostSync agentgateway-hindsight-personal-grants-job (SC-4304 S6), y agentgateway-read:photos, la lectura de /photos que trae el token de su app nativa photos-ios (INFRA-1180; lo concede el PostSync photos-app-client-job junto al client público photos-app).",
+      "purpose": "Usuario principal del operador; admin del realm por grupos, cto-office-send para /cto-office, el write global agentgateway-write concedido por OWU-80, lectura de /social concedida el 30-10 como prerrequisito C4 de P1 de SC-705/SC-1144 (SC-3805), photos-confirm-delete, el rol humano del gate de borrado del gestor de fotos (INFRA-402 G1; lo concede el PostSync photos-confirm-delete-grant-daniel-job), lectura de la memoria personal de Hindsight (agentgateway-read:hindsight-personal, rutas /hindsight-personal y /chat-hindsight-personal) por la decisión de Dani de 03-11-2026, concedida por el PostSync agentgateway-hindsight-personal-grants-job (SC-4304 S6), y agentgateway-read:photos, la lectura de /photos que trae el token de su app nativa photos-ios (INFRA-1180; lo concede el PostSync photos-app-client-job junto al client público photos-app). Además agentgateway-write:chat-navegador, la ruta /chat-playwright (DGX-2616; PostSync agentgateway-chat-navegador-grants-job).",
       "realm_roles": [
+        "agentgateway-muse",
         "agentgateway-read:hindsight-personal",
         "agentgateway-read:photos",
         "agentgateway-read:social",
         "agentgateway-write",
+        "agentgateway-write:chat-navegador",
         "cto-office-send",
         "default-roles-edani",
         "photos-confirm-delete"
@@ -422,7 +425,7 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "client": null,
       "owner": "QA",
       "source": "SC-479 / SC-359 (alias SC-665): usuario de prueba con company-operator creado por devops; INFRA-250 (P4 de INFRA-219) lo usa para la prueba de drift",
-      "purpose": "Usuario de prueba autenticado CON el grupo company-operator; fixture de la prueba de drift de C5 (INFRA-219).",
+      "purpose": "Usuario de prueba autenticado CON el grupo company-operator; fixture de la prueba de drift de C5 (INFRA-219). Además está en /edani-operators, que no concede su Job: se mantiene para la QA de producción (DGX-2622).",
       "realm_roles": [
         "default-roles-edani"
       ],
@@ -460,8 +463,9 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "client": null,
       "owner": "QA",
       "source": "OWU-116 (S1 de OWU-95; spec adjunto id 30611, plan del architect nota-architect-plan.md id 30602, cota de security OWU-115 id 30461)",
-      "purpose": "Fixture de la ruta bearer de la app nativa openwebui-ios (chat.e-dani.com): usuaria con la que se mide 1.1/1.2/1.3 y de la que qa acuña la API key del guardrail s1-bearer-check.sh (secret de Actions OWU95_TEST_API_KEY). Grupo /edani-users, sin roles directos; entra una vez por la web antes de probar (el exchange de OWUI no auto-registra). Alta, re-aplicación de contraseña y retirada por GitOps (openwebui-ios-client.sh; contraseña en el ítem 1Password keycloak-next-qa-owu95, lo escribe security).",
+      "purpose": "Fixture de la ruta bearer de la app nativa openwebui-ios (chat.e-dani.com): usuaria con la que se mide 1.1/1.2/1.3 y de la que qa acuña la API key del guardrail s1-bearer-check.sh (secret de Actions OWU95_TEST_API_KEY). Grupo /edani-users, sin más roles directos que el de abajo; entra una vez por la web antes de probar (el exchange de OWUI no auto-registra). Alta, re-aplicación de contraseña y retirada por GitOps (openwebui-ios-client.sh; contraseña en el ítem 1Password keycloak-next-qa-owu95, lo escribe security). Además agentgateway-write:chat-navegador, la ruta /chat-playwright (DGX-2616; PostSync agentgateway-chat-navegador-grants-job).",
       "realm_roles": [
+        "agentgateway-write:chat-navegador",
         "default-roles-edani"
       ],
       "status": "activo"
@@ -881,6 +885,20 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "purpose": "Identidad M2M de solo lectura de Nova (el agente de voz, ns nova): banco `personal` de Hindsight por AgentGateway /hindsight-personal, en sus propias llamadas (el perfil personal existe para las llamadas de Dani, decisión 09/10-11; la decisión del 03-11 acota los lectores humanos, no las identidades de servicio dedicadas — precedente secretarias y socialmedia-hindsight). Solo lectura: agentgateway-read:hindsight-personal, ningún agentgateway-write (C2); titular revisado del PostSync agentgateway-hindsight-personal-grants (wave 25).",
       "realm_roles": [
         "agentgateway-read:hindsight-personal",
+        "default-roles-edani"
+      ],
+      "status": "activo"
+    },
+    {
+      "username": "service-account-orca-secretaria-agentgateway",
+      "type": "sa",
+      "client": "orca-secretaria-agentgateway",
+      "owner": "DevOps",
+      "source": "INFRA-2037 (veredicto de security, 26-12-2026); platform/keycloak-next/hindsight-reader-clients.yaml",
+      "purpose": "Identidad M2M de solo lectura de la mesa secretaria: bancos `secretaria` y `alpha` de Hindsight por AgentGateway. La usa un auth-proxy propio en su pod; otro proceso del mismo pod puede llamar a ese puerto.",
+      "realm_roles": [
+        "agentgateway-read:hindsight-alpha",
+        "agentgateway-read:hindsight-secretaria",
         "default-roles-edani"
       ],
       "status": "activo"

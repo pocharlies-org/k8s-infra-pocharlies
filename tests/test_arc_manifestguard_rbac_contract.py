@@ -1,6 +1,6 @@
 """Contrato de INFRA-1407 (P1 de INFRA-1405): el runner del guard de manifiestos lee CRDs y nada más.
 
-Dos guardas, ambas leídas del YAML (sin clúster, como tests/test_arc_openclaw_networkpolicy_contract.py):
+Dos guardas, ambas leídas del YAML (sin clúster, como tests/test_arc_skills_eval_networkpolicy_contract.py):
 
 1. El RBAC es de SOLO LECTURA sobre un único recurso, ligado a la identidad del scale set
    `arc-manifestguard`, y llega al clúster por ArgoCD (está en el kustomization de la raíz). Es la

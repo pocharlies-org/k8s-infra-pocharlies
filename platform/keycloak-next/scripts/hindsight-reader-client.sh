@@ -154,6 +154,12 @@ case "${CLIENT_ID}" in
     REVIEWED_ROLES="agentgateway-read:atlassian agentgateway-write:atlassian-nova"
     WRITE_ROLE_NAME="agentgateway-write:atlassian-nova"
     ;;
+  orca-secretaria-agentgateway)
+    # INFRA-2037 (veredicto de security): la mesa secretaria lee su banco y
+    # alpha (correo de Alphalink) con identidad propia. Sus dos roles son
+    # privados: los crea hindsight-secretaria-roles (wave 23).
+    REVIEWED_ROLES="agentgateway-read:hindsight-alpha agentgateway-read:hindsight-secretaria"
+    ;;
   *) fail "unsupported immutable client" ;;
 esac
 EXPECTED_TOKEN_ROLES="$(printf '%s' "${REVIEWED_ROLES}" | tr ' ' ',')"

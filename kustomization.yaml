@@ -22,6 +22,7 @@ resources:
   - networking/traefik-lan/admin-skirmshop-canonical-lan.yaml
   - networking/traefik-lan/sauvage-bot-lan.yaml
   - networking/traefik-lan/artifacts-lan.yaml
+  - networking/traefik-lan/artifacts-host-lan.yaml
   - networking/traefik-lan/labs-lan.yaml
   - networking/traefik-lan/instagram-callback-lan.yaml
   - networking/traefik-lan/cine-lan.yaml
@@ -93,6 +94,7 @@ resources:
   - storage/longhorn/longhorn-default-backup.yaml
   - kubernetes/storage/longhorn-openclaw-encrypted.yaml
   - kubernetes/storage/longhorn-strict-local.yaml
+  - kubernetes/storage/longhorn-scratch-nvme.yaml
   - kubernetes/storage/local-path-retain.yaml
   # INFRA-1760: platform/keycloak-next sale a su propia Application `keycloak-next`
   # (patrón keycloak-sso / postgres-shared): sus ~40 Jobs PostSync ya no corren en cada
@@ -109,6 +111,8 @@ resources:
   - platform/reflector/rbac.yaml
   - platform/arc/rbac-manifestguard.yaml
   - platform/arc/rbac-llm-cache-warm.yaml
+  # INFRA-1994: hook de los runners de organizacion que mata el job de un PR de fork.
+  - platform/arc/hook-fork.yaml
   - platform/qa-rbac/rbac.yaml
   - platform/orca-pods-rbac/dgx-messages.yaml
   - platform/orca-pods-rbac/company-crm.yaml

@@ -149,6 +149,7 @@ no tienen rol de ruta solo gatean sus tools de escritura.
 | `photos` | `/photos` | `agentgateway-read:photos` | — |
 | `merchant` | `/merchant` | `agentgateway-read:merchant` | — |
 | `company-metrics` | `/company-metrics` | `company-metrics-read` | `company-metrics-read` (5) |
+| `chat-playwright` | `/chat-playwright` | — | `agentgateway-write:chat-navegador` (13), `agentgateway-write` (13) |
 | `chat-atlassian` | `/chat-atlassian` | — | `agentgateway-write` (40) |
 | `atlassian` | `/atlassian` | `agentgateway-read:atlassian` | `agentgateway-write` (40), `agentgateway-write:atlassian-nova` (3) |
 | `1password-admin` | `/1password-admin` | `agentgateway-write` | `agentgateway-write` (8) |
@@ -161,7 +162,7 @@ no tienen rol de ruta solo gatean sus tools de escritura.
 ```json
 {
   "schema": "agentgateway-route-roles/v1",
-  "measured": "2026-09-24, ConfigMap agentgateway/agentgateway-config resourceVersion 234195236; la ruta plaud declarada el 2026-10-13 por delante del config vivo (INFRA-380); la ruta photos declarada el 2026-11-02 por delante del config vivo (INFRA-402, pendiente del merge de k8s-agentgateway-pocharlies#247)",
+  "measured": "2026-09-24, ConfigMap agentgateway/agentgateway-config resourceVersion 234195236; la ruta plaud declarada el 2026-10-13 por delante del config vivo (INFRA-380); la ruta photos declarada el 2026-11-02 por delante del config vivo (INFRA-402, pendiente del merge de k8s-agentgateway-pocharlies#247); la ruta chat-playwright declarada el 2026-12-28 por delante del config vivo (DGX-2616)",
   "routes": [
     {
       "route": "sauvage-admin",
@@ -488,6 +489,12 @@ no tienen rol de ruta solo gatean sus tools de escritura.
       "tools": {}
     },
     {
+      "route": "muse",
+      "path": "/muse",
+      "require": ["agentgateway-muse"],
+      "tools": {}
+    },
+    {
       "route": "hindsight-codigo",
       "path": "/hindsight-codigo",
       "require": ["agentgateway-read:hindsight-codigo"],
@@ -511,6 +518,15 @@ no tienen rol de ruta solo gatean sus tools de escritura.
       "require": ["company-metrics-read"],
       "tools": {
         "company-metrics-read": ["company_activity", "company_config", "company_session_aggregates", "company_session_index", "company_status"]
+      }
+    },
+    {
+      "route": "chat-playwright",
+      "path": "/chat-playwright",
+      "require": [],
+      "tools": {
+        "agentgateway-write:chat-navegador": ["browser_click", "browser_close", "browser_fill_form", "browser_hover", "browser_navigate", "browser_navigate_back", "browser_press_key", "browser_select_option", "browser_snapshot", "browser_tabs", "browser_take_screenshot", "browser_type", "browser_wait_for"],
+        "agentgateway-write": ["browser_click", "browser_close", "browser_fill_form", "browser_hover", "browser_navigate", "browser_navigate_back", "browser_press_key", "browser_select_option", "browser_snapshot", "browser_tabs", "browser_take_screenshot", "browser_type", "browser_wait_for"]
       }
     },
     {
@@ -545,6 +561,18 @@ no tienen rol de ruta solo gatean sus tools de escritura.
       "tools": {
         "agentgateway-write": ["item_archive", "item_delete", "item_edit", "note_create", "password_create", "password_generate", "password_generate_memorable", "password_update"]
       }
+    },
+    {
+      "route": "hindsight-alpha",
+      "path": "/hindsight-alpha",
+      "require": ["agentgateway-read:hindsight-alpha"],
+      "tools": {}
+    },
+    {
+      "route": "hindsight-secretaria",
+      "path": "/hindsight-secretaria",
+      "require": ["agentgateway-read:hindsight-secretaria"],
+      "tools": {}
     },
     {
       "route": "hindsight-leila",

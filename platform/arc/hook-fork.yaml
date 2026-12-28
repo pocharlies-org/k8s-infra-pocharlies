@@ -1,0 +1,22 @@
+# INFRA-1994: los runners de la organización no ejecutan PRs de fork (repos públicos).
+#
+# Hook estándar de GitHub (ACTIONS_RUNNER_HOOK_JOB_STARTED); lo montan los scale sets de organización
+# de k8s-gitops-pocharlies@deploy/prod:infra/arc.yaml.
+#
+# MATA al Runner.Worker ($PPID) y no sale solo con error: en actions/runner 2.337.0, tras un hook en
+# fallo siguen corriendo los pasos `if: always()` / `if: failure()` que el propio fork haya escrito.
+# Falla cerrado: sin evento legible, también mata.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: arc-hook-fork
+  namespace: arc-runners
+data:
+  job-started.sh: |
+    if ! { [ -s "$GITHUB_EVENT_PATH" ] && jq -e --arg repo "$GITHUB_REPOSITORY" \
+        'if has("pull_request") then .pull_request.head.repo.full_name == $repo else true end' \
+        "$GITHUB_EVENT_PATH" >/dev/null; }; then
+      echo "::error::PR de fork: este runner no ejecuta código de forks"
+      kill -9 "$PPID"
+      exit 1
+    fi

@@ -78,12 +78,23 @@ case "${SCOPE_AUDIT}" in
 esac
 # Every URI must be an exact https chat.e-dani.com callback: reject wildcards
 # and anything that would widen the client beyond its own app origin.
+# A wrapper for a client that is not Open WebUI (INFRA-2159) pins its own exact
+# list in EXPECTED_REDIRECT_URIS instead.
 for uri in ${REDIRECT_URIS}; do
   case "${uri}" in
     *\**) fail "REDIRECT_URIS contains a wildcard URI: ${uri}" ;;
-    https://chat.e-dani.com/oauth/clients/mcp:*/callback) ;;
-    *) fail "REDIRECT_URIS contains a non-exact or foreign URI: ${uri}" ;;
   esac
+  if [ -n "${EXPECTED_REDIRECT_URIS:-}" ]; then
+    case " ${EXPECTED_REDIRECT_URIS} " in
+      *" ${uri} "*) ;;
+      *) fail "REDIRECT_URIS contains a non-exact or foreign URI: ${uri}" ;;
+    esac
+  else
+    case "${uri}" in
+      https://chat.e-dani.com/oauth/clients/mcp:*/callback) ;;
+      *) fail "REDIRECT_URIS contains a non-exact or foreign URI: ${uri}" ;;
+    esac
+  fi
 done
 
 redirect_uris_json() {
