@@ -145,7 +145,8 @@ metadata:
       (SC-5299) necesita además SSH al x86: sólo :22 a 100.83.56.98, el :19900
       sigue cerrado. arc-k8s-atlantic y arc-k8s-sauvage son el mismo pool
       (`runs-on: arc-k8s` partido por nodo, INFRA-1397), así que llevan lo
-      mismo (SC-5631), igual que arc-k8s-sauvage-docker (INFRA-2134). El job gate-imagen de k8s-litellm (INFRA-1783) hace un
+      mismo (SC-5631), igual que arc-k8s-sauvage-docker (INFRA-2134) y arc-k8s-despliegue, el de publicar y
+      desplegar (INFRA-2307). El job gate-imagen de k8s-litellm (INFRA-1783) hace un
       kubectl wait read-only sobre el canario de LiteLLM: sólo los tres
       endpoints del API server en 6443.
 spec:
@@ -153,7 +154,7 @@ spec:
     matchExpressions:
       - key: actions.github.com/scale-set-name
         operator: In
-        values: [arc-k8s, arc-k8s-atlantic, arc-k8s-sauvage, arc-k8s-sauvage-docker]
+        values: [arc-k8s, arc-k8s-atlantic, arc-k8s-sauvage, arc-k8s-sauvage-docker, arc-k8s-despliegue]
   policyTypes:
     - Egress
   egress:
