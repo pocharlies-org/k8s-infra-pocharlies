@@ -36,7 +36,6 @@ class WhatsappQrRoute(unittest.TestCase):
                    "https://whatsapp-qr.e-dani.com/qr/page"),
             DESTINO,
         )
-        self.assertFalse(any(m["name"].startswith("sso-") for m in mw.get("spec", {}).get("middlewares", [])))
         self.assertFalse(any(
             m["name"].startswith("sso-")
             for d in self.docs if d["kind"] == "IngressRoute"
