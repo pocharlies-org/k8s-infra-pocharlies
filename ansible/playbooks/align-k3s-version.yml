@@ -1,0 +1,45 @@
+---
+# INFRA-1674: converge the k3s version of the Pi workers to the k3s_version
+# declared in group_vars. Re-running the official installer with
+# INSTALL_K3S_VERSION pinned is the documented manual upgrade path
+# (docs.k3s.io/upgrades/manual). The installer regenerates the systemd unit
+# from the args passed to it — omitted args are lost — so the node args the
+# Pis joined with (node-name, labels, taint, flannel-iface) are re-supplied
+# from the inventory, and the join URL/token come from the existing agent env
+# file. /etc/rancher/k3s/config.yaml is untouched (not managed by the script).
+#
+# Run from a host that can SSH to the targets (the tailnet policy denies SSH
+# from the company pod), one node at a time (serial: 1):
+#   ansible-playbook -i inventory/ks5-tailscale.ini playbooks/align-k3s-version.yml
+- name: Align k3s agent versions with the declared k3s_version
+  hosts: pi_workers
+  become: true
+  gather_facts: false
+  serial: 1
+  tasks:
+    - name: Read the installed k3s version
+      ansible.builtin.command: k3s --version
+      register: k3s_now
+      changed_when: false
+
+    - name: Reinstall the agent pinned to k3s_version
+      ansible.builtin.shell:
+        cmd: |
+          set -euo pipefail
+          . /etc/systemd/system/k3s-agent.service.env
+          curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="{{ k3s_version }}" \
+            K3S_URL="$K3S_URL" K3S_TOKEN="$K3S_TOKEN" sh -s - agent \
+            --node-name {{ pi_node_name }} \
+            --node-label topology=lan \
+            --node-label site={{ pi_node_site }} \
+            --node-label hardware=raspberrypi4 \
+            --node-taint dedicated=pi:NoSchedule \
+            --flannel-iface {{ k3s_flannel_iface }}
+      when: k3s_version not in k3s_now.stdout
+      no_log: true
+
+    - name: Ensure k3s-agent is running
+      ansible.builtin.service:
+        name: k3s-agent
+        state: started
+        enabled: true
