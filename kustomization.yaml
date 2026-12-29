@@ -74,6 +74,7 @@ resources:
   - networking/traefik-edge/skirmshop-s3-public.yaml
   - networking/traefik-edge/s3-skirmshop-public.yaml
   - networking/traefik-edge/artifacts-public.yaml
+  - networking/traefik-edge/artifacts-host-edge.yaml  # INFRA-2178: cara pública de artifacts.e-dani.com
   - networking/traefik-edge/whatsapp-qr-public.yaml
   - networking/traefik-edge/objectstore-edge-ext.yaml
   - networking/traefik-edge/labs-public.yaml
