@@ -47,6 +47,9 @@
   ansible.builtin.include_tasks: kubelet_dropins.yml
   when: k3s_single_process_oom_kill | default(false)
 
+- name: Write the image max age drop-in
+  ansible.builtin.include_tasks: image_max_age.yml
+
 - name: Install k3s agent
   ansible.builtin.shell:
     cmd: |

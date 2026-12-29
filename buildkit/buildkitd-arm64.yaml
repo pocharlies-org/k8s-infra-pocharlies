@@ -7,7 +7,7 @@ metadata:
     app: buildkitd
     arch: arm64
 spec:
-  replicas: 1
+  replicas: 0 # INFRA-2302: temporal (prueba de creative, DGX-2548); vuelve a 1 cuando lo indique esa sesión
   # buildkitd holds a node-local cache PVC (RWO, local-path) -> Recreate avoids
   # two pods racing the same volume during a rollout.
   strategy:
@@ -21,6 +21,7 @@ spec:
       labels:
         app: buildkitd
         arch: arm64
+        builder-pool: arm64 # INFRA-2308: la que selecciona el Service buildkitd-arm64
       annotations:
         # Disable Vault agent injection: the injector's MutatingWebhook resets
         # allowPrivilegeEscalation to false on ALL containers, breaking rootlesskit.
@@ -200,7 +201,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   # local-path: el volumen vive en el disco del nodo, así que cambiar de nodo es un PVC nuevo (el de dgx3 se borra a
-  # mano: la app k8s-infra no hace prune). No confundir con buildkitd-arm64-dgx3-cache, el del builder grande apagado.
+  # mano). No confundir con buildkitd-arm64-dgx3-cache, el del builder de dgx3.
   name: buildkitd-arm64-cache-gx10-ec3d
   namespace: buildkit
   labels:
@@ -223,9 +224,10 @@ metadata:
     arch: arm64
 spec:
   type: ClusterIP
+  # INFRA-2308: reparte a buildkitd-arm64 y a buildkitd-arm64-dgx3; el que esté encendido atiende los builds.
   selector:
     app: buildkitd
-    arch: arm64
+    builder-pool: arm64
   ports:
     - name: buildkit
       port: 1234

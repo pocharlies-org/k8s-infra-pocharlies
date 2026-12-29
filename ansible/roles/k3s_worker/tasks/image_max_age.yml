@@ -1,0 +1,47 @@
+---
+# INFRA-2291. Same drop-in directory as kubelet_dropins.yml, agents and servers.
+- name: Create the kubelet drop-in directory
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  become: true
+  when: not (registries_write_via_docker | default(false) | bool)
+
+- name: Write the image max age drop-in
+  ansible.builtin.copy:
+    src: 20-image-max-age.conf
+    dest: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/20-image-max-age.conf
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+  notify: Restart k3s-agent
+  when: not (registries_write_via_docker | default(false) | bool)
+
+# sauvage has no passwordless full sudo (INFRA-937): same write path as registries.yml.
+- name: Write the image max age drop-in via docker (idempotent)
+  ansible.builtin.command:
+    argv:
+      - sudo
+      - -n
+      - docker
+      - run
+      - -i
+      - --rm
+      - -v
+      - /var/lib/rancher/k3s/agent/etc/kubelet.conf.d:/out
+      - alpine:3.20
+      - sh
+      - -c
+      - |
+        cat > /tmp/new
+        f=/out/20-image-max-age.conf
+        if cmp -s /tmp/new "$f"; then echo dropin-unchanged; else cp /tmp/new "$f"; chmod 0600 "$f"; echo dropin-changed; fi
+    stdin: "{{ lookup('ansible.builtin.file', '20-image-max-age.conf') }}"
+  register: image_max_age_docker_write
+  changed_when: "'dropin-changed' in image_max_age_docker_write.stdout"
+  notify: Restart k3s-agent
+  when: registries_write_via_docker | default(false) | bool

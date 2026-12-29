@@ -14,7 +14,7 @@ spec:
   refreshInterval: 24h
   secretStoreRef:
     kind: ClusterSecretStore
-    name: onepassword
+    name: onepassword-connect
   target:
     name: harbor-push
     creationPolicy: Owner
@@ -39,7 +39,9 @@ spec:
   data:
     - secretKey: username
       remoteRef:
-        key: infra-harbor-ci-robot/username
+        key: infra-harbor-ci-robot
+        property: username
     - secretKey: password
       remoteRef:
-        key: infra-harbor-ci-robot/password
+        key: infra-harbor-ci-robot
+        property: password

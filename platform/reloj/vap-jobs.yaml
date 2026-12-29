@@ -42,7 +42,8 @@ spec:
         resources: ["jobs"]
   matchConditions:
     - name: solo-el-adaptador-k8s
-      expression: "request.userInfo.username == 'system:serviceaccount:synapse:synapse-adapter-k8s'"
+      # SYN-45: también el adaptador de `synapse2`, que crea Jobs con el mismo código desde su plugin.
+      expression: "request.userInfo.username in ['system:serviceaccount:synapse:synapse-adapter-k8s', 'system:serviceaccount:synapse2:synapse-adapter-k8s']"
   variables:
     - name: owners
       expression: "has(object.metadata.ownerReferences) ? object.metadata.ownerReferences : []"
@@ -216,7 +217,7 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: In
-          values: [synapse, kube-system, kyverno, kube-public, kube-node-lease]
+          values: [synapse, synapse2, kube-system, kyverno, kube-public, kube-node-lease]
 ---
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicyBinding
@@ -238,4 +239,4 @@ spec:
       matchExpressions:
         - key: kubernetes.io/metadata.name
           operator: NotIn
-          values: [synapse, kube-system, kyverno, kube-public, kube-node-lease]
+          values: [synapse, synapse2, kube-system, kyverno, kube-public, kube-node-lease]

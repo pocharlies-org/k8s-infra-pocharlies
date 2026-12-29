@@ -58,11 +58,14 @@ EXPECTED_ROLE_NAMES="agentgateway-write:synapse,agentgateway-write:media,agentga
 # /alphalink acepta el write pelado o el rol de dominio (regla dual), y el SA
 # compartido del gateway no recibe roles de dominio. Si el realm lo concede, el
 # reconcile lo revoca; cualquier OTRO titular sigue fallando.
-REVOKE_SERVICE_ACCOUNTS="${REVOKE_SERVICE_ACCOUNTS:-agentgateway-write:alphalink=service-account-agentgateway-mcp}"
-EXPECTED_REVOKE_SERVICE_ACCOUNTS="agentgateway-write:alphalink=service-account-agentgateway-mcp"
+# DGX-2519: Hermes se retira y /hermes y /chat-hermes dejan de existir; el rol
+# agentgateway-write:hermes queda inerte y este hook quita su unica concesion
+# antes de que corra chat-agentgateway-client.sh (wave 23).
+REVOKE_SERVICE_ACCOUNTS="${REVOKE_SERVICE_ACCOUNTS:-agentgateway-write:alphalink=service-account-agentgateway-mcp,agentgateway-write:hermes=service-account-chat-agentgateway}"
+EXPECTED_REVOKE_SERVICE_ACCOUNTS="agentgateway-write:alphalink=service-account-agentgateway-mcp,agentgateway-write:hermes=service-account-chat-agentgateway"
 
-ALLOWED_SERVICE_ACCOUNTS="${ALLOWED_SERVICE_ACCOUNTS:-agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian}"
-EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"
+ALLOWED_SERVICE_ACCOUNTS="${ALLOWED_SERVICE_ACCOUNTS:-agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian}"
+EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"
 
 . "${0%/*}/kc-admin-common.sh"
 

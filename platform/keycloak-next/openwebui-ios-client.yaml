@@ -54,6 +54,10 @@ metadata:
   labels:
     app.kubernetes.io/name: keycloak
     app.kubernetes.io/component: openwebui-ios-client
+  annotations:
+    # SC-8862: cambiar el valor re-lee 1Password (OnChange) y el sync relanza
+    # el hook PostSync. Clave propia: `force-sync` es del change-detector.
+    pocharlies.org/rotacion: "SC-8862"
 spec:
   refreshPolicy: OnChange
   secretStoreRef:

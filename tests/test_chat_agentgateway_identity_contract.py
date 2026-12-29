@@ -186,11 +186,11 @@ def _run(mode, state, env_overrides=None):
         return result, log.read_text().splitlines(), json.loads(state_path.read_text())
 
 
-# Contract v2 (2026-09-17): the chat identity holds the six reviewed domains.
+# Contract v2 (2026-09-17): the chat identity holds the reviewed domains.
 # SC-699 (2026-09-26): plus the shared route role agentgateway-read:studio —
 # the only role whose other reviewed holders (agentgateway-mcp, openclaw) must
 # NOT trip the exclusive-service-account check.
-REVIEWED_ROLES = "agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace".split()
+REVIEWED_ROLES = "agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace".split()
 WRITE_ROLES = [role for role in REVIEWED_ROLES if role.startswith("agentgateway-write")]
 
 
@@ -221,8 +221,8 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
     def test_reconciler_is_fixed_scope_and_never_owns_the_domain_role(self):
         script = SCRIPT.read_text()
         self.assertIn('CLIENT_ID="${CLIENT_ID:-chat-agentgateway}"', script)
-        self.assertIn('ROLE_NAMES="${ROLE_NAMES:-agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace}"', script)
-        self.assertIn('EXPECTED_ROLE_NAMES="agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace"', script)
+        self.assertIn('ROLE_NAMES="${ROLE_NAMES:-agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace}"', script)
+        self.assertIn('EXPECTED_ROLE_NAMES="agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace"', script)
         # SC-699: exclusivity is scoped to the write family — the shared read
         # role legitimately has other reviewed holders.
         self.assertIn('agentgateway-write*) assert_exclusive_role_mapping', script)
@@ -268,7 +268,7 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
     def test_ensure_creates_the_client_and_maps_only_the_reviewed_roles(self):
         result, calls, state = _run("ensure", _state())
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn('"client_id":"chat-agentgateway","realm_roles":"agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace","present":true', result.stdout)
+        self.assertIn('"client_id":"chat-agentgateway","realm_roles":"agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace","present":true', result.stdout)
         self.assertNotIn("chat-secret", result.stdout + result.stderr)
         self.assertTrue(any(c.startswith("create clients ") and "clientId=chat-agentgateway" in c for c in calls))
         for role in REVIEWED_ROLES:
@@ -346,7 +346,7 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
 
     def test_ensure_grants_the_read_role_on_a_write_only_client(self):
         # The state qa measured live on 2026-09-26: the client exists with
-        # exactly the six write roles. Ensure must map and grant
+        # only the write roles. Ensure must map and grant
         # agentgateway-read:studio and converge.
         client = _existing_client(sa_roles=list(WRITE_ROLES), scope_roles=list(WRITE_ROLES))
         result, calls, state = _run("ensure", _state(client=client))
@@ -424,7 +424,7 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
         self.assertIn("key: agentgateway-prod/chat_agentgateway_client_secret", manifest)
         self.assertNotIn("property:", manifest)
         self.assertIn("name: CLIENT_ID, value: chat-agentgateway", manifest)
-        self.assertIn("value: agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace", manifest)
+        self.assertIn("value: agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace", manifest)
         self.assertIn("name: FORBIDDEN_REALM_ROLE, value: agentgateway-write", manifest)
         self.assertIn("argocd.argoproj.io/hook: PostSync", manifest)
         self.assertIn("argocd.argoproj.io/hook-delete-policy: BeforeHookCreation", manifest)
@@ -444,8 +444,8 @@ class ChatAgentGatewayIdentityContractTest(unittest.TestCase):
     def test_domain_roles_hook_allowlists_exactly_this_service_account(self):
         script = (BASE / "scripts" / "agentgateway-domain-roles.sh").read_text()
         job = (BASE / "agentgateway-domain-roles-job.yaml").read_text()
-        self.assertIn('EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"', script)
-        self.assertIn("value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:hermes=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian", job)
+        self.assertIn('EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"', script)
+        self.assertIn("value: agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian", job)
 
     def test_kustomization_excludes_manual_rollback(self):
         kustomization = (BASE / "kustomization.yaml").read_text()

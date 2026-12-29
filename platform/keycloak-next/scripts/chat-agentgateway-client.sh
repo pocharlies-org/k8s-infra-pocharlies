@@ -15,16 +15,16 @@ umask 077
 # 2026-09-17 (contract v2): the set grew from one role to six. The chat moved
 # ALL its MCP tool servers onto the sidecar (they used to carry a hand-pasted,
 # 30-day token of the umbrella client agentgateway-mcp, which expires
-# 2026-09-27 and would have taken every tool down at once). The set is exactly
-# the domains the chat already reaches today — media, social, workspace, gsc,
-# synapse and the new hermes — so the move loses no capability while dropping
+# 2026-09-27 and would have taken every tool down at once). The set was exactly
+# the domains the chat reached then — media, social, workspace, gsc, synapse
+# and hermes (gone with DGX-2519) — so the move lost no capability while dropping
 # the umbrella's reach over shopify, picqer, skirmshop-plugins and sauvage.
 #
 # 2026-09-26 (SC-699): the set grew to seven with agentgateway-read:studio,
 # the ROUTE role /studio has required since INFRA-143 (2026-09-19, measured by
 # qa: the sidecar's client-credentials token carried only the six write roles
 # and initialize on /studio answered 403 authorization failed while /grok
-# answered 200). Unlike the six write roles this one is SHARED: the same role
+# answered 200). Unlike the write roles this one is SHARED: the same role
 # is held by the agentgateway-mcp and openclaw service accounts, so the
 # exclusive-service-account invariant applies to the agentgateway-write family
 # only; the holder allowlist of the shared read role is owned by
@@ -35,8 +35,8 @@ KEYCLOAK_URL="${KEYCLOAK_URL:-http://keycloak.keycloak.svc.cluster.local}"
 REALM="${REALM:-edani}"
 CLIENT_ID="${CLIENT_ID:-chat-agentgateway}"
 # Space-separated and ORDER-INSENSITIVE for the guard below; keep it sorted.
-ROLE_NAMES="${ROLE_NAMES:-agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace}"
-EXPECTED_ROLE_NAMES="agentgateway-read:studio agentgateway-write:gsc agentgateway-write:hermes agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace"
+ROLE_NAMES="${ROLE_NAMES:-agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace}"
+EXPECTED_ROLE_NAMES="agentgateway-read:studio agentgateway-write:gsc agentgateway-write:media agentgateway-write:social agentgateway-write:synapse agentgateway-write:workspace"
 # SC-2029 (2026-10-07): reviewed EXTRA holders of agentgateway-write:social
 # and agentgateway-write:workspace — the four Hermes secretaria service
 # accounts — were retired on 10-12-2026 in SC-7662 with the Hermes profiles:

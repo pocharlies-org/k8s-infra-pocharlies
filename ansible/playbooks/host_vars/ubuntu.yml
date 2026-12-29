@@ -1,3 +1,5 @@
 ---
 # INFRA-2000: a reinstall through k3s_worker keeps the kubelet drop-in.
 k3s_single_process_oom_kill: true
+# INFRA-2291: the node already kept a month of journal before the role managed it.
+journald_max_retention: "1month"

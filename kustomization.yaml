@@ -109,7 +109,6 @@ resources:
   # DGX-2300: el panel solo puede hacer cordon/uncordon de los Macs (spec.unschedulable), nada más del Node.
   - platform/mac/vap-cordon-panel.yaml
   - platform/reflector/rbac.yaml
-  - platform/arc/rbac-hermes-despliegue.yaml
   - platform/arc/rbac-manifestguard.yaml
   - platform/arc/rbac-llm-cache-warm.yaml
   # INFRA-1994: hook de los runners de organizacion que mata el job de un PR de fork.
@@ -134,7 +133,7 @@ resources:
   - platform/harbor/s3-credentials.yaml
   - platform/harbor/generated-keys.yaml
   - networking/traefik-edge/videovigilancia-public.yaml
-  - buildkit
+  # INFRA-2308: buildkit/ lo aplica su propia Application `buildkit` (k8s-gitops-pocharlies), que no revierte réplicas.
   - kubernetes/apps/sauvage-bot
   - kubernetes/workloads/sauvage-zombie-watchdog.yaml
   - kubernetes/workloads/company-dreaming-cronjob.yaml
