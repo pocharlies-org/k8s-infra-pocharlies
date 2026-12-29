@@ -1158,7 +1158,7 @@ spec:
               - llm/bge-m3-embedding          # 2.5 measured (mem-cost-gib 3)
               - llm/bge-reranker              # 1.5 measured (mem-cost-gib 3)
               - llm/stt-parakeet              # 2.4 peak (compute_mode.py memory_gib 3)
-              - llm/stt-turbo                 # 1.3 read on dgx3 (same int8 model); RTX peak not measured
+              - llm/stt-turbo                 # 1.3 peak measured on the RTX (1292 MiB, 29-12-2026, three 8-min audios at once)
               # No slot: runtimeClassName nvidia, eviction-policy for the dashboard's
               # gpu_arbiter; 0 MiB on the card on 01-12, budget = their mem-cost-gib, which
               # does not fit on top of the four at peak.
