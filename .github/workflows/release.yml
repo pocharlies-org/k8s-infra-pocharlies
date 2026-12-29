@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   ci:
-    uses: pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-ci.yml@acad6869e6d1fcfb85ba1f94d77e554df4f87945
+    uses: pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-ci.yml@a60a75d87470d163a9700f55cdf44b9d94873a25
     with:
       # INFRA-2090: repo publico, las pruebas van a GitHub. Solo los secretos del aviso.
       runner: ubuntu-latest
@@ -33,7 +33,7 @@ jobs:
 
   release:
     needs: [ci]
-    uses: pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-manifest-release.yml@96ec4d91e103d5b62159fe5ac3d5ae9f84340063
+    uses: pocharlies-org/k8s-gitops-pocharlies/.github/workflows/reusable-manifest-release.yml@a60a75d87470d163a9700f55cdf44b9d94873a25
     with:
       runner: arc-k8s
       source_path: "."
