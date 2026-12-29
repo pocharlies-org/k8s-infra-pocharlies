@@ -65,13 +65,13 @@ class K3sVersionContractTest(unittest.TestCase):
             "than three minors behind) the apiserver",
         )
 
-    def test_pi_workers_are_governed_by_the_inventory(self) -> None:
+    def test_garage_workers_are_governed_by_the_inventory(self) -> None:
         cp = inventory()
-        self.assertIn("pi_workers", cp, "pi_workers group missing")
+        self.assertIn("garage_workers", cp, "garage_workers group missing")
         for node in PI_NODES:
-            self.assertIn(node, cp["pi_workers"], f"{node} not in the inventory")
+            self.assertIn(node, cp["garage_workers"], f"{node} not in the inventory")
             self.assertTrue(
-                cp["pi_workers"][node].startswith("ansible_host=100."),
+                cp["garage_workers"][node].startswith("ansible_host=100."),
                 f"{node} must be reached over the tailnet",
             )
 

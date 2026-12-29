@@ -12,7 +12,7 @@
 # from the company pod), one node at a time (serial: 1):
 #   ansible-playbook -i inventory/ks5-tailscale.ini playbooks/align-k3s-version.yml
 - name: Align k3s agent versions with the declared k3s_version
-  hosts: pi_workers
+  hosts: garage_workers
   become: true
   gather_facts: false
   serial: 1
@@ -29,7 +29,7 @@
           . /etc/systemd/system/k3s-agent.service.env
           curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION="{{ k3s_version }}" \
             K3S_URL="$K3S_URL" K3S_TOKEN="$K3S_TOKEN" sh -s - agent \
-            --node-name {{ pi_node_name }} \
+            --node-name {{ inventory_hostname }} \
             --node-label topology=lan \
             --node-label site={{ pi_node_site }} \
             --node-label hardware=raspberrypi4 \
