@@ -1,6 +1,9 @@
-# INFRA-2343: QR de vinculación del conector personal de WhatsApp, SIN login (lo pide el ticket).
-# Solo las tres rutas que usa la página (página, imagen y estado): el resto del conector no sale
-# por este host. Mientras el conector está sin vincular, quien abra la página puede escanear el QR.
+# INFRA-2343: QR de vinculación del conector personal de WhatsApp, con login SSO
+# (sso-chain, igual que whatsapp-pro.e-dani.com + PathPrefix(/qr)). El conector exige
+# sesión (createConnectorAccess) y sin middleware daría 401; además, abrir el QR sin
+# login dejaría a cualquiera enganchar su móvil a la cuenta personal (nota-security-informe.md).
+# Solo las tres rutas GET que usa la página (página, imagen y estado): el resto del conector
+# no sale por este host.
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
 metadata:
@@ -12,6 +15,8 @@ spec:
   routes:
     - kind: Rule
       match: Host(`whatsapp-qr.e-dani.com`) && Method(`GET`) && (Path(`/qr/page`) || Path(`/qr`) || Path(`/status`))
+      middlewares:
+        - {name: sso-chain, namespace: keycloak}
       services:
         - {name: whatsapp-connector, namespace: whatsapp-mcp, port: 3001}
   tls:
