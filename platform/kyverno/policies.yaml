@@ -1585,6 +1585,7 @@ spec:
                   'whatsapp-mcp/DB_USER', 'whatsapp-mcp/DB_PASSWORD',
                   'whatsapp-mcp/CONNECTOR_SHARED_SECRET', 'whatsapp-mcp/SEND_TOKEN',
                   'whatsapp-mcp/WHATSAPP_WEBHOOK_SECRET', 'litellm/SOCIALMEDIA_KEY',
+                  'giphy/api_key',
                   'ovh-object-storage-s3/access_key', 'ovh-object-storage-s3/secret_key',
                   'infra-harbor-k8s-runtime-pull/dockerconfigjson'
                 ] : [
