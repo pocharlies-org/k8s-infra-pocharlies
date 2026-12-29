@@ -199,7 +199,7 @@ jobs:
   # and the Pi workers must be governed by the inventory (no hand-joined
   # nodes with a kubelet ahead of the apiserver).
   k3s-version-contract:
-    runs-on: arc-k8s
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Validate k3s version contract
