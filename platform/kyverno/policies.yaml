@@ -1085,8 +1085,10 @@ spec:
 # is no host pin and no toleration of dedicated=llm (the Sparks' taint), which leaves
 # ubuntu as the only GPU node. Same creator rule and gpu-operator exceptions as
 # spark-gpu-queue-only (DGX-1672).
-# The time-slicing has 6 slots (INFRA-2229; set in k8s-gitops infra/gpu-operator). A slot
-# count reserves no card memory and cannot stop the pods that reach the card without one:
+# The time-slicing has 7 slots (INFRA-2229; set in k8s-gitops infra/gpu-operator): the
+# sixth (6->7, 29-12) covers the fifth tenant that holds a slot, llm/stt-turbo
+# (INFRA-2313), and still leaves 2 free for hs-embed-1 and hs-rerank-1. A slot count
+# reserves no card memory and cannot stop the pods that reach the card without one:
 # this list and its budgets are what keeps the card from filling up.
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
