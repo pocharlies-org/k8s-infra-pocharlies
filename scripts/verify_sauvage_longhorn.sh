@@ -72,13 +72,11 @@ verify_static() {
   assert_pattern 'name: taint-toleration' "$tmp/infra-rendered.yaml"
   assert_pattern 'role=edge:NoSchedule' "$tmp/infra-rendered.yaml"
 
-  assert_pattern 'name: longhorn-openclaw-encrypted' "$tmp/storage-rendered.yaml"
-  assert_pattern 'encrypted: "true"' "$tmp/storage-rendered.yaml"
+  # La StorageClass cifrada de OpenClaw (longhorn-openclaw-encrypted) se podó con sus
+  # manifiestos (Orca 4749): ya no se renderiza ni se comprueba aquí.
+  assert_pattern 'name: longhorn-prod-nvme' "$tmp/storage-rendered.yaml"
   assert_pattern 'nodeSelector: ks5-nvme' "$tmp/storage-rendered.yaml"
   assert_pattern 'diskSelector: nvme' "$tmp/storage-rendered.yaml"
-  assert_pattern 'numberOfReplicas: "3"' "$tmp/storage-rendered.yaml"
-  assert_pattern 'csi.storage.k8s.io/provisioner-secret-name: \$\{pvc\.name\}' "$tmp/storage-rendered.yaml"
-  assert_pattern 'csi.storage.k8s.io/node-expand-secret-namespace: \$\{pvc\.namespace\}' "$tmp/storage-rendered.yaml"
 
   echo "Sauvage/Longhorn static verification OK (chart $CHART_VERSION)"
 }
@@ -123,19 +121,7 @@ verify_live() {
   [[ "$(ready_pods_on_sauvage longhorn.io/component=instance-manager)" -ge 1 ]] \
     || fail "Longhorn instance manager is not Ready on Sauvage"
 
-  kubectl get storageclass longhorn-openclaw-encrypted -o json | jq -e '
-    .provisioner == "driver.longhorn.io" and
-    .reclaimPolicy == "Retain" and
-    .allowVolumeExpansion == true and
-    .parameters.encrypted == "true" and
-    .parameters.numberOfReplicas == "3" and
-    .parameters.nodeSelector == "ks5-nvme" and
-    .parameters.diskSelector == "nvme" and
-    .parameters["csi.storage.k8s.io/provisioner-secret-name"] == "${pvc.name}" and
-    .parameters["csi.storage.k8s.io/provisioner-secret-namespace"] == "${pvc.namespace}" and
-    .parameters["csi.storage.k8s.io/node-expand-secret-name"] == "${pvc.name}" and
-    .parameters["csi.storage.k8s.io/node-expand-secret-namespace"] == "${pvc.namespace}"
-  ' >/dev/null || fail "encrypted CODEX_HOME StorageClass drifted"
+  # longhorn-openclaw-encrypted se podó (Orca 4749): sin PVC que la use, no se comprueba en vivo.
 
   echo "Sauvage/Longhorn live verification OK"
 }

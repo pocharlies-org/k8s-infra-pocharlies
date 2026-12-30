@@ -231,4 +231,15 @@ Nº de casos: **pendiente de medir**.
   dejó sin caché a las demás. No entran bases de más de 8 GB comprimidas (regla en `docs/images/bases.md`, sin
   control automático).
 
+- Poda de OpenClaw/Hermes (Orca 4749, 30-12-2026): fuera `networking/traefik-lan/openclaw-lan.yaml` (IngressRoute +
+  Middleware al namespace `openclaw-qwen36`, ya inexistente), `kubernetes/storage/longhorn-openclaw-encrypted.yaml`
+  (ningún PVC/PV usaba la StorageClass), las rutas LAN `openclaw-k8s*` de `canonical-hosts-lan.yaml` con sus rewrites en
+  `coredns-custom.yaml` y `edani-dns-divergence-watch.yaml`, y la etiqueta `workload.openclaw=true` del
+  `kubernetes/node-labels/labels-job.yaml`. Los permisos `rbac-hermes-despliegue` ya habían salido en #773 (DGX-2519).
+  Quedan a propósito: en `openclaw.e-dani.com` los callbacks de proveedores (`gmail-pubsub*`, `/telegram-webhook` →
+  `sauvage-localhost`) y el namespace `hermes`, que no declara git y dentro tiene el PVC `hermes-data` (30Gi Retain con
+  `argocd.argoproj.io/sync-options: Delete=false,Prune=false`) y dos PV `Released`; borrarlo sería destruir datos no
+  declarados. El deploy de `k8s-infra` tiene `prune: false`: lo podado queda huérfano en el clúster hasta un sync con
+  `--prune`.
+
 Última verificación contra el código: 2026-10-08 · e5fe657 (origin/main)

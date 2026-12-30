@@ -50,9 +50,6 @@ CANONICAL_LAN_HOSTS = {
     "litellm.e-dani.com",
     "longhorn.e-dani.com",
     "mcp-socialmedia.e-dani.com",
-    "openclaw-k8s-readonly.e-dani.com",
-    "openclaw-k8s-webhooks.e-dani.com",
-    "openclaw-k8s.e-dani.com",
     "openclaw.e-dani.com",
     "picqer-mcp.e-dani.com",
     "sauvage-bot.e-dani.com",
@@ -111,34 +108,6 @@ def test_public_ui_routes_are_sso_gated_and_dns_is_wildcard_owned():
         assert "sso-chain" in middleware_names
     for rule in api["spec"]["routes"]:
         assert "middlewares" not in rule
-
-
-def test_colliding_legacy_hosts_have_unambiguous_canonical_names():
-    route = ingress(
-        "networking/traefik-lan/canonical-hosts-lan.yaml",
-        "canonical-hosts-lan",
-    )
-    current = hosts(route)
-    assert {
-        "openclaw-k8s-webhooks.e-dani.com",
-    } <= current
-
-
-def test_retired_sauvage_alias_redirects_to_active_k8s_openclaw():
-    documents_ = documents("networking/traefik-lan/openclaw-lan.yaml")
-    middleware = next(item for item in documents_ if item["kind"] == "Middleware")
-    route = next(item for item in documents_ if item["kind"] == "IngressRoute")
-    assert middleware["spec"]["redirectRegex"] == {
-        "regex": r"^https://openclaw\.lan\.e-dani\.com/(.*)",
-        "replacement": "https://openclaw.e-dani.com/${1}",
-        "permanent": True,
-    }
-    assert hosts(route) == {"openclaw.lan.e-dani.com"}
-    assert route["spec"]["routes"][0]["services"] == [{
-        "name": "openclaw-qwen36-openclaw",
-        "namespace": "openclaw-qwen36",
-        "port": 8080,
-    }]
 
 
 def test_admin_skirmshop_has_a_dedicated_lan_certificate_and_route():

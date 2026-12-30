@@ -14,7 +14,6 @@ resources:
   - networking/traefik-lan/lan-app-routes.yaml
   - networking/traefik-lan/dgx-edge-proof.yaml
   - networking/traefik-lan/dgx-public-host-lan.yaml
-  - networking/traefik-lan/openclaw-lan.yaml
   - networking/traefik-lan/public-panels-lan.yaml
   - networking/traefik-lan/oficinas-lan.yaml
   - networking/traefik-lan/hindsight-lan.yaml
@@ -94,7 +93,6 @@ resources:
   # conserva porque el fichero sigue proyectando el ExternalSecret. Corte y
   # retirada: docs/runbook-longhorn-default-backup-minio-cutover.md
   - storage/longhorn/longhorn-default-backup.yaml
-  - kubernetes/storage/longhorn-openclaw-encrypted.yaml
   - kubernetes/storage/longhorn-strict-local.yaml
   - kubernetes/storage/longhorn-scratch-nvme.yaml
   - kubernetes/storage/local-path-retain.yaml
