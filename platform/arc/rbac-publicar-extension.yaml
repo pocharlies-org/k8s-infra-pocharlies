@@ -1,0 +1,40 @@
+# Publicacion de la extension de agent-jake desde un pod (Dani, 30-12-2026: el x86 es solo un nodo).
+#
+# QUE ES. El job `publicar` de agent-browser-extension (.github/workflows/ci.yml) copia el zip firmado y
+# latest.json al PVC del pod de agentjake-browser con `kubectl cp`: necesita listar y leer pods y hacer
+# exec, solo en ese namespace.
+#
+# QUIEN LO USA. El scale set `arc-k8s-despliegue` (publicar y desplegar, INFRA-2307), con el token del SA
+# que crea su chart. El runner no necesita kubeconfig: kubectl usa el token proyectado.
+#
+# ALCANCE. `arc-k8s-despliegue` es de toda la org: cualquier workflow que pida esa etiqueta recibe este
+# permiso. `exec` no se acota por nombre de pod (cambia en cada despliegue).
+#
+# Egreso: `arc-k8s-cluster-egress` ya abre la API a este pool.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: arc-publicar-extension
+  namespace: agentjake-browser
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  # `create` es el exec por SPDY; `get`, el de websocket de los kubectl actuales.
+  - apiGroups: [""]
+    resources: ["pods/exec"]
+    verbs: ["create", "get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: arc-publicar-extension
+  namespace: agentjake-browser
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: arc-publicar-extension
+subjects:
+  - kind: ServiceAccount
+    name: arc-k8s-despliegue-gha-rs-no-permission
+    namespace: arc-runners
