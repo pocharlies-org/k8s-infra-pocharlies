@@ -24,6 +24,9 @@ spec:
     - kind: Rule
       match: Host(`company.e-dani.com`)
       middlewares:
+        # DGX-1896: sin esto un visitante podría traer puesta X-Dgx-Lan-Operador, que el backend acepta para autorizar.
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
         - name: sso-chain
           namespace: keycloak
         - name: dgx-edge-proof

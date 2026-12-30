@@ -44,6 +44,7 @@ spec:
       X-Forwarded-User: ""
       X-Forwarded-Email: ""
       X-Forwarded-Groups: ""
+      X-Dgx-Lan-Operador: ""
 ---
 # Lo que oauth2-proxy estamparía para Dani (usuario me@e-dani.com del realm edani; sus
 # grupos de Keycloak medidos el 27-10). Si cambian sus grupos, se cambian aquí.
@@ -62,6 +63,26 @@ spec:
       X-Forwarded-User: me@e-dani.com
       X-Forwarded-Email: me@e-dani.com
       X-Forwarded-Groups: /company-operator,/edani-admins,/skirmbooks-admins
+      X-Dgx-Lan-Operador: "" # esta identidad no autoriza: también la llevan los pods y la tailnet
+---
+# DGX-1896 (Dani, 30-12: «EN LAN ERES OPERADOR Y PUNTO»): la misma identidad, y además el backend la acepta para
+# autorizar (identidad_panel.py) porque lleva X-Dgx-Lan-Operador y la prueba de borde. Solo la usa la regla 445.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: dgx-lan-operador
+  namespace: traefik-lan
+spec:
+  headers:
+    customRequestHeaders:
+      X-Auth-Request-User: me@e-dani.com
+      X-Auth-Request-Email: me@e-dani.com
+      X-Auth-Request-Groups: /company-operator,/edani-admins,/skirmbooks-admins
+      X-Auth-Request-Preferred-Username: me@e-dani.com
+      X-Forwarded-User: me@e-dani.com
+      X-Forwarded-Email: me@e-dani.com
+      X-Forwarded-Groups: /company-operator,/edani-admins,/skirmbooks-admins
+      X-Dgx-Lan-Operador: "1"
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -185,6 +206,22 @@ spec:
       priority: 450
       middlewares:
         - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
+    # DGX-1896 (Dani, 30-12): en la red de casa, todo el dashboard sin login y como operador. Gana a la 430, 420, 415, 400
+    # y 350, que siguen pidiendo Keycloak a la tailnet y a los pods. 10.42.0.0/32 y 10.42.0.1/32 son el propio x86 (la
+    # tele): al ser nodo del clúster, sus conexiones a este VIP salen con esas direcciones; los pods traen la suya.
+    # Por debajo de la 450: /social necesita el token de sso-social.
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`10.42.0.0/32`) || ClientIP(`10.42.0.1/32`))
+      priority: 445
+      middlewares:
+        - name: dgx-lan-operador
           namespace: traefik-lan
         - name: dgx-edge-proof
           namespace: traefik-lan

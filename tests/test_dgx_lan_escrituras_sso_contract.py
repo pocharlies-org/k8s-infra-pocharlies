@@ -18,7 +18,7 @@ HOSTS = (
     ("networking/traefik-lan/dgx-public-host-lan.yaml", "lan-dgx-dashboard-public-host", "dgx.e-dani.com"),
     ("networking/traefik-lan/public-panels-lan.yaml", "lan-jarvis-public-host", "jarvis.e-dani.com"),
 )
-DE_CASA = ("192.168.50.23", "100.101.102.103", "10.42.3.4")
+DE_CASA = ("100.101.102.103", "10.42.3.4")  # tailnet y pod; la red de casa, en test_dgx_lan_operador_contract.py
 ESCRITURAS = [("PUT", "/api/company/control/cuenta-reset"), ("POST", "/api/company/control/on"),
               ("POST", "/api/model-routing/override")]
 SSO = [("dgx-strip-identity-headers", "traefik-lan"), ("sso-chain", "keycloak"),
