@@ -73,7 +73,7 @@ class KeycloakAgentGatewayDomainRolesContractTest(unittest.TestCase):
                   esac
                 fi
                 [ "$1 $2" = "create roles" ] && exit 0
-                [ "$1" = "delete-roles" ] && exit 0
+                [ "$1" = "remove-roles" ] && exit 0
                 exit 99
             """))
             kcadm.chmod(0o755)
@@ -214,9 +214,9 @@ class KeycloakAgentGatewayDomainRolesContractTest(unittest.TestCase):
             "roles/agentgateway-write:alphalink/users": "service-account-agentgateway-mcp",
         })
         self.assertEqual(0, result.returncode, result.stderr)
-        self.assertIn("delete-roles --config /tmp/kcadm-domain-roles.config -r edani "
-                      "--role-name agentgateway-write:alphalink "
-                      "--user service-account-agentgateway-mcp", calls)
+        self.assertIn("remove-roles --config /tmp/kcadm-domain-roles.config -r edani "
+                      "--uusername service-account-agentgateway-mcp "
+                      "--rolename agentgateway-write:alphalink", calls)
         self.assertIn('"human_assigned":false,"service_account_grants":0,"grants_revoked":1', result.stdout)
         result, _ = self._run_reconciler({
             "roles/agentgateway-write:alphalink/users": "service-account-chat-agentgateway",
