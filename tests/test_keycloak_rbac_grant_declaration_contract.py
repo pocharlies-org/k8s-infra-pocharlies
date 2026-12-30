@@ -52,7 +52,7 @@ ROLE_TOKEN_RE = re.compile(r"^[a-z0-9][a-z0-9._-]*(:[a-z0-9][a-z0-9._-]*)?$")
 GRANTEE_TOKEN_RE = re.compile(r"^[a-z0-9][a-z0-9._@-]*$")
 ROLE_ENV_RE = re.compile(r"ROLE|GRANT|GRANTEE")
 GRANTEE_ENV_RE = re.compile(r"SERVICE_ACCOUNTS|USER_NAME|GRANTEE")
-GRANT_CALL_RE = re.compile(r"add-roles|grant_missing_roles|delete-roles")
+GRANT_CALL_RE = re.compile(r"add-roles|grant_missing_roles")
 COMMAND_RE = re.compile(r'command: \["/bin/sh", "/opt/bootstrap/([a-z0-9._-]+\.sh)"\]')
 SOURCE_RE = re.compile(r'^\.\s+"\$\{0%/\*\}/([a-z0-9._-]+\.sh)"', re.M)
 

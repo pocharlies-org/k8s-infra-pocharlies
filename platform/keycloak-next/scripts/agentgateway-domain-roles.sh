@@ -114,8 +114,8 @@ assert_bounded_noncomposite() {
     kept=""
     while IFS= read -r username; do
       if revoke_pair "${role}" "${username}"; then
-        "${KCADM}" delete-roles --config "${ADMIN_CONFIG}" -r "${REALM}" \
-          --role-name "${role}" --user "${username}" >/dev/null 2>&1 || \
+        "${KCADM}" remove-roles --config "${ADMIN_CONFIG}" -r "${REALM}" \
+          --uusername "${username}" --rolename "${role}" >/dev/null 2>&1 || \
           fail "failed to revoke ${role} from ${username}"
         revoked=$((revoked + 1))
       elif [ -z "${kept}" ]; then kept="${username}"; else kept="${kept}
