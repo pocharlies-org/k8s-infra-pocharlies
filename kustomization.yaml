@@ -126,7 +126,6 @@ resources:
   - platform/external-secrets/cluster-secret-store-control-nexus-ezviz.yaml
   - platform/external-secrets/change-detector
   - platform/guarda-pins
-  - platform/external-secrets/x86-1password-master.yaml
   - platform/external-secrets/etcd-s3-config.yaml
   - platform/velero/node-agent-config.yaml
   - platform/velero/volume-policy.yaml
