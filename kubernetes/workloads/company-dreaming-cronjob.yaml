@@ -86,6 +86,11 @@ spec:
             - name: home
               persistentVolumeClaim:
                 claimName: paseo-home
+            # INFRA-2448: las memorias viven en este volumen, que comparten orca-atlantic y el pod de sesiones
+            # (k8s-orca-pocharlies, k8s/pvc-claude-comun.yaml). ~/.claude/projects/*/memory son enlaces a él.
+            - name: claude-comun
+              persistentVolumeClaim:
+                claimName: claude-comun
           containers:
             - name: dreaming
               image: harbor.lan.e-dani.com/homelab/atlantic-runtime@sha256:6e94762849d4c95b1cb85677c32ab7367022d2cd4f4208a994125b8a0a1d34a1
@@ -117,3 +122,5 @@ spec:
               volumeMounts:
                 - name: home
                   mountPath: /home/dibanez
+                - name: claude-comun
+                  mountPath: /home/dibanez/.claude-comun
