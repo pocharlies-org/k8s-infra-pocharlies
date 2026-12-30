@@ -25,7 +25,7 @@ JARVIS = ("networking/traefik-lan/public-panels-lan.yaml", "lan-jarvis-public-ho
 DGX = ("networking/traefik-lan/dgx-public-host-lan.yaml", "lan-dgx-dashboard-public-host", "dgx.e-dani.com")
 
 # LAN, tailnet y pod: los orígenes del bypass.
-DE_CASA = ("192.168.50.23", "100.101.102.103", "10.42.3.4")
+DE_CASA = ("100.101.102.103", "10.42.3.4")  # tailnet y pod; la red de casa, en test_dgx_lan_operador_contract.py
 
 # Control set: lecturas que dgx ya protege (regla 400 de lan-dgx-dashboard-public-host).
 CONTROL_SET = [("GET", p) for p in (

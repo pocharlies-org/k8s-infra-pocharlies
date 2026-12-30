@@ -32,6 +32,19 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-1896: espejo de la 445 de lan-dgx-dashboard-public-host: en la red de casa, sin login y como operador. El HUD (400) aparte.
+    - kind: Rule
+      priority: 445
+      match: Host(`jarvis.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`10.42.0.0/32`) || ClientIP(`10.42.0.1/32`)) && !(Path(`/`) || Path(`/jarvis`) || Path(`/jarvis.html`))
+      middlewares:
+        - name: dgx-lan-operador
+          namespace: traefik-lan
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
     # SC-5366: espejo de la 415 de lan-dgx-dashboard-public-host. La guarda de la Alarma lee la
     # identidad solo del JWT (DGX-807) y aquí sirve el mismo backend: sin sso-chain, jarvis daría 403
     # donde dgx ya deja pasar. Paridad exigida por tests/test_jarvis_host_sso_parity_dgx_contract.py.

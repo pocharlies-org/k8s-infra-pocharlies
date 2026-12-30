@@ -47,8 +47,8 @@ RUTAS = (
     ("networking/traefik-lan/public-panels-lan.yaml", "lan-jarvis-public-host",
      ("jarvis.e-dani.com",), "traefik-lan"),
 )
-# LAN, tailnet y pod: los orígenes del bypass.
-DE_CASA = ("192.168.50.23", "100.101.102.103", "10.42.3.4")
+# Los orígenes del bypass de la 300.
+DE_CASA = ("100.101.102.103", "10.42.3.4")  # tailnet y pod; la red de casa, en test_dgx_lan_operador_contract.py
 PERFILES = ("secretaria", "secretaria-dani", "secretaria-leila", "secretaria-casa")
 
 ESCRITURAS = [("POST", p) for p in ("/api/activity/power", "/api/llm/uncensored",

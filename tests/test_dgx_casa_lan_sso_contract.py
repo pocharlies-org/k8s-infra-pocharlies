@@ -11,7 +11,7 @@ from tests.traefik_rules import cadena as _cadena, gana as _gana, ruta as _ruta,
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LAN = ("networking/traefik-lan/dgx-public-host-lan.yaml", "lan-dgx-dashboard-public-host")
 EDGE = ("networking/traefik-edge/dgx-dashboard-public.yaml", "edge-dgx-dashboard-public")
-DE_CASA = ("192.168.50.23", "100.101.102.103", "10.42.3.4")
+DE_CASA = ("100.101.102.103", "10.42.3.4")  # tailnet y pod; la red de casa, en test_dgx_lan_operador_contract.py
 SSO = [("dgx-strip-identity-headers", "traefik-lan"), ("sso-chain", "keycloak"), ("dgx-edge-proof", "traefik-lan")]
 
 
