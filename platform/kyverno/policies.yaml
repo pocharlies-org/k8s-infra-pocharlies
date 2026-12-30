@@ -1158,6 +1158,7 @@ spec:
             # it is not a precedent: the next load still has to fit.
             value:
               - hindsight/hindsight-decision  # 5: 1.75 at rest, 5 at peak (SC-5995)
+              - llm/bge-m3-embedding          # 2.6 measured; TEMPORARY until Hindsight runs on hs-embed-1 (INFRA-2210)
               - hindsight/hindsight-embed     # 0.8 estimated, to be measured (INFRA-2210)
               - hindsight/hindsight-rerank    # 0.8 estimated, to be measured (INFRA-2210)
               - llm/omnivoice-tts-nvfp4       # 3.5 peak measured on nvidia-dgx (3524 MiB, 7 days)
