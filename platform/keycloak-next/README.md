@@ -196,15 +196,10 @@ roles, `agentgateway-read:workspace` and `agentgateway-write:workspace-envio`
 manages the client secret; `RUNBOOK.md` section 18 covers the order of the
 change, seeding the secret into 1Password and rollback.
 
-## Postia case agent identities (`correo-agente-lectura`, `correo-ejecutor`)
+## Postia case agent identities (retired)
 
-`correo-agente-clients.yaml` (two PostSync Jobs, wave 24, one script) reconciles
-the two clients of the Postia case agent (DGX-1218): `correo-agente-lectura`
-with only the six `agentgateway-read:<route>` roles of its profiles and no
-`agentgateway-write*`, and `correo-ejecutor` with
-`agentgateway-write:correo-ejecutor` (held by nobody else) and
-`agentgateway-read:shopify-admin`. Same hardening as the retired `hermes-enviar` (SC-7662); the
-secrets are seeded into 1Password after the sync (`RUNBOOK.md` section 19).
+Retired on 30-12-2026 together with the Postia case agent (`x86-host-runtime-pocharlies#1995`): the Jobs,
+the script and the two clients are gone. `agentgateway-write:correo-ejecutor` stays declared with no holder.
 
 ## Chat identity (`chat-agentgateway`)
 

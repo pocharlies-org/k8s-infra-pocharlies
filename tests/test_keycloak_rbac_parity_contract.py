@@ -24,9 +24,7 @@ OPENCLAW_SA = "service-account-openclaw-readonly-agentgateway"
 CHAT_SA = "service-account-chat-agentgateway"
 JARVIS_SA = "service-account-jarvis-echo"
 PROBE_SA = "service-account-atlassian-mcp-probe"
-CORREO_LECTURA_SA = "service-account-correo-agente-lectura"
 ANALISIS_SA = "service-account-analisis"
-CORREO_EJECUTOR_SA = "service-account-correo-ejecutor"
 # INFRA-1189: the read-only fixture of the write-boundary smoke (granted by
 # agentgateway-smoke-operator-client.sh, wave 24, reviewed in this allowlist).
 SMOKE_OPERATOR_SA = "service-account-agentgateway-smoke-operator"
@@ -74,8 +72,6 @@ class RoleCatalogParityTest(unittest.TestCase):
         chat = shell_list(READ_GRANTS, "EXPECTED_CHAT_READ_ROLE_NAMES")
         jarvis = shell_list(READ_GRANTS, "EXPECTED_JARVIS_READ_ROLE_NAMES")
         probe = shell_list(READ_GRANTS, "EXPECTED_PROBE_READ_ROLE_NAMES")
-        correo_lectura = shell_list(READ_GRANTS, "EXPECTED_CORREO_LECTURA_READ_ROLE_NAMES")
-        correo_ejecutor = shell_list(READ_GRANTS, "EXPECTED_CORREO_EJECUTOR_READ_ROLE_NAMES")
         analisis = shell_list(READ_GRANTS, "EXPECTED_ANALISIS_READ_ROLE_NAMES")
         humanos = shell_list(READ_GRANTS, "EXPECTED_HUMANOS_READ_ROLE_NAMES")
         photos_human = shell_list(READ_GRANTS, "EXPECTED_PHOTOS_HUMAN_READ_ROLE_NAMES")
@@ -87,10 +83,8 @@ class RoleCatalogParityTest(unittest.TestCase):
         self.assertTrue(set(orca_pods_test) <= set(reads))
         orca_atlantic_pods = shell_list(READ_GRANTS, "EXPECTED_ORCA_ATLANTIC_PODS_READ_ROLE_NAMES")
         self.assertTrue(set(orca_atlantic_pods) <= set(reads))
-        self.assertTrue(set(correo_lectura) <= set(reads))
         self.assertTrue(set(humanos) <= set(reads))
         self.assertTrue(set(photos_human) <= set(reads))
-        self.assertTrue(set(correo_ejecutor) <= set(reads))
         self.assertTrue(set(analisis) <= set(reads))
         self.assertTrue(set(openclaw) <= set(reads))
         self.assertTrue(set(chat) <= set(reads))
@@ -114,10 +108,6 @@ class RoleCatalogParityTest(unittest.TestCase):
                 # SC-2005/SC-7662: reviewed holders granted outside this
                 # reconciler (SC-1834 probe; the secretarias retired).
                 | ({PROBE_SA} if role in probe else set())
-                # DGX-1218: the two case-agent grantees, grants owned by
-                # correo-agente-client.sh.
-                | ({CORREO_LECTURA_SA} if role in correo_lectura else set())
-                | ({CORREO_EJECUTOR_SA} if role in correo_ejecutor else set())
                 # SC-1282: the analysis platform grantee (granted by security
                 # in SC-2967, outside this reconciler).
                 | ({ANALISIS_SA} if role in analisis else set())
@@ -210,7 +200,6 @@ class RoleCatalogParityTest(unittest.TestCase):
             if pair.partition("=")[0] not in chat_roles
         }
         self.assertEqual({
-            "agentgateway-write:correo-ejecutor=service-account-correo-ejecutor",
             # INFRA-1224/INFRA-1234: the literal /nova route role, held by the
             # shared session-plane SA (grant and client scope ride
             # agentgateway-read-grants.sh; the chat hook never inspects it).

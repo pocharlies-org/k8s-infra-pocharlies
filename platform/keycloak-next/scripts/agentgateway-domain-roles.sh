@@ -29,8 +29,8 @@ EXPECTED_ROLE_NAMES="agentgateway-write:synapse,agentgateway-write:media,agentga
 # DGX-1218 (PR-2 de DGX-1209): agentgateway-write:correo-ejecutor, el rol
 # acotado del ejecutor de casos de Postia (order_shipping_line_replace,
 # order_returnable_lines_get, return_create y labels_pickup_create,
-# k8s-agentgateway-pocharlies#221). Un único titular, el client
-# correo-ejecutor (correo-agente-client.sh, sync-wave 24), que es quien lo concede.
+# k8s-agentgateway-pocharlies#221). Sin titular desde el
+# 30-12-2026 (client correo-ejecutor dado de baja): el rol queda inerte.
 # SC-5065: agentgateway-write:hindsight-tienda es inerte (mismo patron): la ruta
 # /hindsight-tienda-admin del adaptador hindsight-tienda-writer-mcp se gateara con
 # regla dual (write pelado o este rol) cuando la registre la PR del consumidor
@@ -64,8 +64,8 @@ EXPECTED_ROLE_NAMES="agentgateway-write:synapse,agentgateway-write:media,agentga
 REVOKE_SERVICE_ACCOUNTS="${REVOKE_SERVICE_ACCOUNTS:-agentgateway-write:alphalink=service-account-agentgateway-mcp,agentgateway-write:hermes=service-account-chat-agentgateway}"
 EXPECTED_REVOKE_SERVICE_ACCOUNTS="agentgateway-write:alphalink=service-account-agentgateway-mcp,agentgateway-write:hermes=service-account-chat-agentgateway"
 
-ALLOWED_SERVICE_ACCOUNTS="${ALLOWED_SERVICE_ACCOUNTS:-agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian}"
-EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:correo-ejecutor=service-account-correo-ejecutor,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"
+ALLOWED_SERVICE_ACCOUNTS="${ALLOWED_SERVICE_ACCOUNTS:-agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian}"
+EXPECTED_ALLOWED_SERVICE_ACCOUNTS="agentgateway-write:media=service-account-chat-agentgateway,agentgateway-write:social=service-account-chat-agentgateway,agentgateway-write:workspace=service-account-chat-agentgateway,agentgateway-write:gsc=service-account-chat-agentgateway,agentgateway-write:synapse=service-account-chat-agentgateway,agentgateway-write:nova=service-account-agentgateway-mcp,agentgateway-write:atlassian-nova=service-account-nova-atlassian"
 
 . "${0%/*}/kc-admin-common.sh"
 

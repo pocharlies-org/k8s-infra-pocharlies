@@ -309,7 +309,6 @@
       "meaning": "Lectura de la ruta /picqer de AgentGateway (INFRA-23).",
       "grantees": [
         "service-account-agentgateway-mcp",
-        "service-account-correo-agente-lectura",
         "service-account-orca-atlantic-pods-agentgateway",
         "service-account-orca-pods-test-agentgateway"
       ],
@@ -341,7 +340,6 @@
       "meaning": "Lectura de la ruta /shopify de AgentGateway (INFRA-23).",
       "grantees": [
         "service-account-agentgateway-mcp",
-        "service-account-correo-agente-lectura",
         "service-account-orca-atlantic-pods-agentgateway",
         "service-account-orca-pods-test-agentgateway"
       ],
@@ -357,8 +355,6 @@
       "meaning": "Lectura de la ruta /shopify-admin de AgentGateway (INFRA-23). DGX-854: la secretaria de la tienda la tiene para product_stock_status (stock real y preorder/factory order); su lista fina de Hermes no expone otra tool de la ruta.",
       "grantees": [
         "service-account-agentgateway-mcp",
-        "service-account-correo-agente-lectura",
-        "service-account-correo-ejecutor",
         "service-account-orca-atlantic-pods-agentgateway",
         "service-account-orca-pods-test-agentgateway"
       ],
@@ -389,7 +385,6 @@
       "meaning": "Lectura de la ruta /skirmshop-plugins de AgentGateway (INFRA-23).",
       "grantees": [
         "service-account-agentgateway-mcp",
-        "service-account-correo-agente-lectura",
         "service-account-openclaw-readonly-agentgateway",
         "service-account-orca-atlantic-pods-agentgateway",
         "service-account-orca-pods-test-agentgateway"
@@ -536,7 +531,6 @@
       "grantees": [
         "service-account-agentgateway-mcp",
         "service-account-agentgateway-smoke-operator",
-        "service-account-correo-agente-lectura",
         "service-account-jarvis-echo",
         "service-account-orca-atlantic-pods-agentgateway",
         "service-account-orca-pods-test-agentgateway"
@@ -655,13 +649,12 @@
       "status": "active",
       "meaning": "Escrituras del ejecutor de casos de Postia por AgentGateway (DGX-1218, épica DGX-1209): order_shipping_line_replace, order_returnable_lines_get y return_create en /shopify-admin y labels_pickup_create en /skirmshop-plugins-admin, una regla mcpAuthorization por ruta (k8s-agentgateway-pocharlies#221). Un único titular: el client correo-ejecutor.",
       "grantees": [
-        "service-account-correo-ejecutor"
       ],
       "privilege": {
         "allows": "Esas cuatro tools, con GATEWAY_WRITE activo en la ruta; en /shopify-admin el titular necesita además agentgateway-read:shopify-admin para pasar la puerta de la ruta.",
         "denies": "Cualquier otra escritura de /shopify-admin y /skirmshop-plugins-admin (graphql_execute, skirmshop_plugins_call, labels_create_label…), las de otros dominios, el write global agentgateway-write y cualquier lectura que no conceda un agentgateway-read:<ruta>."
       },
-      "origin": "agentgateway-domain-roles.sh (PostSync agentgateway-domain-roles-job.yaml; DGX-1218); el titular service-account-correo-ejecutor lo concede correo-agente-client.sh (PostSync correo-agente-clients.yaml)"
+      "origin": "agentgateway-domain-roles.sh (PostSync agentgateway-domain-roles-job.yaml; DGX-1218); sin titular desde el 30-12-2026 (client correo-ejecutor dado de baja)"
     },
     {
       "name": "agentgateway-write:dgx-control",
@@ -941,8 +934,6 @@
         "service-account-claude-sessions-test",
         "service-account-cloudblue",
         "service-account-company-metrics-agentgateway",
-        "service-account-correo-agente-lectura",
-        "service-account-correo-ejecutor",
         "service-account-jarvis-echo",
         "service-account-keycloak-rbac-auditor",
         "service-account-nova-atlassian",

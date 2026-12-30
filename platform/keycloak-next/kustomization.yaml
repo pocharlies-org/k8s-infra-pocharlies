@@ -28,7 +28,6 @@ resources:
   - agentgateway-chat-hindsight-mcp-client.yaml
   - agentgateway-muse-mcp-client.yaml
   - jarvis-echo-client.yaml
-  - correo-agente-clients.yaml
   - hindsight-reader-clients.yaml
   - hindsight-secretaria-roles.yaml
   - hindsight-leila-grants.yaml
@@ -165,15 +164,6 @@ configMapGenerator:
     options:
       labels:
         app.kubernetes.io/component: jarvis-echo-client
-  - name: keycloak-correo-agente-client
-    files:
-      - correo-agente-client.sh=scripts/correo-agente-client.sh
-      - kc-admin-common.sh=scripts/kc-admin-common.sh
-      - keycloak-reconcile-lib.sh=scripts/keycloak-reconcile-lib.sh
-      - keycloak-scoped-client-lib.sh=scripts/keycloak-scoped-client-lib.sh
-    options:
-      labels:
-        app.kubernetes.io/component: correo-agente-client
   - name: keycloak-hindsight-reader-client
     files:
       - hindsight-reader-client.sh=scripts/hindsight-reader-client.sh
