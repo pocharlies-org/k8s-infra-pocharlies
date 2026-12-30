@@ -1150,15 +1150,17 @@ spec:
               || (target == '' && length(podspec.tolerations[?(key=='dedicated' && (value=='llm' || operator=='Exists')) || (key==null && operator=='Exists')] || `[]`) == `0`)
         - name: tenants
           variable:
-            # <namespace>/<app label>: peak GiB on the card. The first four that hold a slot
-            # reach ~11.5 of 11.6 GiB together at peak. INFRA-2313: llm/stt-turbo is a fifth
-            # one by EXCEPTION approved by Dani on 28-12-2026: the peaks add up to ~12.7 GiB
-            # and he accepts CUDA OOM (in decision, parakeet or Whisper) when they coincide.
-            # It is not a precedent: the next load still has to fit.
+            # <namespace>/<app label>: peak GiB on the card. 30-12-2026 (Dani): bge-m3 and
+            # bge-reranker run on the CPU of ubuntu and leave this list; hs-embed-1, hs-rerank-1
+            # and OmniVoice (out of nvidia-dgx, where the memory guard stopped it) come in.
+            # Without Parakeet, on its way out (DGX-2713), the peaks add up to ~11.4 of 11.6 GiB
+            # with the estimate of the two hs models. INFRA-2313 let stt-turbo in by exception;
+            # it is not a precedent: the next load still has to fit.
             value:
               - hindsight/hindsight-decision  # 5: 1.75 at rest, 5 at peak (SC-5995)
-              - llm/bge-m3-embedding          # 2.5 measured (mem-cost-gib 3)
-              - llm/bge-reranker              # 1.5 measured (mem-cost-gib 3)
+              - hindsight/hindsight-embed     # 0.8 estimated, to be measured (INFRA-2210)
+              - hindsight/hindsight-rerank    # 0.8 estimated, to be measured (INFRA-2210)
+              - llm/omnivoice-tts-nvfp4       # 3.5 peak measured on nvidia-dgx (3524 MiB, 7 days)
               - llm/stt-parakeet              # 2.4 peak (compute_mode.py memory_gib 3)
               - llm/stt-turbo                 # 1.3 peak measured on the RTX (1292 MiB, 29-12-2026, three 8-min audios at once)
               # No slot: runtimeClassName nvidia, eviction-policy for the dashboard's

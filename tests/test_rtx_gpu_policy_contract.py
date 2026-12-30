@@ -5,7 +5,7 @@ tenants get a GPU there (SC-6997: a fifth load filled the card and hindsight-dec
 of OOM). The behaviour of the rule is exercised by tests/kyverno/rtx-gpu/run-offline.sh
 (Kyverno CLI, one fixture per case); this file pins the shape that must not drift: Enforce,
 admission only, failurePolicy Ignore (house pattern), no autogen (the Pod rule judges the
-creator), the one rule, the four tenants that hold a slot, and every fixture present.
+creator), the one rule, the tenants that hold a slot, and every fixture present.
 """
 import pathlib
 import unittest
@@ -43,9 +43,11 @@ class TestRtxGpuPolicyContract(unittest.TestCase):
     def test_the_slot_tenants_stay_listed(self):
         context = {c["name"]: c["variable"] for c in policy()["spec"]["rules"][0]["context"]}
         tenants = context["tenants"]["value"]
-        for tenant in ("hindsight/hindsight-decision", "llm/bge-m3-embedding",
-                       "llm/bge-reranker", "llm/stt-parakeet", "llm/stt-turbo"):
+        for tenant in ("hindsight/hindsight-decision", "hindsight/hindsight-embed",
+                       "hindsight/hindsight-rerank", "llm/omnivoice-tts-nvfp4", "llm/stt-turbo"):
             self.assertIn(tenant, tenants)
+        # 30-12-2026: bge runs on the CPU of ubuntu, not on the card.
+        self.assertFalse({"llm/bge-m3-embedding", "llm/bge-reranker"} & set(tenants))
 
     def test_incident_and_bypass_fixtures_exist(self):
         for name in ("deny-incident-pod", "deny-forged-tenant-pod", "deny-runtimeclass-only-pod",
