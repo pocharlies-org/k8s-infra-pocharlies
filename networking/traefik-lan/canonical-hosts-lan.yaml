@@ -246,42 +246,8 @@ spec:
       services:
         - {name: objectstore-edge, namespace: objectstore-edge, port: 8000}
 
-    # OpenClaw K8s keeps its trusted-proxy middleware chain.
-    - kind: Rule
-      priority: 400
-      match: Host(`openclaw-k8s.e-dani.com`) && HeaderRegexp(`Upgrade`, `(?i)^websocket$`) && (ClientIP(`192.168.50.113/32`) || ClientIP(`192.168.50.96/32`) || ClientIP(`100.90.163.101/32`) || ClientIP(`192.168.50.142/32`))
-      middlewares:
-        - {name: openclaw-qwen36-openclaw-lan-preauth-sanitize, namespace: openclaw-qwen36}
-        - {name: openclaw-qwen36-openclaw-lan-device-auth, namespace: openclaw-qwen36}
-        - {name: openclaw-qwen36-openclaw-lan-postauth-strip, namespace: openclaw-qwen36}
-      services:
-        - {name: openclaw-qwen36-openclaw, namespace: openclaw-qwen36, port: 8080}
-    - kind: Rule
-      priority: 300
-      match: Host(`openclaw-k8s.e-dani.com`) && (ClientIP(`192.168.0.0/16`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`))
-      middlewares:
-        - {name: openclaw-qwen36-openclaw-lan-preauth-sanitize, namespace: openclaw-qwen36}
-        - {name: openclaw-qwen36-openclaw-lan-device-auth, namespace: openclaw-qwen36}
-        - {name: openclaw-qwen36-openclaw-lan-postauth-strip, namespace: openclaw-qwen36}
-      services:
-        - {name: openclaw-qwen36-openclaw, namespace: openclaw-qwen36, port: 8080}
-    - kind: Rule
-      priority: 400
-      match: Host(`openclaw-k8s-readonly.e-dani.com`) && PathPrefix(`/oauth2`) && (ClientIP(`192.168.0.0/16`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`))
-      services:
-        - {name: oauth2-proxy-openclaw-readonly, namespace: keycloak, port: 4180}
-    - kind: Rule
-      priority: 300
-      match: Host(`openclaw-k8s-readonly.e-dani.com`) && (ClientIP(`192.168.0.0/16`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`))
-      middlewares:
-        - {name: openclaw-qwen36-readonly-preauth-sanitize, namespace: openclaw-qwen36}
-        - {name: sso-openclaw-readonly-chain, namespace: keycloak}
-        - {name: openclaw-qwen36-readonly-postauth-strip, namespace: openclaw-qwen36}
-      services:
-        - {name: openclaw-qwen36-readonly, namespace: openclaw-qwen36, port: 8080}
-
-    # openclaw.e-dani.com remains the K8s canonical host. Preserve the public
-    # provider callbacks ahead of the authenticated UI catch-all.
+    # openclaw.e-dani.com conserva los callbacks de proveedores (gmail-pubsub, telegram-webhook)
+    # hacia sauvage-localhost; la UI de OpenClaw y sus backends en openclaw-qwen36 se podaron (Orca 4749).
     - kind: Rule
       priority: 600
       match: Host(`openclaw.e-dani.com`) && PathPrefix(`/gmail-pubsub-pocharlies`)
@@ -313,23 +279,6 @@ spec:
       match: Host(`openclaw.e-dani.com`) && Path(`/telegram-webhook`)
       services:
         - {name: sauvage-localhost, namespace: traefik-edge, port: 8787}
-    - kind: Rule
-      priority: 100
-      match: Host(`openclaw.e-dani.com`)
-      middlewares:
-        - {name: openclaw-qwen36-openclaw-public-preauth-sanitize, namespace: openclaw-qwen36}
-        - {name: sso-chain, namespace: keycloak}
-        - {name: openclaw-qwen36-openclaw-public-postauth-strip, namespace: openclaw-qwen36}
-      services:
-        - {name: openclaw-qwen36-openclaw, namespace: openclaw-qwen36, port: 8080}
-    # Collision-free canonical names for legacy/private OpenClaw surfaces.
-    - kind: Rule
-      priority: 500
-      match: Host(`openclaw-k8s-webhooks.e-dani.com`) && PathPrefix(`/plugins/webhooks/`) && ClientIP(`10.42.4.0/32`)
-      middlewares:
-        - {name: openclaw-qwen36-openclaw-webhooks-sanitize, namespace: openclaw-qwen36}
-      services:
-        - {name: openclaw-qwen36-openclaw, namespace: openclaw-qwen36, port: 8080}
     # Remaining UI/service aliases.
     - kind: Rule
       match: Host(`sauvage-bot.e-dani.com`)
