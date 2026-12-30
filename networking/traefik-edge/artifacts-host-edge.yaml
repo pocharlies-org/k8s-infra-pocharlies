@@ -81,7 +81,7 @@ spec:
     address: http://artifact-gate.artifacts.svc.cluster.local:8081/_gate/auth
     # false: el portero autoriza la ruta que Traefik sirve (ya reescrita), no la que mande el cliente.
     trustForwardHeader: false
-    authResponseHeaders: [Authorization, X-Amz-Date, X-Amz-Content-Sha256]
+    authResponseHeaders: [Authorization, X-Amz-Date, X-Amz-Content-Sha256, X-Artifact-View]
 ---
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
@@ -152,18 +152,7 @@ spec:
       priority: 400
       services:
         - {name: oauth2-proxy-artifacts-ext, namespace: traefik-edge, port: 4180}
-    # /NOMBRE y /NOMBRE/RUTA -> u/NOMBRE/ del bucket, reescrito ANTES del forwardAuth.
-    - kind: Rule
-      match: >-
-        Host(`artifacts.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && PathRegexp(`^/[a-z0-9][a-z0-9-]{0,79}$`) && !Path(`/admin`) && !Path(`/dex`) && !Path(`/artifacts`) && !Path(`/oauth2-artifacts`)
-      priority: 200
-      middlewares:
-        - {name: artifacts-host-index, namespace: traefik-edge}
-        - {name: artifacts-host-gate-auth, namespace: traefik-edge}
-        - {name: artifacts-host-strip, namespace: traefik-edge}
-        - {name: artifacts-host-csp, namespace: traefik-edge}
-      services:
-        - {name: objectstore-edge-ext, namespace: traefik-edge, port: 8000}
+    # Los ficheros siguen la ruta directa tras autorizar el objeto reescrito.
     - kind: Rule
       match: >-
         Host(`artifacts.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && PathRegexp(`^/[a-z0-9][a-z0-9-]{0,79}/.+$`) && !PathPrefix(`/dex/`) && !PathPrefix(`/oauth2-artifacts/`) && !PathPrefix(`/admin/`) && !PathPrefix(`/artifacts/`)
@@ -179,3 +168,53 @@ spec:
     store:
       name: default
       namespace: traefik-edge
+---
+# El índice se autoriza antes de elegir backend. Sin la señal del portero, siempre al almacén.
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: edge-artifacts-index
+  namespace: traefik-edge
+spec:
+  ingressClassName: traefik-edge
+  entryPoints:
+    - websecure
+  routes:
+    - kind: Rule
+      match: >-
+        Host(`artifacts.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && PathRegexp(`^/[a-z0-9][a-z0-9-]{0,79}$`) && !Path(`/admin`) && !Path(`/dex`) && !Path(`/artifacts`) && !Path(`/oauth2-artifacts`)
+      priority: 200
+      middlewares:
+        - {name: artifacts-host-index, namespace: traefik-edge}
+        - {name: artifacts-host-gate-auth, namespace: traefik-edge}
+  tls:
+    store:
+      name: default
+      namespace: traefik-edge
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: edge-artifacts-view
+  namespace: traefik-edge
+spec:
+  ingressClassName: traefik-edge
+  parentRefs:
+    - name: edge-artifacts-index
+  routes:
+    - kind: Rule
+      match: HeaderRegexp(`X-Artifact-View`, `^admin$`)
+      priority: 20
+      # El portero vuelve a validar sesión y ACL antes de servir el HTML.
+      middlewares:
+        - {name: artifacts-host-csp, namespace: traefik-edge}
+      services:
+        - {name: artifact-gate-ext, namespace: traefik-edge, port: 8080}
+    - kind: Rule
+      match: PathPrefix(`/`)
+      priority: 10
+      middlewares:
+        - {name: artifacts-host-strip, namespace: traefik-edge}
+        - {name: artifacts-host-csp, namespace: traefik-edge}
+      services:
+        - {name: objectstore-edge-ext, namespace: traefik-edge, port: 8000}
