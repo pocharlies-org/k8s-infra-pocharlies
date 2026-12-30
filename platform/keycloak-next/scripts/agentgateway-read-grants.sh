@@ -186,19 +186,6 @@ JARVIS_SA_USERNAME="service-account-jarvis-echo"
 PROBE_READ_ROLE_NAMES="${PROBE_READ_ROLE_NAMES:-agentgateway-read:atlassian}"
 EXPECTED_PROBE_READ_ROLE_NAMES="agentgateway-read:atlassian"
 PROBE_SA_USERNAME="service-account-atlassian-mcp-probe"
-# DGX-1218 (PR-2 de DGX-1209): the two identities of the Postia case agent are
-# reviewed holders. correo-agente-lectura holds exactly the read roles of the
-# agent's profiles (five since SC-5492 dropped brain) and no write role;
-# correo-ejecutor holds agentgateway-read:shopify-admin, which /shopify-admin
-# requires before its agentgateway-write:correo-ejecutor rules apply. Same rule
-# as INFRA-676: grants and client scope are owned by correo-agente-client.sh
-# (wave 24) and the clients are never resolved here.
-CORREO_LECTURA_READ_ROLE_NAMES="${CORREO_LECTURA_READ_ROLE_NAMES:-agentgateway-read:picqer,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skirmshop-plugins,agentgateway-read:workspace}"
-EXPECTED_CORREO_LECTURA_READ_ROLE_NAMES="agentgateway-read:picqer,agentgateway-read:shopify,agentgateway-read:shopify-admin,agentgateway-read:skirmshop-plugins,agentgateway-read:workspace"
-CORREO_LECTURA_SA_USERNAME="service-account-correo-agente-lectura"
-CORREO_EJECUTOR_READ_ROLE_NAMES="${CORREO_EJECUTOR_READ_ROLE_NAMES:-agentgateway-read:shopify-admin}"
-EXPECTED_CORREO_EJECUTOR_READ_ROLE_NAMES="agentgateway-read:shopify-admin"
-CORREO_EJECUTOR_SA_USERNAME="service-account-correo-ejecutor"
 # SC-1282: the analysis platform (SC-2951/SC-2956) reads /atlassian, /social
 # and /synapse. The grants were made by security in SC-2967 (admin API, outside
 # this reconciler); the holder lands in the reviewed allowlist so the catalog
@@ -330,10 +317,6 @@ KCADM_TMP_FILES="${CLIENT_CONFIG}"
   fail "JARVIS_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${PROBE_READ_ROLE_NAMES}" = "${EXPECTED_PROBE_READ_ROLE_NAMES}" ] || \
   fail "PROBE_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
-[ "${CORREO_LECTURA_READ_ROLE_NAMES}" = "${EXPECTED_CORREO_LECTURA_READ_ROLE_NAMES}" ] || \
-  fail "CORREO_LECTURA_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
-[ "${CORREO_EJECUTOR_READ_ROLE_NAMES}" = "${EXPECTED_CORREO_EJECUTOR_READ_ROLE_NAMES}" ] || \
-  fail "CORREO_EJECUTOR_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${ANALISIS_READ_ROLE_NAMES}" = "${EXPECTED_ANALISIS_READ_ROLE_NAMES}" ] || \
   fail "ANALISIS_READ_ROLE_NAMES is immutable; update the reviewed matrix and the AgentGateway enforce stories together"
 [ "${HUMANOS_READ_ROLE_NAMES}" = "${EXPECTED_HUMANOS_READ_ROLE_NAMES}" ] || \
@@ -451,14 +434,6 @@ role_allowed_users() {
   # Held by username constant, never resolved.
   if printf '%s\n' "${PROBE_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
     printf '%s\n' "${PROBE_SA_USERNAME}"
-  fi
-  # DGX-1218: same rule for the two case-agent service accounts (granted by
-  # correo-agente-client.sh, wave 24).
-  if printf '%s\n' "${CORREO_LECTURA_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
-    printf '%s\n' "${CORREO_LECTURA_SA_USERNAME}"
-  fi
-  if printf '%s\n' "${CORREO_EJECUTOR_READ_ROLE_NAMES}" | tr ',' '\n' | grep -Fxq "${role}"; then
-    printf '%s\n' "${CORREO_EJECUTOR_SA_USERNAME}"
   fi
   # SC-1282: same rule for the analysis platform service account (granted by
   # security in SC-2967).

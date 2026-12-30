@@ -45,12 +45,7 @@ it enters as `origen-desconocido` under Dani (operador), the way
 `daniel.ibanez@cloudblue.com` did. If it turns out to be a stray fixture, its
 retirement goes through the CTO as always.
 
-DGX-1218 (PR-2 of epic DGX-1209) adds the 34th and 35th,
-`service-account-correo-agente-lectura` and `service-account-correo-ejecutor`,
-the read identity and the executor of the Postia case agent. Like
-`hermes-enviar` they are NOT adopted: their PostSync
-(`correo-agente-clients.yaml`) creates them in the same sync that ships these
-entries, and `keycloak-role-drift` reports them until the hooks finish.
+DGX-1218 added the 34th and 35th (the Postia case agent identities); both were retired on 30-12-2026.
 
 SC-1282 (2026-10-27) adopts the 37th, `service-account-analisis`: the M2M
 identity of the analysis platform (the six reviewers of SC-2956), created by
@@ -268,8 +263,6 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
 | `service-account-claude-sessions-test` | sa | QA | retirada-propuesta | Client de prueba con claude-sessions y agentgateway-read/write:claude-sessions: el camino feliz de /claude-sessions. |
 | `service-account-cloudblue` | sa | Dani (operador) (origen-desconocido) | activo | client_credentials con el que CloudBlue llama a litellm.e-dani.com (team_id=cloudblue, aud=litellm). |
 | `service-account-company-metrics-agentgateway` | sa | DevOps | activo | Consumidor MCP de las métricas de la compañía; porta company-metrics-read. |
-| `service-account-correo-agente-lectura` | sa | DevOps | activo | Identidad de lectura del agente de casos de Postia ante AgentGateway: los agentgateway-read:<ruta> de sus perfiles (picqer, shopify, shopify-admin, skirmshop-plugins, workspace) y ningún agentgateway-write*. (DGX-1218) |
-| `service-account-correo-ejecutor` | sa | DevOps | activo | Ejecutor de las acciones aprobadas de los casos de Postia: agentgateway-write:correo-ejecutor (order_shipping_line_replace, order_returnable_lines_get, return_create, labels_pickup_create) y agentgateway-read:shopify-admin para pasar la puerta de la ruta. Nunca el agentgateway-write pelado ni otro dominio. (DGX-1218) |
 | `service-account-jarvis-echo` | sa | DevOps | activo | Identidad M2M de la skill de Alexa jarvis-alexa: lectura del calendario de la Agenda del Echo Show por AgentGateway /workspace con agentgateway-read:workspace; sin ningún write (INFRA-477). |
 | `service-account-keycloak-rbac-auditor` | sa | DevOps | activo | Auditor de solo lectura del realm para el CronJob keycloak-role-drift (view-realm, view-users, query-users, query-groups de realm-management; sin view-clients ni manage-*). |
 | `service-account-nova-atlassian` | sa | DevOps | activo | Identidad de Nova (el agente de voz, ns nova) ante AgentGateway: sus lecturas de Jira/Confluence por /atlassian (jira_get_issue, jira_search, confluence_search, confluence_get_page) y, desde INFRA-1493, sus tres escrituras de Jira (jira_add_comment, jira_edit_comment, jira_create_issue) con el rol acotado agentgateway-write:atlassian-nova (veredicto INFRA-1396 enmendado por INFRA-1493; enmienda a C2 de INFRA-1248). Exactamente agentgateway-read:atlassian y agentgateway-write:atlassian-nova, nunca el write pelado (abriría las 40 escrituras de la ruta). Creada por su PostSync (hindsight-reader-clients.yaml), nunca a mano. |
@@ -705,37 +698,6 @@ today (measured 2026-09-24, `ROLES.yaml`): `me@e-dani.com` and
       "purpose": "Consumidor MCP de las métricas de la compañía; porta company-metrics-read.",
       "realm_roles": [
         "company-metrics-read",
-        "default-roles-edani"
-      ],
-      "status": "activo"
-    },
-    {
-      "username": "service-account-correo-agente-lectura",
-      "type": "sa",
-      "client": "correo-agente-lectura",
-      "owner": "DevOps",
-      "source": "DGX-1218 (PR-2 de la épica DGX-1209, agente de casos de Postia); condición 3 de security de DGX-1209 (comentarios 37045 y 37075); k8s-agentgateway-pocharlies#221 (reglas del gateway); creado por platform/keycloak-next/correo-agente-clients.yaml, nunca a mano; el secreto lo copia devops a 1Password tras el sync (RUNBOOK sección 19); el binding por sub a los buzones del núcleo en k8s-agentgateway-pocharlies backends/workspace/identity-bindings.yaml va en el mismo cambio de GitOps que el buzón",
-      "purpose": "Identidad de lectura del agente de casos de Postia ante AgentGateway: los agentgateway-read:<ruta> de sus perfiles (picqer, shopify, shopify-admin, skirmshop-plugins, workspace) y ningún agentgateway-write*.",
-      "realm_roles": [
-        "agentgateway-read:picqer",
-        "agentgateway-read:shopify",
-        "agentgateway-read:shopify-admin",
-        "agentgateway-read:skirmshop-plugins",
-        "agentgateway-read:workspace",
-        "default-roles-edani"
-      ],
-      "status": "activo"
-    },
-    {
-      "username": "service-account-correo-ejecutor",
-      "type": "sa",
-      "client": "correo-ejecutor",
-      "owner": "DevOps",
-      "source": "DGX-1218 (PR-2 de la épica DGX-1209, agente de casos de Postia); condición 3 de security de DGX-1209 (comentarios 37045 y 37075); k8s-agentgateway-pocharlies#221 (reglas del gateway); creado por platform/keycloak-next/correo-agente-clients.yaml, nunca a mano; el secreto lo copia devops a 1Password tras el sync (RUNBOOK sección 19)",
-      "purpose": "Ejecutor de las acciones aprobadas de los casos de Postia: agentgateway-write:correo-ejecutor (order_shipping_line_replace, order_returnable_lines_get, return_create, labels_pickup_create) y agentgateway-read:shopify-admin para pasar la puerta de la ruta. Nunca el agentgateway-write pelado ni otro dominio.",
-      "realm_roles": [
-        "agentgateway-read:shopify-admin",
-        "agentgateway-write:correo-ejecutor",
         "default-roles-edani"
       ],
       "status": "activo"
