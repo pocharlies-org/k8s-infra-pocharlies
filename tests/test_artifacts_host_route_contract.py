@@ -18,8 +18,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOST = "artifacts.e-dani.com"
 IP = "192.168.50.10"
 CSP = "sandbox allow-scripts allow-downloads"
-# Lo que el chart de artifacts pone en su gate-auth (helm/artifacts/templates/gate-middlewares.yaml).
-AUTH_RESPONSE_HEADERS = ["Authorization", "X-Amz-Date", "X-Amz-Content-Sha256"]
+# Las cabeceras de firma del chart y la selección del backend para la vista de administrador.
+AUTH_RESPONSE_HEADERS = ["Authorization", "X-Amz-Date", "X-Amz-Content-Sha256", "X-Artifact-View"]
 
 LAN = {
     "nombre": "lan",
@@ -58,6 +58,10 @@ class _Cara:
     def setUp(self):
         self.c = self.CARA
         self.routes = rutas(ROOT, self.c["fichero"], self.c["ruta"])
+        self.index = self.c["nombre"] + "-artifacts-index"
+        self.routes += rutas(ROOT, self.c["fichero"], self.index)
+        self.view = next(d["spec"] for d in _docs(self.c["fichero"])
+                         if d["metadata"]["name"] == self.c["nombre"] + "-artifacts-view")
 
     def _gana(self, path, method="GET"):
         return gana(self.routes, HOST, IP, method, path)
@@ -69,7 +73,13 @@ class _Cara:
         for path, primero, destino in (("/e2e-panel", "artifacts-host-index", "/artifacts/u/e2e-panel/index.html"),
                                        ("/e2e-pdf/a/b.pdf", "artifacts-host-file", "/artifacts/u/e2e-pdf/a/b.pdf")):
             ruta = self._gana(path)
-            self.assertEqual([n for n, _ in cadena(ruta)],
+            pasos = cadena(ruta)
+            if primero == "artifacts-host-index":
+                self.assertNotIn("services", ruta)
+                self.assertEqual(self.view["parentRefs"], [{"name": self.index}])
+                ruta = gana(self.view["routes"], HOST, IP, "GET", destino)
+                pasos += cadena(ruta)
+            self.assertEqual([n for n, _ in pasos],
                              [primero, "artifacts-host-gate-auth", "artifacts-host-strip", "artifacts-host-csp"])
             rw = _mws(self.c["fichero"])[primero]["replacePathRegex"]
             self.assertEqual(re.sub(rw["regex"], rw["replacement"].replace("$1", r"\1"), path), destino)
@@ -86,10 +96,19 @@ class _Cara:
         self.assertEqual(gate["address"], "http://artifact-gate.artifacts.svc.cluster.local:8081/_gate/auth")
 
     def test_al_almacen_solo_llega_por_la_cadena_con_portero(self):
-        con_almacen = [r for r in self.routes if self._servicio(r)[0] == self.c["almacen"][0]]
-        self.assertEqual(len(con_almacen), 2)
-        for ruta in con_almacen:
-            self.assertIn("artifacts-host-gate-auth", [n for n, _ in cadena(ruta)])
+        for ruta in self.routes:
+            if not ruta.get("services") or self._servicio(ruta) == self.c["almacen"]:
+                self.assertIn("artifacts-host-gate-auth", [n for n, _ in cadena(ruta)])
+
+    def test_solo_la_senal_del_portero_elige_el_html_de_administrador(self):
+        for valor, servicio in (("admin", "gate"), ("", "almacen"), ("no-admin", "almacen")):
+            ruta = gana(self.view["routes"], HOST, IP, "GET", "/artifacts/u/demo/index.html",
+                        headers={"X-Artifact-View": valor})
+            self.assertEqual(self._servicio(ruta), self.c[servicio])
+            esperado = ["artifacts-host-csp"]
+            if servicio == "almacen":
+                esperado.insert(0, "artifacts-host-strip")
+            self.assertEqual([n for n, _ in cadena(ruta)], esperado)
 
     def test_ni_lan_pub_g_del_bucket_ni_gate_ni_escrituras(self):
         for path in ("/_gate/auth", "/_gate/request", "/_gate/plugin/authz"):
