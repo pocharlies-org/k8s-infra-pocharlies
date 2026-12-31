@@ -67,6 +67,7 @@ data:
       rewrite name exact litellm.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact longhorn.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact mcp-socialmedia.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
+      rewrite name exact muse-inbox.lan.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact oficinas.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact openclaw.e-dani.com traefik-lan.traefik-lan.svc.cluster.local
       rewrite name exact orca.e-dani.com traefik-lan.traefik-lan.svc.cluster.local

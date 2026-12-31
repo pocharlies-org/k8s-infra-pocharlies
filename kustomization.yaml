@@ -26,6 +26,7 @@ resources:
   - networking/traefik-lan/instagram-callback-lan.yaml
   - networking/traefik-lan/cine-lan.yaml
   - networking/traefik-lan/orca-atlantic-tailnet.yaml
+  - networking/traefik-lan/muse-inbox-lan.yaml
   - networking/traefik-lan/pypi-lan.yaml
   - networking/traefik-alphalink/namespace.yaml
   - networking/traefik-edge/namespace.yaml
