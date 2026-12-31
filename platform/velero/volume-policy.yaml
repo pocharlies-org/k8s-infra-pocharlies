@@ -139,11 +139,6 @@ data:
           type: skip
       - conditions:
           pvcLabels:
-            app: bge
-        action:
-          type: skip
-      - conditions:
-          pvcLabels:
             app: stt-turbo
         action:
           type: skip

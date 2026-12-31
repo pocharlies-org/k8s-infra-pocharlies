@@ -92,7 +92,7 @@ class VeleroOperabilityContractTest(unittest.TestCase):
         # inválido tumba las 5 schedules vivas.
         # INFRA-1938 suma 4: los pesos de DeepSeek (dos servidores NFS), los perfiles
         # cifrados de nova, que copia Longhorn, y frigate.
-        self.assertEqual(VOLUME_POLICY.count("type: skip"), 24)
+        self.assertEqual(VOLUME_POLICY.count("type: skip"), 23)
         self.assertIn("app.kubernetes.io/managed-by: cloudnative-pg", VOLUME_POLICY)
         for no_backup in ("app.kubernetes.io/name: vmsingle", "app.kubernetes.io/name: loki",
                           "app.kubernetes.io/instance: langfuse", "app: langfuse-events-minio",
@@ -100,7 +100,7 @@ class VeleroOperabilityContractTest(unittest.TestCase):
                           "app: nfs-subdir-external-provisioner",
                           "app.kubernetes.io/name: grafana", "app.kubernetes.io/name: vmsingle-rca",
                           "app.kubernetes.io/name: skirmshop-drive-mirror", "component: trivy",
-                          "app: ollaya", "app: bge", "app: stt-turbo", "app: gliner2-extract",
+                          "app: ollaya", "app: stt-turbo", "app: gliner2-extract",
                           "app.kubernetes.io/name: sc80-restore-drill",
                           "app.kubernetes.io/name: drill-restore",
                           'nova/cuenta-google: "si"', "app.kubernetes.io/name: frigate"):

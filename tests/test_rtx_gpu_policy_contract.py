@@ -46,8 +46,8 @@ class TestRtxGpuPolicyContract(unittest.TestCase):
         for tenant in ("hindsight/hindsight-decision", "hindsight/hindsight-embed",
                        "hindsight/hindsight-rerank", "llm/omnivoice-tts-nvfp4", "llm/stt-turbo"):
             self.assertIn(tenant, tenants)
-        # 30-12-2026: the bge reranker runs on the CPU of ubuntu, not on the card.
-        self.assertNotIn("llm/bge-reranker", tenants)
+        # 31-12-2026: BGE is deleted.
+        self.assertFalse([t for t in tenants if "bge" in t])
 
     def test_incident_and_bypass_fixtures_exist(self):
         for name in ("deny-incident-pod", "deny-forged-tenant-pod", "deny-runtimeclass-only-pod",
