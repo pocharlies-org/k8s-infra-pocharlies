@@ -1,16 +1,27 @@
 # INFRA-2395: long-poll del buzón Muse (SYN-84), GET /muse-inbox/wait.
 #
-# Security dio dictamen FAVORABLE con condiciones (INFRA-2477):
-#   - solo traefik-lan, solo tailnet (ClientIP 100.64.0.0/10 y el CIDR de pods
-#     10.42.0.0/16 por el que el router de subred SNATea la tailnet, como
-#     documenta orca-atlantic-tailnet.yaml), nada de LAN (192.168.50.0/24) ni
-#     del borde público; TLS con el certificado de la casa;
-#   - regla exacta Host + Method(GET) + Path(/muse-inbox/wait) --no prefijo--
-#     para que /mcp u otras rutas del puerto 3030 no sean alcanzables por aquí;
-#   - sin credenciales, pero el servicio sigue exigiendo bearer en /mcp;
-#   - límite de ritmo por origen y tope de peticiones en vuelo en el ingress;
-#   - respuesta con Cache-Control: no-store y sin CORS abierto;
+# Atribución: security, INFRA-2477 comentario 85535, 31-12-2026:
+# FAVORABLE CON CONDICIONES. Es el primer dictamen del ticket y no ratifica
+# condiciones escritas por otros en su nombre. La ruta se fusionó antes del
+# dictamen (k8s-infra-pocharlies #834, 806ad0b87).
+#
+# Condiciones de 85535:
+#   - solo GET y la ruta exacta /muse-inbox/wait (sin prefijo); la respuesta
+#     es solo {"id":"msj_<uuid>"} o 204; /mcp sigue exigiendo bearer;
+#   - nada de LAN (192.168.50.0/24) ni del borde público; alcance real
+#     aceptado: la regla de ClientIP admite 100.64.0.0/10 y también
+#     10.42.0.0/16 (pods del clúster y el propio x86), aceptado para este
+#     contenido y no como precedente;
+#   - límite de ritmo y tope de peticiones en vuelo;
+#   - Cache-Control: no-store;
 #   - NetworkPolicy que solo admite a traefik-lan hacia el puerto 3030.
+#   - Fuga residual aceptada: quien alcance la ruta sabe que hay un mensaje
+#     pendiente para Muse y cuándo.
+#
+# Condiciones abiertas de 85535:
+#   1. En synapse-plugin-muse, las esperas no deben consumir el pool de 4
+#      conexiones de Postgres (lo comparte Synapse).
+#   2. Esta atribución, corregida aquí y en su test.
 #
 # URL exacta que se comunica a Muse: https://muse-inbox.lan.e-dani.com/muse-inbox/wait
 ---

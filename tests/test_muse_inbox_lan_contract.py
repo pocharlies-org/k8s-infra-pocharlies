@@ -1,16 +1,23 @@
 """INFRA-2395 (SYN-84): long-poll del buzón Muse (GET /muse-inbox/wait) solo por la tailnet.
 
-Dictamen favorable de security (INFRA-2477) con condiciones; este contrato fija
-las que viven en k8s-infra-pocharlies:
+Atribución: security, INFRA-2477 comentario 85535, 31-12-2026: FAVORABLE CON
+CONDICIONES. Es el primer dictamen del ticket y no ratifica condiciones
+escritas por otros en su nombre; la ruta se fusionó antes del dictamen
+(k8s-infra-pocharlies #834, 806ad0b87).
+
+Este contrato fija las condiciones de 85535 que viven en k8s-infra-pocharlies,
+más los detalles locales del manifiesto:
 
   - una sola IngressRoute en traefik-lan, entrypoint websecure, sin clase de
     ingreso del borde;
   - un solo Host, y la regla es exacta: Host + Method(GET) + Path(/muse-inbox/wait)
     + ClientIP de la tailnet (100.64.0.0/10 o el CIDR de pods 10.42.0.0/16 por
     el que el router de subred SNATea el tráfico de la tailnet, igual que
-    orca-atlantic-tailnet.yaml) -- nada de prefijo, nada de LAN ni de internet;
-  - middlewares en el ingress: Cache-Control: no-store sin CORS abierto, rate
-    limit por origen y tope de peticiones en vuelo;
+    orca-atlantic-tailnet.yaml): alcance real aceptado por 85535 para este
+    contenido y no como precedente -- nada de prefijo, nada de LAN ni de
+    internet;
+  - middlewares en el ingress: Cache-Control: no-store (sin CORS abierto, como
+    detalle local), rate limit por origen y tope de peticiones en vuelo;
   - destino synapse-muse-mcp.synapse:3030;
   - NetworkPolicy que solo admite a traefik-lan hacia ese pod y puerto.
 """
@@ -144,6 +151,29 @@ class MuseInboxLanRouteContract(unittest.TestCase):
             (ROOT / "kustomization.yaml").read_text(encoding="utf-8")
         )["resources"]
         self.assertIn(RUTA, resources)
+
+    def test_cabecera_cita_el_dictamen_85535(self):
+        lineas = (
+            (ROOT / RUTA).read_text(encoding="utf-8").splitlines()[:30]
+        )
+        cabecera = " ".join(
+            ln.lstrip("#").strip() for ln in lineas if ln.startswith("#")
+        )
+        cabecera = " ".join(cabecera.split())
+        self.assertIn(
+            "security, INFRA-2477 comentario 85535, 31-12-2026", cabecera
+        )
+        self.assertIn("FAVORABLE CON CONDICIONES", cabecera)
+        # Primer dictamen y posterior a la fusión: no se atribuye a security
+        # lo que escribieron otros en su nombre.
+        self.assertIn("primer dictamen", cabecera)
+        self.assertIn("se fusionó antes del dictamen", cabecera)
+        self.assertNotIn("Security dio dictamen FAVORABLE con condiciones", cabecera)
+        # Condiciones abiertas de 85535 y alcance real aceptado.
+        self.assertIn("10.42.0.0/16", cabecera)
+        self.assertIn("pool de 4", cabecera)
+        self.assertIn("no como precedente", cabecera)
+        self.assertIn("NetworkPolicy", cabecera)
 
 
 class MuseInboxNoSePublicaNiSeResuelveMal(unittest.TestCase):
