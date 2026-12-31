@@ -1150,15 +1150,14 @@ spec:
               || (target == '' && length(podspec.tolerations[?(key=='dedicated' && (value=='llm' || operator=='Exists')) || (key==null && operator=='Exists')] || `[]`) == `0`)
         - name: tenants
           variable:
-            # <namespace>/<app label>: peak GiB on the card. 30-12-2026 (Dani): bge-m3 and
-            # bge-reranker run on the CPU of ubuntu and leave this list; hs-embed-1, hs-rerank-1
+            # <namespace>/<app label>: peak GiB on the card. 31-12-2026 (Dani): bge-m3 and
+            # bge-reranker are deleted; hs-embed-1, hs-rerank-1
             # and OmniVoice (out of nvidia-dgx, where the memory guard stopped it) come in.
-            # Parakeet is gone (DGX-2713). Without bge-m3, the peaks add up to ~11.4 of 11.6 GiB
+            # Parakeet is gone (DGX-2713). The peaks add up to ~11.4 of 11.6 GiB
             # with the estimate of the two hs models. INFRA-2313 let stt-turbo in by exception;
             # it is not a precedent: the next load still has to fit.
             value:
               - hindsight/hindsight-decision  # 5: 1.75 at rest, 5 at peak (SC-5995)
-              - llm/bge-m3-embedding          # 2.6 measured; TEMPORARY until Hindsight runs on hs-embed-1 (INFRA-2210)
               - hindsight/hindsight-embed     # 0.8 estimated, to be measured (INFRA-2210)
               - hindsight/hindsight-rerank    # 0.8 estimated, to be measured (INFRA-2210)
               - llm/omnivoice-tts-nvfp4       # 3.5 peak measured on nvidia-dgx (3524 MiB, 7 days)
