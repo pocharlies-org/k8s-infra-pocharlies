@@ -45,12 +45,13 @@ BASE = "https://api.tailscale.com/api/v2"
 DEFAULT_SLUG = "e-dani.com"
 
 
-def api(method: str, path: str, token: str, body: bytes | None = None) -> bytes:
+def api(method: str, path: str, token: str, body: bytes | None = None,
+        content_type: str = "application/hujson") -> bytes:
     req = urllib.request.Request(
         BASE + path,
         data=body,
         headers={"Authorization": "Bearer " + token,
-                 **({"Content-Type": "application/hujson"} if body is not None else {})},
+                 **({"Content-Type": content_type} if body is not None else {})},
         method=method,
     )
     try:

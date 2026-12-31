@@ -1,0 +1,191 @@
+# INFRA-2494: la API de 1Password Connect (8080) publicada en la tailnet por
+# HTTPS con `tailscale serve`, con certificado público (Let's Encrypt de
+# Tailscale) sobre su nombre MagicDNS:
+#
+#   https://onepassword-connect.taile0ad27.ts.net
+#
+# Por qué un pod propio y no el Deployment de Connect: el 1Password Connect es
+# un Deployment de réplica única y SPOF aceptado (INFRA-511); este proxy es un
+# dispositivo tailnet aparte y no lo toca ni lo reinicia (no se edita
+# connect.yaml). Sin operador de Tailscale en el clúster (y descartado antes
+# por security: exigía un cliente OAuth, SC-5438), se usa el mismo patrón de
+# contenedor `tailscale` que el gateway de egress de paseo.
+#
+# Garantías:
+#   - Solo TCP/443 HTTPS con `serve` (sin Funnel: la config no lleva
+#     AllowFunnel, y `tailscale serve` no sale a internet).
+#   - Solo se proxya el puerto 8080 de la API; el 8081 de sync NO se publica
+#     ni se nombra en la config de serve.
+#   - La API sigue exigiendo su bearer token: /v1/vaults sin token responde
+#     401; /heartbeat y /health son las únicas rutas sin credencial (como hoy).
+#   - ACL de la tailnet: solo el dispositivo `muse` (tag:muse) llega a
+#     tag:onepassword-connect en tcp:443; el resto lo niega por defecto.
+#   - El dispositivo se une con la auth key reutilizable tag:k8s del item
+#     1Password `tailscale-operator` (el mismo que usa paseo) y después se
+#     re-etiqueta a tag:onepassword-connect con scripts/ts_device_tag.py (el
+#     tag:k8s quedaría abierto al comodín de la ACL). El estado de tailscale
+#     vive en un PVC para que el nodo (y su tag) sobreviva a reinicios; si el
+#     PVC se pierde hay que repetir el re-etiquetado (ver docs/runbook-
+#     1password-connect.md § «Publicación en la tailnet»).
+#   - TS_USERSPACE=true: sin TUN, sin NET_ADMIN ni privileged. El proxy usa
+#     la red del pod para llegar al Service de Connect por kube-dns
+#     (TS_ACCEPT_DNS=false para no pisar /etc/resolv.conf).
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: onepassword-connect-tailnet-auth
+  namespace: onepassword-connect
+  labels:
+    app.kubernetes.io/name: onepassword-connect-tailnet
+    app.kubernetes.io/part-of: onepassword-connect
+spec:
+  refreshInterval: 24h
+  refreshPolicy: OnChange
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: onepassword-connect-tailnet-auth
+    creationPolicy: Owner
+    template:
+      type: Opaque
+  data:
+    # Mismo item que paseo (egress-gateway-tailscale): auth key reutilizable
+    # tag:k8s con scopes de auth keys, guardada por security-local en el
+    # vault k8s-pocharlies. Caduca el 2027-02-11: un pod ya unido no caduca
+    # con ella, pero un rejoin con estado nuevo sí necesita una vigente.
+    - secretKey: TS_AUTHKEY
+      remoteRef:
+        key: tailscale-operator
+        property: authkey
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: onepassword-connect-tailnet-serve
+  namespace: onepassword-connect
+  labels:
+    app.kubernetes.io/name: onepassword-connect-tailnet
+    app.kubernetes.io/part-of: onepassword-connect
+data:
+  # ipn.ServeConfig de containerboot: HTTPS en 443 para el dominio del nodo
+  # (${TS_CERT_DOMAIN} lo sustituye containerboot) y proxy solo a la API 8080.
+  serve.json: |
+    {
+      "TCP": {
+        "443": {
+          "HTTPS": true
+        }
+      },
+      "Web": {
+        "${TS_CERT_DOMAIN}:443": {
+          "Handlers": {
+            "/": {
+              "Proxy": "http://onepassword-connect.onepassword-connect.svc.cluster.local:8080"
+            }
+          }
+        }
+      }
+    }
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: onepassword-connect-tailnet-state
+  namespace: onepassword-connect
+  labels:
+    app.kubernetes.io/name: onepassword-connect-tailnet
+    app.kubernetes.io/part-of: onepassword-connect
+  annotations:
+    # El estado de tailscale es la identidad del nodo: si el PVC se borrase,
+    # el pod se re-uniría como tag:k8s (expuesto al comodín) hasta
+    # re-etiquetarlo. Que ArgoCD no lo pode ni lo borre.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 64Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: onepassword-connect-tailnet
+  namespace: onepassword-connect
+  labels:
+    app.kubernetes.io/name: onepassword-connect-tailnet
+    app.kubernetes.io/part-of: onepassword-connect
+spec:
+  replicas: 1
+  # Recreate: dos pods con el mismo TS_HOSTNAME y el mismo estado se pisan
+  # el nodo de la tailnet (mismo motivo que el gateway de egress).
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: onepassword-connect-tailnet
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: onepassword-connect-tailnet
+        app.kubernetes.io/part-of: onepassword-connect
+    spec:
+      # No habla con la API de k8s: sin token de SA. TS_KUBE_SECRET vacío
+      # explícito desactiva el cliente kube de containerboot (medido en paseo,
+      # SC-5299); sin él containerboot exige RBAC sobre el Secret "tailscale".
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: tailscale
+          # Imagen oficial fijada a la versión ya medida en el clúster (el
+          # gateway de egress de paseo) y a su digest de Docker Hub.
+          image: tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TS_KUBE_SECRET
+              value: ""
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: onepassword-connect-tailnet-auth
+                  key: TS_AUTHKEY
+            - name: TS_HOSTNAME
+              value: onepassword-connect
+            - name: TS_USERSPACE
+              value: "true"
+            - name: TS_ACCEPT_DNS
+              value: "false"
+            - name: TS_STATE_DIR
+              value: /var/lib/tailscale
+            - name: TS_SERVE_CONFIG
+              value: /config/serve.json
+            - name: TS_EXTRA_ARGS
+              value: "--ssh=false"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          volumeMounts:
+            - name: state
+              mountPath: /var/lib/tailscale
+            - name: serve
+              mountPath: /config
+              readOnly: true
+      volumes:
+        - name: state
+          persistentVolumeClaim:
+            claimName: onepassword-connect-tailnet-state
+        - name: serve
+          configMap:
+            name: onepassword-connect-tailnet-serve
