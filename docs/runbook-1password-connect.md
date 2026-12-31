@@ -133,3 +133,60 @@ un valor: con OnChange no relee nada, solo `force-sync` entrega el valor.
   circularidad; el arranque de Connect no puede depender de lo que Connect sirve.
 - **Escalar Connect o añadirle un PVC** sin decisión de arquitectura (réplica única = SPOF
   aceptado, nota-architect-plan.md P1).
+
+## Publicación en la tailnet (INFRA-2494)
+
+La API de Connect (8080) está publicada **solo en la tailnet** por HTTPS con
+certificado público de Tailscale, en su nombre MagicDNS:
+
+```
+https://onepassword-connect.taile0ad27.ts.net
+```
+
+Manifiestos: `platform/onepassword-connect/tailnet.yaml` (Deployment
+`onepassword-connect-tailnet`, un pod `tailscale` en modo userspace con
+`tailscale serve`, ConfigMap con `serve.json`, PVC de estado y ExternalSecret
+de la auth key del ítem `tailscale-operator`). No toca `connect.yaml` ni el
+store de ESO: Connect no se reinicia.
+
+- Solo hay TCP/443 HTTPS con `serve` (sin Funnel) y solo se proxya el 8080 de
+  la API; el 8081 de sync no se publica.
+- La API sigue exigiendo bearer: `/v1/vaults` sin token da 401; solo
+  `/heartbeat` y `/health` responden sin credencial.
+- ACL de la tailnet (aplicada con `scripts/ts_acl_policy.py`, sin consola):
+
+```
+"tagOwners": {
+  "tag:onepassword-connect": ["autogroup:admin", "tag:k8s"],
+},
+"grants": [
+  {"src": ["tag:muse"], "dst": ["tag:onepassword-connect"], "ip": ["tcp:443"]},
+],
+"tests": [
+  {"src": "tag:muse", "accept": ["tag:onepassword-connect:443"]},
+  {"src": "100.85.61.58", "deny": ["tag:onepassword-connect:443"]},
+],
+```
+
+  `tag:k8s` como dueño del tag es lo que deja al cliente OAuth de auth keys
+  (y al de ACL) asignarlo; ningún otro tag queda abierto al comodín.
+- **El dispositivo se une con la auth key tag:k8s (ítem `tailscale-operator`) y
+  hay que re-etiquetarlo a `tag:onepassword-connect`** para que deje de caer
+  en el comodín de la ACL:
+
+```
+python3 scripts/ts_device_tag.py onepassword-connect tag:onepassword-connect
+```
+
+  El estado de tailscale vive en el PVC `onepassword-connect-tailnet-state`,
+  así que el re-etiquetado sobrevive a reinicios y resyncs. Si el PVC se
+  pierde, el pod vuelve a unirse como `tag:k8s`: repetir el comando.
+
+Comprobación desde el dispositivo `muse` (el único que pasa la ACL):
+
+```
+curl -sS -o /dev/null -w '%{http_code}\n' https://onepassword-connect.taile0ad27.ts.net/heartbeat   # 200
+curl -sS -o /dev/null -w '%{http_code}\n' https://onepassword-connect.taile0ad27.ts.net/v1/vaults  # 401
+```
+
+Logs del proxy: `kubectl -n onepassword-connect logs deploy/onepassword-connect-tailnet`.
