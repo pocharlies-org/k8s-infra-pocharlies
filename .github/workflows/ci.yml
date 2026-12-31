@@ -245,7 +245,7 @@ jobs:
       - name: Install YAML parser
         run: python3 -m pip install --user --disable-pip-version-check PyYAML==6.0.2
       - name: Validate private service exposure boundaries
-        run: python3 -m unittest tests/test_private_service_exposure_contract.py tests/test_artifacts_host_route_contract.py
+        run: python3 -m unittest tests/test_private_service_exposure_contract.py tests/test_artifacts_host_route_contract.py tests/test_muse_inbox_lan_contract.py
 
   sauvage-bot-contract:
     runs-on: ubuntu-latest

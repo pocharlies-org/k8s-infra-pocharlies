@@ -11,7 +11,7 @@ las que viven en k8s-infra-pocharlies:
     orca-atlantic-tailnet.yaml) -- nada de prefijo, nada de LAN ni de internet;
   - middlewares en el ingress: Cache-Control: no-store sin CORS abierto, rate
     limit por origen y tope de peticiones en vuelo;
-  - destino synaptic-muse-mcp.synapse:3030;
+  - destino synapse-muse-mcp.synapse:3030;
   - NetworkPolicy que solo admite a traefik-lan hacia ese pod y puerto.
 """
 import json
