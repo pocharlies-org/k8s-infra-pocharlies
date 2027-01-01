@@ -247,6 +247,22 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-2739: en la red de casa (mismos ClientIP que la 445: 192.168.50.0/24 y el x86
+    # 10.42.0.0/32, 10.42.0.1/32), /v1 va a dgx-api con la misma identidad de operador
+    # (dgx-lan-operador + prueba de borde) y prioridad 446 > 445 para no quedar sombreada
+    # por la regla general de casa. Espeja el acceso que hoy tiene /api/identidad ahí.
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`10.42.0.0/32`) || ClientIP(`10.42.0.1/32`)) && PathPrefix(`/v1`)
+      priority: 446
+      middlewares:
+        - name: dgx-lan-operador
+          namespace: traefik-lan
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
     # DGX-1539: /api/identidad (con qué usuario está la sesión) solo lee el Bearer verificado
     # (DGX-807) y la 300 de DGX-1314 estampa cabeceras, que el backend no cree: sin sso-chain el
     # chip de la app diría «cuenta» siempre. Como Nova (420): strip + sso-chain + prueba de borde.
