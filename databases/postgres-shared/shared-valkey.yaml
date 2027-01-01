@@ -479,6 +479,11 @@ spec:
                   # lock gb10 y leases del árbitro, y las órdenes del eje dgx3. Sin esta
                   # entrada su reconcile se queda esperando el lock (connection refused).
                   - dgx-gpu-controller
+                  # dgx-api (DGX-2739, repo pocharlies-org/dgx-api k8s/): la API lee la
+                  # ranura compute.mode:default y el recolector (con su cerrojo) la publica
+                  # en dgx-api:v1:*. Sin esta entrada reciben connection refused.
+                  - dgx-api
+                  - dgx-api-recolector
       ports:
         - { protocol: TCP, port: 6379 }
     - from:
