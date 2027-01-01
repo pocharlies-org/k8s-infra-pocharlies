@@ -45,6 +45,12 @@ class HarborRegistriesOvhHostsContractTest(unittest.TestCase):
         self.worker_tasks = WORKER_TASKS.read_text(encoding="utf-8")
         self.cp_tasks = CP_TASKS.read_text(encoding="utf-8")
 
+    def test_docker_hub_goes_through_the_harbor_cache(self) -> None:
+        for template in (WORKER_TEMPLATE, CP_TEMPLATE):
+            mirror = yaml.safe_load(template.read_text(encoding="utf-8"))["mirrors"]["docker.io"]
+            self.assertEqual(mirror["endpoint"], [f"https://{HARBOR_NAME}"])
+            self.assertEqual(mirror["rewrite"], {"^(.*)$": "cache/$1"})
+
     # --- el pin vive en group_vars del grupo ovh_nodes, no hardcodeado -----
 
     def test_group_vars_define_public_edge_pin(self) -> None:

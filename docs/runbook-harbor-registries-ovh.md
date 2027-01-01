@@ -10,6 +10,11 @@ público, que ya sirve `harbor-core`
 (`networking/traefik-edge/harbor-ingressroute.yaml`). Ningún prefijo de imagen
 se renombra: el espejo separa el nombre de la ruta.
 
+Docker Hub también pasa por Harbor: el espejo de `docker.io` reescribe
+`library/redis` a `cache/library/redis`, el proyecto proxy que guarda las capas
+en el bucket `harbor-blobs` de OVH. Si Harbor no responde, containerd baja la
+imagen de Docker Hub. El robot de pull necesita `pull` en `cache`.
+
 Fichero versionado (fuente de verdad):
 - Plantilla: `ansible/roles/k3s_worker/templates/registries.yaml.j2` (espejo
   idéntico en `ansible/roles/k3s_control_plane/templates/`).

@@ -18,6 +18,14 @@ mirrors:
   "harbor.lan.e-dani.com":
     endpoint:
       - "https://harbor.e-dani.com"
+  # Docker Hub goes through the Harbor proxy cache (project `cache`, blobs in
+  # OVH S3). The rewrite applies only to this mirror: if Harbor does not
+  # answer, containerd falls back to Docker Hub with the original name.
+  "docker.io":
+    endpoint:
+      - "https://harbor.e-dani.com"
+    rewrite:
+      "^(.*)$": "cache/$1"
 
 # Harbor project `homelab` is private for pull. The robot credentials are read
 # at apply time from 1Password on the control host (lookup op read, see
