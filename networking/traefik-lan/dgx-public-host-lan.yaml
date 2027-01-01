@@ -247,6 +247,24 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-2739: en la red de casa (mismos ClientIP que la 445: 192.168.50.0/24 y el x86
+    # 10.42.0.0/32, 10.42.0.1/32), TODO /v1 (incluido /v1/identidad) va a dgx-api con la
+    # misma identidad de operador que la 445 (dgx-lan-operador + prueba de borde, DGX-1896)
+    # y prioridad 446 > 445 para no quedar sombreada por la regla general de casa. Espeja el
+    # acceso real que hoy tiene /api/identidad desde casa (la 445 también sombrea su 430):
+    # sin JWT devuelve la identidad de Dani como operador; no se abre ni se cierra nada.
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`10.42.0.0/32`) || ClientIP(`10.42.0.1/32`)) && PathPrefix(`/v1`)
+      priority: 446
+      middlewares:
+        - name: dgx-lan-operador
+          namespace: traefik-lan
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
     # DGX-1539: /api/identidad (con qué usuario está la sesión) solo lee el Bearer verificado
     # (DGX-807) y la 300 de DGX-1314 estampa cabeceras, que el backend no cree: sin sso-chain el
     # chip de la app diría «cuenta» siempre. Como Nova (420): strip + sso-chain + prueba de borde.
@@ -264,6 +282,23 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-2739: /v1/identidad es espejo de /api/identidad (regla 430): desde tailnet, pods y
+    # fuera de casa pide SSO (sso-chain) y la identidad sale del JWT verificado; la red de casa
+    # cae antes en la 446 (mismo trato que la 445 da a /api/identidad hoy, DGX-1896).
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && Path(`/v1/identidad`)
+      priority: 435
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: sso-chain
+          namespace: keycloak
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
     # INFRA-1247 (Dani, 10-11): el panel de Nova sí pide Keycloak en LAN y tailnet, a diferencia del resto (DGX-1314).
     # Su backend (/api/nova, ESCRITURA_CLUSTER) solo cree en el JWT (DGX-807) y la 300 no lo trae; sso-chain lo pone.
     # Va la página (/nova, la pantalla Expo) para que la carga lleve al login, y la API entera (todos los métodos):
@@ -384,6 +419,38 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-2739: resto de /v1 en LAN/tailnet, espejo de la 300 (LAN = Dani): strip +
+    # dgx-lan-identidad-dani + prueba de borde → dgx-api. Prioridad 315 > 300 para ganarle
+    # a la regla genérica del panel.
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && PathPrefix(`/v1`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`))
+      priority: 315
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: dgx-lan-identidad-dani
+          namespace: traefik-lan
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
+    # DGX-2739: /v1 fuera de la LAN y de casa, espejo de la 100 del panel (solo host público).
+    - kind: Rule
+      match: Host(`dgx.e-dani.com`) && PathPrefix(`/v1`)
+      priority: 305
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: sso-chain
+          namespace: keycloak
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
     - kind: Rule
       match: Host(`dgx.e-dani.com`)
       priority: 100

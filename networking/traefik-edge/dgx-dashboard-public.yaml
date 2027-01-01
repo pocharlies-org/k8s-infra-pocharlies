@@ -272,6 +272,23 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-2739: API nueva dgx-api (base de la épica DGX-2738). Mismo trato que la 100
+    # del panel (strip + sso-chain + prueba de borde) pero con prioridad propia 310 y
+    # destino al Service dgx-api (control-nexus:9002). /healthz no se publica.
+    - kind: Rule
+      match: Host(`dgx.e-dani.com`) && PathPrefix(`/v1`)
+      priority: 310
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+        - name: sso-chain
+          namespace: keycloak
+        - name: dgx-edge-proof
+          namespace: traefik-edge
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
     - kind: Rule
       match: Host(`dgx.e-dani.com`)
       priority: 100
