@@ -86,6 +86,10 @@ resources:
   # (vault k8s-pocharlies, campo CRYPTO_KEY_VALUE, 64 hex; verificada la clave
   # materializada el 28-10). Re-added en INFRA-1012 al estar la clave.
   - storage/longhorn/plaud-mcp-home-crypto-externalsecret.yaml
+  # INFRA-2498 (INFRA-2461): cipher del PVC workspace-mcp-state (estado del shim
+  # Gmail de /muse). Item 1Password workspace-mcp-state-crypto (vault k8s-pocharlies,
+  # campo CRYPTO_KEY_VALUE, 64 hex), depositado por security-local.
+  - storage/longhorn/workspace-mcp-state-crypto-externalsecret.yaml
   - storage/longhorn/metrics-and-alerts.yaml
   - storage/longhorn/orphan-watch.yaml
   # INFRA-1100 (INFRA-1022 P2): credencial del destino default de copias a MinIO
