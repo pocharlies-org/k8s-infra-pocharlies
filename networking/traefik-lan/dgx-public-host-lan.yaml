@@ -264,6 +264,22 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-2739: /v1/identidad es espejo de /api/identidad (regla 430): la identidad se lee
+    # del JWT verificado, nunca del bypass de LAN (si no, puede_operar saldría true sin JWT).
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && Path(`/v1/identidad`)
+      priority: 435
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: sso-chain
+          namespace: keycloak
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
     # INFRA-1247 (Dani, 10-11): el panel de Nova sí pide Keycloak en LAN y tailnet, a diferencia del resto (DGX-1314).
     # Su backend (/api/nova, ESCRITURA_CLUSTER) solo cree en el JWT (DGX-807) y la 300 no lo trae; sso-chain lo pone.
     # Va la página (/nova, la pantalla Expo) para que la carga lleve al login, y la API entera (todos los métodos):
@@ -384,6 +400,38 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-2739: resto de /v1 en LAN/tailnet, espejo de la 300 (LAN = Dani): strip +
+    # dgx-lan-identidad-dani + prueba de borde → dgx-api. Prioridad 315 > 300 para ganarle
+    # a la regla genérica del panel.
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && PathPrefix(`/v1`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`))
+      priority: 315
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: dgx-lan-identidad-dani
+          namespace: traefik-lan
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
+    # DGX-2739: /v1 fuera de la LAN y de casa, espejo de la 100 del panel (solo host público).
+    - kind: Rule
+      match: Host(`dgx.e-dani.com`) && PathPrefix(`/v1`)
+      priority: 305
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: sso-chain
+          namespace: keycloak
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-api
+          namespace: control-nexus
+          port: 9002
     - kind: Rule
       match: Host(`dgx.e-dani.com`)
       priority: 100
