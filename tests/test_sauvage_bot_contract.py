@@ -57,7 +57,7 @@ class SauvageBotContractTest(unittest.TestCase):
         self.assertEqual(
             container["image"],
             "harbor.e-dani.com/homelab/shield:infra-2496-dry-contest@sha256:"
-            "62044857beeaed638738471416abade052e325877017068fa1736b1031b6e5de",
+            "b127f118f9d8289fc2cf34512deddbb8920e33e09c757d8806f8b5503a5cfa15",
         )
         self.assertNotIn("TELEGRAM_TOKEN", config)
         self.assertEqual(deployment["spec"]["replicas"], 1)
