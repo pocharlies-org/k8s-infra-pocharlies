@@ -542,7 +542,7 @@ metadata:
     policies.kyverno.io/severity: high
     policies.kyverno.io/subject: ExternalSecret
     policies.kyverno.io/description: >
-      Denies ExternalSecrets outside the litellm namespace that read the
+      Denies ExternalSecrets outside the litellm and litellm-canary namespaces that read the
       1Password items alibaba-model-studio* (Alibaba Token Plan keys), in the
       onepassword (item/field) and onepassword-connect (item + property)
       spellings and through dataFrom extract or find. Epic DGX-619.
@@ -563,13 +563,14 @@ spec:
       exclude:
         any:
           - resources:
-              namespaces: [litellm]
+              namespaces: [litellm, litellm-canary]
       skipBackgroundRequests: true
       validate:
         allowExistingViolations: true
         message: >-
           DGX-619: the Alibaba Token Plan keys (1Password items
-          alibaba-model-studio*) may only be read in namespace litellm.
+          alibaba-model-studio*) may only be read in namespaces litellm and
+          litellm-canary (production and its canary).
           Call the plan-gateway (service plan-gateway.litellm) instead of
           keeping a key of your own.
         deny:
@@ -587,13 +588,14 @@ spec:
       exclude:
         any:
           - resources:
-              namespaces: [litellm]
+              namespaces: [litellm, litellm-canary]
       skipBackgroundRequests: true
       validate:
         allowExistingViolations: true
         message: >-
           DGX-619: the Alibaba Token Plan keys (1Password items
-          alibaba-model-studio*) may only be read in namespace litellm.
+          alibaba-model-studio*) may only be read in namespaces litellm and
+          litellm-canary (production and its canary).
           Call the plan-gateway (service plan-gateway.litellm) instead of
           keeping a key of your own.
         deny:
@@ -611,13 +613,14 @@ spec:
       exclude:
         any:
           - resources:
-              namespaces: [litellm]
+              namespaces: [litellm, litellm-canary]
       skipBackgroundRequests: true
       validate:
         allowExistingViolations: true
         message: >-
           DGX-619: the Alibaba Token Plan keys (1Password items
-          alibaba-model-studio*) may only be read in namespace litellm.
+          alibaba-model-studio*) may only be read in namespaces litellm and
+          litellm-canary (production and its canary).
           Call the plan-gateway (service plan-gateway.litellm) instead of
           keeping a key of your own.
         deny:
