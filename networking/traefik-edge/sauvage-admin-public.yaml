@@ -1,0 +1,57 @@
+# INFRA-2497 (INFRA-2499): web de Sauvage para los admins.
+# Entrada publica https://sauvage-admin.e-dani.com al Deployment sauvage-admin
+# (ns whatsapp-mcp, :3090). La autenticacion es la de la propia app (Telegram
+# Mini App / Login Widget) y su NetworkPolicy solo deja entrar a traefik-edge
+# (k8s-socialmedia-pocharlies: k8s/base/sauvage-admin.yaml).
+# Se quitan las cabeceras X-Auth-Request-* que alguien pudiera mandar de fuera,
+# igual que en sauvage-bot-public.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sauvage-admin-ext
+  namespace: traefik-edge
+spec:
+  type: ExternalName
+  externalName: sauvage-admin.whatsapp-mcp.svc.cluster.local
+  ports:
+    - name: http
+      port: 3090
+      targetPort: 3090
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: sauvage-admin-strip-auth-headers
+  namespace: traefik-edge
+spec:
+  headers:
+    customRequestHeaders:
+      X-Auth-Request-Email: ""
+      X-Auth-Request-Groups: ""
+      X-Auth-Request-User: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: edge-sauvage-admin-public
+  namespace: traefik-edge
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: sauvage-admin.e-dani.com
+    external-dns.alpha.kubernetes.io/target: 141.94.73.52,141.94.73.50,145.239.194.168,57.129.17.172
+    external-dns.alpha.kubernetes.io/cloudflare-proxied: "true"
+spec:
+  entryPoints:
+    - websecure
+  ingressClassName: traefik-edge
+  routes:
+    - kind: Rule
+      match: Host(`sauvage-admin.e-dani.com`)
+      middlewares:
+        - name: sauvage-admin-strip-auth-headers
+      services:
+        - name: sauvage-admin-ext
+          port: 3090
+  tls:
+    store:
+      name: default
+      namespace: traefik-edge
