@@ -248,9 +248,11 @@ spec:
           namespace: control-nexus
           port: 80
     # DGX-2739: en la red de casa (mismos ClientIP que la 445: 192.168.50.0/24 y el x86
-    # 10.42.0.0/32, 10.42.0.1/32), /v1 va a dgx-api con la misma identidad de operador
-    # (dgx-lan-operador + prueba de borde) y prioridad 446 > 445 para no quedar sombreada
-    # por la regla general de casa. Espeja el acceso que hoy tiene /api/identidad ahí.
+    # 10.42.0.0/32, 10.42.0.1/32), TODO /v1 (incluido /v1/identidad) va a dgx-api con la
+    # misma identidad de operador que la 445 (dgx-lan-operador + prueba de borde, DGX-1896)
+    # y prioridad 446 > 445 para no quedar sombreada por la regla general de casa. Espeja el
+    # acceso real que hoy tiene /api/identidad desde casa (la 445 también sombrea su 430):
+    # sin JWT devuelve la identidad de Dani como operador; no se abre ni se cierra nada.
     - kind: Rule
       match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`192.168.50.0/24`) || ClientIP(`10.42.0.0/32`) || ClientIP(`10.42.0.1/32`)) && PathPrefix(`/v1`)
       priority: 446
@@ -280,8 +282,9 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
-    # DGX-2739: /v1/identidad es espejo de /api/identidad (regla 430): la identidad se lee
-    # del JWT verificado, nunca del bypass de LAN (si no, puede_operar saldría true sin JWT).
+    # DGX-2739: /v1/identidad es espejo de /api/identidad (regla 430): desde tailnet, pods y
+    # fuera de casa pide SSO (sso-chain) y la identidad sale del JWT verificado; la red de casa
+    # cae antes en la 446 (mismo trato que la 445 da a /api/identidad hoy, DGX-1896).
     - kind: Rule
       match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && Path(`/v1/identidad`)
       priority: 435
