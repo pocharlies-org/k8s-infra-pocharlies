@@ -115,6 +115,8 @@ class SharedValkeyAclContractTest(unittest.TestCase):
                     "op-dgx-spark-bot",
                     "dgx-dashboard-productor",
                     "dgx-gpu-controller",
+                    "dgx-api",
+                    "dgx-api-recolector",
                 ]}],
             )],
              "ports": [TCP(6379)]},
