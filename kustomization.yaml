@@ -70,6 +70,7 @@ resources:
   - networking/arc-skills-eval/networkpolicy.yaml
   - networking/arc-skills-eval/externalsecret-arc-github-app.yaml
   - networking/traefik-edge/sauvage-bot-public.yaml
+  - networking/traefik-edge/sauvage-admin-public.yaml
   - networking/traefik-edge/s3-media-public.yaml
   - networking/traefik-edge/skirmshop-s3-public.yaml
   - networking/traefik-edge/s3-skirmshop-public.yaml
