@@ -40,12 +40,15 @@ class TestAlibabaPlanPolicyContract(unittest.TestCase):
             "deny-alibaba-plan-datafrom-find",
         })
 
-    def test_every_rule_targets_externalsecrets_and_excludes_litellm_only(self):
+    def test_every_rule_targets_externalsecrets_and_excludes_litellm_and_canary(self):
+        # INFRA-1922: el canario de LiteLLM (gate-imagen) corre en su propio namespace
+        # `litellm-canary` con copias de los mismos secretos; no puede leerlos fuera de
+        # `litellm`/`litellm-canary`.
         for rule in policy()["spec"]["rules"]:
             kinds = rule["match"]["any"][0]["resources"]["kinds"]
             self.assertEqual(kinds, ["external-secrets.io/v1/ExternalSecret"], rule["name"])
             self.assertEqual(rule["exclude"]["any"],
-                             [{"resources": {"namespaces": ["litellm"]}}], rule["name"])
+                             [{"resources": {"namespaces": ["litellm", "litellm-canary"]}}], rule["name"])
             self.assertNotIn("mutate", rule, rule["name"])
 
     def test_message_names_the_epic_and_the_gateway(self):
@@ -68,7 +71,7 @@ class TestAlibabaPlanPolicyContract(unittest.TestCase):
             doc = yaml.safe_load(f.read_text())
             blob = yaml.dump(doc["spec"]).lower()
             if "alibaba-model-studio" in blob:
-                self.assertEqual(doc["metadata"]["namespace"], "litellm", f.name)
+                self.assertIn(doc["metadata"]["namespace"], ("litellm", "litellm-canary"), f.name)
 
 
 if __name__ == "__main__":
