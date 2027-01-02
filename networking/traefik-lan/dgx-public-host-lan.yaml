@@ -233,8 +233,9 @@ spec:
     # operador de la red de casa (DGX-1896): el backend (routes_regia.py) solo acepta el JWT verificado
     # (DGX-807). Va por sso-chain como /nova (420) y /alarma (415), con prioridad por encima de la 445
     # para que en LAN/tailnet/pods el login ponga el Bearer; sin sesión, sso-chain redirige a login.
+    # DGX-2757: /api/cuentas-claude (iniciar sesión y añadir cuentas de Claude) exige lo mismo: solo el JWT.
     - kind: Rule
-      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (Path(`/regia`) || PathPrefix(`/regia/`))
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (Path(`/regia`) || PathPrefix(`/regia/`) || PathPrefix(`/api/cuentas-claude`))
       priority: 447
       middlewares:
         - name: dgx-strip-identity-headers
