@@ -72,6 +72,20 @@ spec:
       services:
         - name: edge-dgx-messages
           port: 80
+    # INFRA-2529: /social (vincular WhatsApp y Telegram), servida por dgx-messages. Sin excepción DGXSesion/1:
+    # desde aquí se vinculan cuentas. La página sondea por GET (sin SSE ni WebSocket) y solo vincula con POST.
+    # El servidor no exige operador (DGX-2622): cada sesión admitida por oauth2-proxy llega a lo suyo (sub).
+    - kind: Rule
+      match: Host(`messages.e-dani.com`) && (((Method(`GET`) || Method(`HEAD`)) && ((Path(`/social`) && Query(`embed`,`app`)) || PathPrefix(`/static/social/`))) || ((Method(`GET`) || Method(`POST`)) && PathPrefix(`/api/social/`)))
+      priority: 400
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+        - name: sso-forward-auth-social
+          namespace: keycloak
+      services:
+        - name: edge-dgx-messages
+          port: 80
     # Lo del panel: alta de avisos (solo POST) y los ficheros del chasis que carga la página.
     - kind: Rule
       match: Host(`messages.e-dani.com`) && (((Method(`GET`) || Method(`HEAD`)) && (Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))) || (Method(`POST`) && Path(`/api/app/push/token`)))
