@@ -107,7 +107,7 @@ spec:
     # siguen tras sso-chain; pods y casa no la llevan.
     - kind: Rule
       priority: 320
-      match: Host(`jarvis.e-dani.com`) && ClientIP(`100.64.0.0/10`) && (Method(`GET`) || Method(`HEAD`)) && PathPrefix(`/api/litellm/`)
+      match: Host(`jarvis.e-dani.com`) && (ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.12.0/32`)) && (Method(`GET`) || Method(`HEAD`)) && PathPrefix(`/api/litellm/`)
       middlewares:
         - name: dgx-strip-identity-headers
           namespace: traefik-lan
