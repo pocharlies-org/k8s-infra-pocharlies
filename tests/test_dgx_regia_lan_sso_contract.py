@@ -27,6 +27,18 @@ class RegiaSSOContract(unittest.TestCase):
                     with self.subTest(f"{host} {ip} {path}"):
                         self.assertEqual(cadena(gana(lista, host, ip, "GET", path)), SSO)
 
+    def test_cuentas_claude_pide_sesion_desde_cualquier_sitio(self):
+        """DGX-2757: dgx-api solo acepta el JWT en /api/cuentas-claude; sin sso-chain, en casa nunca llegaría."""
+        for donde, ips, hosts in ((DGX, ("192.168.50.23", "10.42.0.1", "100.101.102.103", "10.42.3.4", "203.0.113.9"), ("dgx.e-dani.com",)),
+                                  (EDGE, ("192.168.50.23", "100.101.102.103", "203.0.113.9"), ("dgx.e-dani.com",))):
+            lista = rutas(ROOT, *donde)
+            for ip in ips:
+                for host in hosts:
+                    for metodo, path in (("GET", "/api/cuentas-claude"), ("POST", "/api/cuentas-claude/sesiones"),
+                                         ("DELETE", "/api/cuentas-claude/sesiones/s")):
+                        with self.subTest(f"{donde[1]} {ip} {metodo} {path}"):
+                            self.assertIn(("sso-chain", "keycloak"), cadena(gana(lista, host, ip, metodo, path)))
+
     def test_la_ruta_no_lleva_clientip_para_cubrir_lan_y_tailnet(self):
         ruta = next(r for r in rutas(ROOT, *DGX) if r.get("priority") == 447)
         self.assertIn("Path(`/regia`)", ruta["match"])
