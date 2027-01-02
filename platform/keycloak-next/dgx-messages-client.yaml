@@ -87,7 +87,7 @@ spec:
             - { name: CLIENT_ID, value: dgx-messages }
             - { name: REDIRECT_URI, value: https://messages.lan.e-dani.com/oauth2/callback }
             - { name: WEB_ORIGIN, value: https://messages.lan.e-dani.com }
-            - { name: POST_LOGOUT_REDIRECT_URI, value: https://messages.lan.e-dani.com/ }
+            - { name: POST_LOGOUT_REDIRECT_URI, value: "https://messages.lan.e-dani.com/##https://dgx.e-dani.com/##https://messages.e-dani.com/" }
             - { name: SOCIAL_AUDIENCE, value: social-api }
             # Dani (me@e-dani.com): usuario del token de ejemplo que se evalúa.
             - { name: CHECK_USER_ID, value: e51253a7-c137-4c6c-9fb9-af9cecd3b147 }
