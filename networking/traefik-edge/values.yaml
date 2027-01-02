@@ -92,8 +92,9 @@ additionalArguments:
   - "--log.level=INFO"
   - "--accesslog=true"
   # INFRA-2527: el defecto (60 s) cubre la petición entera y cortaba las subidas de Messages+ (medido: 499 a
-  # los 60,0 s). 1800 s y no 0: un cliente lento sigue teniendo plazo.
-  - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=1800s"
+  # los 60,0 s). 600 s y no 0: el mayor envío que admite dgx-messages es de 50 MiB (0,7 Mbit/s en ese plazo) y
+  # un cliente lento sigue teniendo plazo.
+  - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=600s"
   - "--metrics.prometheus=true"
   - "--metrics.prometheus.entrypoint=metrics"
   - "--ping=true"
