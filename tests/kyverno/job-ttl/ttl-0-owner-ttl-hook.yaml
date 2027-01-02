@@ -1,0 +1,17 @@
+# INFRA-2489: the +() anchor is add-only: a ttl set by the owner (0 included) wins,
+# even on a hook. Expect 0 s.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hook-with-own-ttl
+  namespace: synapse2
+  annotations:
+    argocd.argoproj.io/hook: Sync
+spec:
+  ttlSecondsAfterFinished: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: alta
+          image: harbor.lan.e-dani.com/synapse/adapter:1

@@ -1,0 +1,15 @@
+# INFRA-2489: a Helm hook Job (helm.sh/hook) is also a hook. Expect 600 s.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: keycloak-post-sync
+  namespace: keycloak
+  annotations:
+    helm.sh/hook: post-install,post-upgrade
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: reconcile
+          image: harbor.lan.e-dani.com/keycloak/reconcile:1

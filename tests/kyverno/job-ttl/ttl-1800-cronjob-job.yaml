@@ -1,0 +1,16 @@
+# INFRA-2489: a Job created by a CronJob (not tracked by ArgoCD) must release its pod
+# within 30 min instead of holding the IP 24 h. Expect 1800 s.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: skirmbooks-accounting-sweep-29981497
+  namespace: skirmshop
+  labels:
+    batch.kubernetes.io/cronjob-name: skirmbooks-accounting-sweep
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: sweep
+          image: harbor.lan.e-dani.com/skirmshop/brain:1
