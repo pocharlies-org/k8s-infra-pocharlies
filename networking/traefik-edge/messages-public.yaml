@@ -72,11 +72,12 @@ spec:
       services:
         - name: edge-dgx-messages
           port: 80
-    # INFRA-2529: /social (vincular WhatsApp y Telegram), servida por dgx-messages. Sin excepción DGXSesion/1:
+    # INFRA-2529: /social (vincular WhatsApp y Telegram), servida por dgx-messages. Con y sin ?embed=app: la
+    # consola enlaza «Volver a conectarla» a /social a secas y en este host no hay panel. Sin excepción DGXSesion/1:
     # desde aquí se vinculan cuentas. La página sondea por GET (sin SSE ni WebSocket) y solo vincula con POST.
     # El servidor no exige operador (DGX-2622): cada sesión admitida por oauth2-proxy llega a lo suyo (sub).
     - kind: Rule
-      match: Host(`messages.e-dani.com`) && (((Method(`GET`) || Method(`HEAD`)) && ((Path(`/social`) && Query(`embed`,`app`)) || PathPrefix(`/static/social/`))) || ((Method(`GET`) || Method(`POST`)) && PathPrefix(`/api/social/`)))
+      match: Host(`messages.e-dani.com`) && (((Method(`GET`) || Method(`HEAD`)) && (Path(`/social`) || PathPrefix(`/static/social/`))) || ((Method(`GET`) || Method(`POST`)) && PathPrefix(`/api/social/`)))
       priority: 400
       middlewares:
         - name: dgx-strip-identity-headers

@@ -46,6 +46,7 @@ API = [
 VINCULAR = [
     ("GET", "/social", EMBED),
     ("HEAD", "/social", EMBED),
+    ("GET", "/social", None),
     ("GET", "/static/social/dist/app.js", None),
     ("GET", "/api/social/config", None),
     ("GET", "/api/social/status", None),
@@ -58,7 +59,6 @@ VINCULAR = [
 FUERA = [
     ("GET", "/", None),
     ("GET", "/messages", None),
-    ("GET", "/social", None),
     ("POST", "/social", EMBED),
     ("POST", "/static/social/dist/app.js", None),
     ("DELETE", "/api/social/pairing/whatsapp", None),
