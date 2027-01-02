@@ -10,10 +10,19 @@ público, que ya sirve `harbor-core`
 (`networking/traefik-edge/harbor-ingressroute.yaml`). Ningún prefijo de imagen
 se renombra: el espejo separa el nombre de la ruta.
 
-Docker Hub también pasa por Harbor: el espejo de `docker.io` reescribe
-`library/redis` a `cache/library/redis`, el proyecto proxy que guarda las capas
-en el bucket `harbor-blobs` de OVH. Si Harbor no responde, containerd baja la
-imagen de Docker Hub. El robot de pull necesita `pull` en `cache`.
+Docker Hub, ghcr.io y quay.io también pasan por Harbor, cada uno por su
+proyecto proxy, que guarda las capas en el bucket `harbor-blobs` de OVH:
+
+| Registro | Proyecto | `library/redis` o `org/app` pasa a |
+|---|---|---|
+| `docker.io` | `cache` | `cache/library/redis` |
+| `ghcr.io` | `cache-ghcr` | `cache-ghcr/org/app` |
+| `quay.io` | `cache-quay` | `cache-quay/org/app` |
+
+Si Harbor no responde, containerd baja la imagen del registro original. Las
+cachés entran sin cuenta en el registro de origen: una imagen privada (las de
+`ghcr.io/pocharlies-org`) no pasa por la caché y se baja directa con su
+`imagePullSecret`. El robot de pull necesita `pull` en los tres proyectos.
 
 Fichero versionado (fuente de verdad):
 - Plantilla: `ansible/roles/k3s_worker/templates/registries.yaml.j2` (espejo
