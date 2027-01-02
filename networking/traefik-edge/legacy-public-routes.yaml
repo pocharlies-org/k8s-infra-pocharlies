@@ -445,6 +445,15 @@ spec:
   - websecure
   ingressClassName: traefik-edge
   routes:
+  # Avisos de Google Calendar: solo esta ruta exacta y solo POST (k8s-agentgateway, backends/calendar-watch).
+  # Cada aviso lleva el token aleatorio de su canal; el pod rechaza el resto sin leer el cuerpo.
+  - kind: Rule
+    match: Host(`synapse.e-dani.com`) && Path(`/webhooks/google-calendar`) && Method(`POST`)
+    priority: 1000
+    services:
+    - name: calendar-watch
+      namespace: workspace-mcp
+      port: 3021
   - kind: Rule
     match: Host(`synapse.e-dani.com`) && PathPrefix(`/webhooks`)
     services:
