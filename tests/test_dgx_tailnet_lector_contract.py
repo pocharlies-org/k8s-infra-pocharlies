@@ -84,6 +84,26 @@ class TailnetLector(unittest.TestCase):
                     self.assertIn(("sso-chain", "keycloak"), cadena(r))
                     self.assertNotIn(("dgx-tailnet-lector", "traefik-lan"), cadena(r))
 
+    def test_kiosco_del_almacen_lee_litellm_sin_ser_operador(self):
+        """DGX-2754 F7 (UX): el nodo de casa garagepi-almacen llega como 10.42.12.0 (su red de
+        pods), no como el x86; /cuentas lee uso-perfiles. Mismo lector que la tailnet, solo
+        GET/HEAD de /api/litellm/; escrituras tras sso-chain; no entra en la 445 (no es operador)."""
+        for donde, host in ((LAN, "dgx.e-dani.com"), (LAN, "dgx.lan.e-dani.com"), (JARVIS, "jarvis.e-dani.com")):
+            for method, path in (("GET", "/api/litellm/uso-perfiles"),
+                                 ("GET", "/api/litellm/model-groups"),
+                                 ("GET", "/api/litellm/spend/logs")):
+                r = gana(rutas(ROOT, *donde), host, "10.42.12.0", method, path)
+                with self.subTest(f"{host} {method} {path}"):
+                    self.assertEqual(r.get("priority"), 320)
+                    self.assertEqual(cadena(r), LECTOR)
+            for method, path in (("POST", "/api/litellm/teams"), ("DELETE", "/api/litellm/guardrails/g")):
+                r = gana(rutas(ROOT, *donde), host, "10.42.12.0", method, path)
+                with self.subTest(f"{host} {method} {path}"):
+                    self.assertEqual(r.get("priority"), 400)
+                    self.assertEqual(cadena(r), TRAS_SSO)
+            r = gana(rutas(ROOT, *donde), host, "10.42.12.0", "GET", "/api/plaud/status")
+            self.assertNotIn(("dgx-lan-operador", "traefik-lan"), cadena(r))
+
     def test_pod_por_el_borde_no_entra_por_la_320(self):
         for host in HOSTS:
             for ip in ("10.42.3.4", "10.43.0.5"):

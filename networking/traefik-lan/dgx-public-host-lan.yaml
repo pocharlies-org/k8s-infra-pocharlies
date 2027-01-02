@@ -424,8 +424,11 @@ spec:
     # escrituras y las rutas de /api/litellm/{keys,config} siguen yendo a sso-chain. Un pod llama
     # por el ClusterIP (sin prueba) o entra por la 300 (10.42.x, dgx-lan-identidad-dani vacía la
     # cabecera): no puede hacerse pasar por tailnet.
+    # DGX-2754 F7 (kiosco del almacén): el nodo de casa garagepi-almacen llega con la IP de su red
+    # de pods (10.42.12.0), no con la del x86; se le da el mismo lector que a la tailnet, solo
+    # GET/HEAD de /api/litellm/, para que /cuentas siga leyendo uso-perfiles sin ser operador.
     - kind: Rule
-      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && ClientIP(`100.64.0.0/10`) && (Method(`GET`) || Method(`HEAD`)) && PathPrefix(`/api/litellm/`)
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && (ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.12.0/32`)) && (Method(`GET`) || Method(`HEAD`)) && PathPrefix(`/api/litellm/`)
       priority: 320
       middlewares:
         - name: dgx-strip-identity-headers
