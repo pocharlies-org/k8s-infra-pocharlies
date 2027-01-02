@@ -148,6 +148,11 @@ LECTURAS_ABIERTAS = [("GET", p) for p in (
 
 
 LAN_DANI = [("dgx-lan-identidad-dani", "traefik-lan"), ("dgx-edge-proof", "traefik-lan")]
+# DGX-2754 F7 (arreglo Tailscale): la web por la tailnet lee LiteLLM (GET/HEAD) con identidad vacía.
+LECTOR_TAILNET = [("dgx-strip-identity-headers", "traefik-lan"),
+                  ("dgx-lan-identidad-dani", "traefik-lan"),
+                  ("dgx-tailnet-lector", "traefik-lan"),
+                  ("dgx-edge-proof", "traefik-lan")]
 
 
 class SecretariaYEscriturasTrasSSO(unittest.TestCase):
@@ -187,8 +192,14 @@ class SecretariaYEscriturasTrasSSO(unittest.TestCase):
 
     def test_lecturas_de_la_app_abiertas_en_lan_y_tras_sso_en_el_borde(self):
         for caso, ruta, ns in self._cada_peticion(LECTURAS_ABIERTAS):
+            _nombre, host, ip, method, path = caso.split(" ")
+            if ns == "traefik-lan" and ip == "100.101.102.103" and host != "s3.e-dani.com" \
+                    and method == "GET" and path.startswith("/api/litellm/"):
+                esperada = LECTOR_TAILNET  # DGX-2754 F7: lecturas de LiteLLM por Tailscale
+            else:
+                esperada = self._esperada(ns)
             with self.subTest(caso):
-                self.assertEqual(self._cadena(ruta), self._esperada(ns), caso)
+                self.assertEqual(self._cadena(ruta), esperada, caso)
 
     def test_desde_fuera_todo_sigue_tras_sso(self):
         """Por el edge, desde una IP pública, todo va a la regla 100 (sso-chain), /escalar incluida."""

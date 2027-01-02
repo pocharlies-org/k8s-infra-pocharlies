@@ -47,15 +47,21 @@ class LanOperador(unittest.TestCase):
                         self.assertNotIn(OPERADOR[0], cadena(gana(lista, host, ip, method, path)))
 
     def test_toda_ruta_al_panel_fija_o_vacia_la_cabecera(self):
-        """Si una ruta la dejara pasar, cualquiera se la pondría y sería operador."""
+        """Si una ruta la dejara pasar, cualquiera se la pondría y sería operador (o lector de tailnet)."""
         fijan = {"dgx-lan-operador", "dgx-lan-identidad-dani", "dgx-strip-identity-headers"}
+        lector = "dgx-tailnet-lector"
         for fichero in sorted((ROOT / "networking").rglob("*.yaml")):
             for doc in yaml.safe_load_all(fichero.read_text()):
                 if not doc:
                     continue
-                if doc.get("kind") == "Middleware" and doc["metadata"]["name"] in fijan:
-                    valor = doc["spec"]["headers"]["customRequestHeaders"].get("X-Dgx-Lan-Operador")
-                    self.assertEqual(valor, "1" if doc["metadata"]["name"] == "dgx-lan-operador" else "", fichero.name)
+                if doc.get("kind") == "Middleware" and doc["metadata"]["name"] in fijan | {lector}:
+                    cab = doc["spec"]["headers"]["customRequestHeaders"]
+                    if doc["metadata"]["name"] == lector:
+                        self.assertEqual(cab.get("X-Dgx-Tailnet-Lector"), "1", fichero.name)
+                    else:
+                        self.assertEqual(cab.get("X-Dgx-Lan-Operador"),
+                                         "1" if doc["metadata"]["name"] == "dgx-lan-operador" else "", fichero.name)
+                        self.assertEqual(cab.get("X-Dgx-Tailnet-Lector"), "", fichero.name)
                 for ruta in (doc.get("spec", {}).get("routes") or []) if doc.get("kind") == "IngressRoute" else []:
                     nombres = {m["name"] for m in ruta.get("middlewares", [])}
                     if "dgx-dashboard-ui" in [s.get("name") for s in ruta.get("services", [])] and not any(

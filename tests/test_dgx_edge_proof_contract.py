@@ -41,7 +41,7 @@ STRIP_TWINS = {
 }
 IDENTIDAD = ["X-Auth-Request-User", "X-Auth-Request-Email", "X-Auth-Request-Groups",
              "X-Auth-Request-Preferred-Username", "X-Forwarded-User", "X-Forwarded-Email",
-             "X-Forwarded-Groups", "X-Dgx-Lan-Operador"]
+             "X-Forwarded-Groups", "X-Dgx-Lan-Operador", "X-Dgx-Tailnet-Lector"]
 
 
 def _docs(path):
@@ -163,14 +163,14 @@ class DgxEdgeProofContract(unittest.TestCase):
         self.assertNotIn("hostNetwork", LAN_VALUES)
 
     def test_strip_intacto_y_sin_la_prueba(self):
-        """dgx-strip-identity-headers vacía las 8 de identidad y SOLO esas: ni X-Edge-Proof
-        (la prueba debe sobrevivir al strip) ni ninguna de las 8 borrada (rework DGX-729: la
-        gemela LAN perdió X-Forwarded-Groups con el cambio de la prueba)."""
+        """dgx-strip-identity-headers vacía las 9 de identidad (la novena, X-Dgx-Tailnet-Lector,
+        es de DGX-2754 F7) y SOLO esas: ni X-Edge-Proof (la prueba debe sobrevivir al strip) ni
+        ninguna de las 9 borrada (rework DGX-729: la gemela LAN perdió X-Forwarded-Groups)."""
         for ns, path in STRIP_TWINS.items():
             strip = next(d for d in _docs(path) if d.get("kind") == "Middleware"
                          and d["metadata"]["name"] == "dgx-strip-identity-headers")
             hdrs = strip["spec"]["headers"]["customRequestHeaders"]
-            self.assertEqual(sorted(hdrs), sorted(IDENTIDAD), f"{ns}: strip debe vaciar las 8 y nada más")
+            self.assertEqual(sorted(hdrs), sorted(IDENTIDAD), f"{ns}: strip debe vaciar las 9 y nada más")
 
 
 if __name__ == "__main__":
