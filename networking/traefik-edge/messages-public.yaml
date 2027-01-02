@@ -74,7 +74,7 @@ spec:
           port: 80
     # Lo del panel: identidad, alta de avisos (solo POST) y los ficheros del chasis que carga la página.
     - kind: Rule
-      match: Host(`messages.e-dani.com`) && (Path(`/api/identidad`) || (Path(`/api/app/push/token`) && Method(`POST`)) || Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))
+      match: Host(`messages.e-dani.com`) && (((Method(`GET`) || Method(`HEAD`)) && (Path(`/api/identidad`) || Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))) || (Method(`POST`) && Path(`/api/app/push/token`)))
       priority: 400
       middlewares:
         - name: dgx-strip-identity-headers

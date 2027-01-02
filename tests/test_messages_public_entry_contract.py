@@ -53,6 +53,9 @@ FUERA = [
     ("GET", "/api/whatsapp/x", None),
     ("GET", "/oauth2/sign_in", None),
     ("POST", "/api/identidad/x", None),
+    ("POST", "/api/identidad", None),
+    ("DELETE", "/api/identidad", None),
+    ("POST", "/static/navbar.js", None),
 ]
 
 
