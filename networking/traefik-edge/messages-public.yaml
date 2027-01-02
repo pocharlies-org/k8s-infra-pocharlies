@@ -1,0 +1,103 @@
+---
+# INFRA-2527 (MSG-100): messages.e-dani.com, la entrada pública única de Messages+.
+#
+# Va directo a las cuatro IP de traefik-edge, sin proxy de Cloudflare (el stream es largo) y sin reescritura en
+# AdGuard: casa, Tailscale y fuera llegan por el mismo sitio con las mismas reglas. Aquí no hay identidad por IP
+# (ni ClientIP) y todo lo que la app no usa contesta 404.
+#
+# Sin sesión las rutas contestan 401, no un 302 al login: por eso forward-auth a secas, sin sso-errors. La app
+# distingue así «sesión caducada» de «sin red» y abre ella /oauth2/start?rd=<url absoluta de este host>.
+# La sesión es la del oauth2-proxy compartido (cookie _edani_sso de .e-dani.com o Bearer con audiencia dgx-app).
+#
+# Los Services edge-dgx-messages y edge-oauth2-proxy y el Middleware dgx-strip-identity-headers están en
+# dgx-dashboard-public.yaml (misma namespace).
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: edge-messages-public
+  namespace: traefik-edge
+  annotations:
+    external-dns.alpha.kubernetes.io/hostname: messages.e-dani.com
+    external-dns.alpha.kubernetes.io/target: 141.94.73.52,141.94.73.50,145.239.194.168,57.129.17.172
+    external-dns.alpha.kubernetes.io/cloudflare-proxied: 'false'
+spec:
+  entryPoints:
+    - websecure
+  ingressClassName: traefik-edge
+  routes:
+    # Solo los endpoints de oauth2-proxy que usa la app, sin forward-auth (son los que crean y miran la sesión).
+    - kind: Rule
+      match: Host(`messages.e-dani.com`) && (Path(`/oauth2/auth`) || Path(`/oauth2/start`) || Path(`/oauth2/callback`) || Path(`/oauth2/sign_out`) || Path(`/oauth2/userinfo`))
+      priority: 600
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+      services:
+        - name: edge-oauth2-proxy
+          port: 4180
+    # La misma excepción que la 455 de dgx.e-dani.com (DGX-2434): con sesión nativa el WebView no puede firmar la
+    # carga de la página ni de sus ficheros. Solo GET/HEAD, User-Agent DGXSesion/1, la página embed=app y
+    # estáticos sin datos. El User-Agent se falsifica: esto es contenido público. Nada de /api/ ni /oauth2/.
+    - kind: Rule
+      match: Host(`messages.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && HeaderRegexp(`User-Agent`, `DGXSesion/1`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/static/vendor/fonts/`) || Path(`/static/colors_and_type.css`) || Path(`/static/tokens.css`) || Path(`/static/favicon.svg`))
+      priority: 500
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+      services:
+        - name: edge-dgx-messages
+          port: 80
+    - kind: Rule
+      match: Host(`messages.e-dani.com`) && (Method(`GET`) || Method(`HEAD`)) && HeaderRegexp(`User-Agent`, `DGXSesion/1`) && (Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))
+      priority: 500
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+        - name: dgx-edge-proof
+          namespace: traefik-edge
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
+    # Consola de mensajería con sesión: página, estáticos propios, /api/identidad (la contesta dgx-messages,
+    # para que la app no dependa del panel) y todo /api/messages/ (subidas, media-blob, stream, app-attest). sso-forward-auth-social como la 450 de dgx.e-dani.com, sin sso-errors: 401.
+    - kind: Rule
+      match: Host(`messages.e-dani.com`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/static/vendor/fonts/`) || Path(`/static/colors_and_type.css`) || Path(`/static/tokens.css`) || Path(`/static/favicon.svg`) || PathPrefix(`/api/messages/`) || Path(`/api/identidad`))
+      priority: 400
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+        - name: sso-forward-auth-social
+          namespace: keycloak
+      services:
+        - name: edge-dgx-messages
+          port: 80
+    # Lo del panel: alta de avisos (solo POST) y los ficheros del chasis que carga la página.
+    - kind: Rule
+      match: Host(`messages.e-dani.com`) && (((Method(`GET`) || Method(`HEAD`)) && (Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))) || (Method(`POST`) && Path(`/api/app/push/token`)))
+      priority: 400
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+        - name: sso-forward-auth
+          namespace: keycloak
+        - name: dgx-edge-proof
+          namespace: traefik-edge
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
+    # Todo lo demás, 404 desde el borde: edge-static-server no sirve ficheros para este Host.
+    - kind: Rule
+      match: Host(`messages.e-dani.com`)
+      priority: 10
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-edge
+      services:
+        - name: edge-static-server
+          port: 8080
+  tls:
+    store:
+      name: default
+      namespace: traefik-edge
