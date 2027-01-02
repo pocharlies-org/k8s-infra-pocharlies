@@ -91,6 +91,9 @@ ingressRoute:
 additionalArguments:
   - "--log.level=INFO"
   - "--accesslog=true"
+  # INFRA-2527: el defecto (60 s) cubre la petición entera y cortaba las subidas de Messages+ (medido: 499 a
+  # los 60,0 s). 1800 s y no 0: un cliente lento sigue teniendo plazo.
+  - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=1800s"
   - "--metrics.prometheus=true"
   - "--metrics.prometheus.entrypoint=metrics"
   - "--ping=true"
