@@ -1,0 +1,20 @@
+# INFRA-2489: an ArgoCD Sync hook Job (the ~28-per-sync synapse2 hooks) finishes and
+# holds its IP 24 h under the old policy. Expect 600 s.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: synapse-adapter-alta
+  namespace: synapse2
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/tracking-id: synapse2:batch/Job:synapse2/synapse-adapter-alta
+spec:
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: alta
+          image: harbor.lan.e-dani.com/synapse/adapter:1

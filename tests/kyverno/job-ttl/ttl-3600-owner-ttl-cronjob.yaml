@@ -1,0 +1,14 @@
+# INFRA-2489: an owner ttl on a non-hook Job is never touched. Expect 3600 s.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: job-with-own-ttl
+  namespace: skirmshop
+spec:
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: sweep
+          image: harbor.lan.e-dani.com/skirmshop/brain:1

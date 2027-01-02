@@ -1206,19 +1206,26 @@ spec:
                 operator: Equals
                 value: false
 ---
-# POLICY: job-ttl-default (SC-5907, SC-5806 «todo por eventos»)
-# Every Job admitted without spec.ttlSecondsAfterFinished gets 86400: the Job and its pods
-# go 24 h after they finish, through the kube-controller-manager's ttl-after-finished
-# controller. This replaces the kube-system/sauvage-pod-reaper CronJob and its
+# POLICY: job-ttl-default (SC-5907, SC-5806 «todo por eventos»; TTL corto INFRA-2489)
+# Every Job admitted without spec.ttlSecondsAfterFinished gets a TTL, so the Job and its
+# pods go through the kube-controller-manager's ttl-after-finished controller and release
+# their pod IP. This replaces the kube-system/sauvage-pod-reaper CronJob and its
 # cluster-wide ClusterRole (pods get,list,delete). Failed pods of ReplicaSets, the
 # other thing the reaper swept, go through the PodGC (terminated-pod-gc-threshold=200,
 # ansible/roles/k3s_control_plane).
+# - TTL corto (INFRA-2489): sauvage tiene un podCIDR flannel /24 (254 IPs) y los pods
+#   Completed NO cuentan para kubelet max-pods=200 pero retienen su IP hasta que se
+#   borran. Medido el 02-01 11:35Z: 187 pods activos y 63 terminados reteniendo IP,
+#   250 de 254 IPs usadas; el sync de synapse2 lanza ~28 Jobs hook de golpe y el
+#   31-12 09:33Z agotó el rango (FailedCreatePodSandBox "no IP addresses available").
+#   Hooks (argocd/helm) -> 600 s (10 min) tras acabar; el resto de Jobs sin tracking
+#   de ArgoCD (CronJob, ad-hoc) -> 1800 s (30 min). Antes eran 86400 s (24 h).
 # - A ttl the owner set (0 included) is never touched: the +() anchor only adds.
-# - Jobs that ArgoCD tracks (annotation argocd.argoproj.io/tracking-id) are left alone
-#   unless they are hooks: a synced Job deleted by its TTL is "Missing" to ArgoCD,
+# - Jobs that ArgoCD tracks (annotation argocd.argoproj.io/tracking-id) and are NOT
+#   hooks are left alone: a synced Job deleted by its TTL is "Missing" to ArgoCD,
 #   and selfHeal would create and RUN it again every day (libreplay db-migrate/seed,
-#   restore-drill, llm qwen38fn-tp3-* on 17-11). Hooks are ArgoCD's to delete anyway.
-# - On a Spark GPU Job without ttl, the 86400 also satisfies the ttl half of
+#   restore-drill, llm qwen38fn-tp3-* on 17-11).
+# - On a Spark GPU Job without ttl, the TTL also satisfies the ttl half of
 #   spark-gpu-jobs-must-end (Kyverno validates the mutated object);
 #   activeDeadlineSeconds is still required there.
 # - failurePolicy Ignore: this rule adds no blocking path. (Job CREATE is already
@@ -1231,9 +1238,10 @@ metadata:
   annotations:
     policies.kyverno.io/title: Jobs Clean Up After Themselves
     policies.kyverno.io/description: >
-      Sets ttlSecondsAfterFinished 86400 on Jobs created without one, except
-      ArgoCD-tracked Jobs that are not hooks, so finished Jobs and their pods are
-      deleted by Kubernetes 24 h after they end.
+      Sets ttlSecondsAfterFinished on Jobs created without one (600 s for ArgoCD/Helm
+      hooks, 1800 s for any other untracked Job), except ArgoCD-tracked Jobs that are
+      not hooks, so finished Jobs and their pods release their pod IP soon after they
+      end.
 spec:
   admission: true
   background: false
@@ -1244,7 +1252,7 @@ spec:
   webhookConfiguration:
     failurePolicy: Ignore
   rules:
-    - name: ttl-at-admission
+    - name: ttl-hooks
       match:
         any:
           - resources:
@@ -1252,9 +1260,6 @@ spec:
               operations: [CREATE]
       preconditions:
         any:
-          - key: "{{ request.object.metadata.annotations.\"argocd.argoproj.io/tracking-id\" || '' }}"
-            operator: Equals
-            value: ""
           - key: "{{ request.object.metadata.annotations.\"argocd.argoproj.io/hook\" || request.object.metadata.annotations.\"helm.sh/hook\" || '' }}"
             operator: NotEquals
             value: ""
@@ -1262,7 +1267,26 @@ spec:
       mutate:
         patchStrategicMerge:
           spec:
-            +(ttlSecondsAfterFinished): 86400
+            +(ttlSecondsAfterFinished): 600
+    - name: ttl-default
+      match:
+        any:
+          - resources:
+              kinds: [Job]
+              operations: [CREATE]
+      preconditions:
+        all:
+          - key: "{{ request.object.metadata.annotations.\"argocd.argoproj.io/tracking-id\" || '' }}"
+            operator: Equals
+            value: ""
+          - key: "{{ request.object.metadata.annotations.\"argocd.argoproj.io/hook\" || request.object.metadata.annotations.\"helm.sh/hook\" || '' }}"
+            operator: Equals
+            value: ""
+      skipBackgroundRequests: true
+      mutate:
+        patchStrategicMerge:
+          spec:
+            +(ttlSecondsAfterFinished): 1800
 ---
 # POLICY: arc-runner-ttl (INFRA-1488, Dani 20-11-2026: «todo runner con timeout, que no
 # queden zombis»). Every EphemeralRunner of every ARC scale set (any namespace, present

@@ -1,0 +1,16 @@
+# SC-5907: an ArgoCD-tracked Job that is NOT a hook stays without ttl; a TTL'd synced
+# Job is "Missing" to ArgoCD and selfHeal would run it again. Expect none.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: libreplay-db-migrate
+  namespace: libreplay
+  annotations:
+    argocd.argoproj.io/tracking-id: libreplay:batch/Job:libreplay/libreplay-db-migrate
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: migrate
+          image: harbor.lan.e-dani.com/libreplay/app:1
