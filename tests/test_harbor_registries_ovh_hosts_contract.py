@@ -45,11 +45,14 @@ class HarborRegistriesOvhHostsContractTest(unittest.TestCase):
         self.worker_tasks = WORKER_TASKS.read_text(encoding="utf-8")
         self.cp_tasks = CP_TASKS.read_text(encoding="utf-8")
 
-    def test_docker_hub_goes_through_the_harbor_cache(self) -> None:
+    def test_public_registries_go_through_the_harbor_caches(self) -> None:
+        caches = {"docker.io": "cache", "ghcr.io": "cache-ghcr", "quay.io": "cache-quay"}
         for template in (WORKER_TEMPLATE, CP_TEMPLATE):
-            mirror = yaml.safe_load(template.read_text(encoding="utf-8"))["mirrors"]["docker.io"]
-            self.assertEqual(mirror["endpoint"], [f"https://{HARBOR_NAME}"])
-            self.assertEqual(mirror["rewrite"], {"^(.*)$": "cache/$1"})
+            mirrors = yaml.safe_load(template.read_text(encoding="utf-8"))["mirrors"]
+            for registry, project in caches.items():
+                with self.subTest(template=template.parts[-3], registry=registry):
+                    self.assertEqual(mirrors[registry]["endpoint"], [f"https://{HARBOR_NAME}"])
+                    self.assertEqual(mirrors[registry]["rewrite"], {"^(.*)$": f"{project}/$1"})
 
     # --- el pin vive en group_vars del grupo ovh_nodes, no hardcodeado -----
 

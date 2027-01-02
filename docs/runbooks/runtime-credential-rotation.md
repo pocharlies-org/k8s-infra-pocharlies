@@ -23,7 +23,8 @@ pods. Run it from a trusted shell with history disabled and `set +x`.
 ## Harbor runtime pull credential
 
 1. Use Harbor API v2 to create a finite-lived system robot named
-   `k8s-runtime-pull-YYYYMM` with exactly one permission:
+   `k8s-runtime-pull-YYYYMM` with only `pull`, on `homelab` and on the three
+   proxy caches the OVH nodes use (`docs/runbook-harbor-registries-ovh.md`):
 
    ```json
    {
@@ -36,6 +37,21 @@ pods. Run it from a trusted shell with history disabled and `set +x`.
        {
          "kind": "project",
          "namespace": "homelab",
+         "access": [{"resource": "repository", "action": "pull"}]
+       },
+       {
+         "kind": "project",
+         "namespace": "cache",
+         "access": [{"resource": "repository", "action": "pull"}]
+       },
+       {
+         "kind": "project",
+         "namespace": "cache-ghcr",
+         "access": [{"resource": "repository", "action": "pull"}]
+       },
+       {
+         "kind": "project",
+         "namespace": "cache-quay",
          "access": [{"resource": "repository", "action": "pull"}]
        }
      ]
