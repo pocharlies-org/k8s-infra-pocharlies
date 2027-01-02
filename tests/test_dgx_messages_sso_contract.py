@@ -443,7 +443,7 @@ class DgxMessagesReconcilerInImageTest(unittest.TestCase):
             full = CLIENT_FULL_JSON.replace(f'"{POST_LOGOUT}"', f'"{otra}"')
             for mode in ("ensure", "audit"):
                 with self.subTest(f"{mode} {otra}"):
-                    rc, _, err, _ = _run(_fixtures(**{"client.json": full}), mode=mode)
+                    rc, _, err, _ = _run(_fixtures(**{"client.json": full, "clients.csv": "known-uuid,dgx-messages\n"}), mode=mode)
                     self.assertNotEqual(rc, 0)
                     self.assertIn("post.logout.redirect.uris is not exactly", err)
 
