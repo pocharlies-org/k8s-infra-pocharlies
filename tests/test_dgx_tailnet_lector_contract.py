@@ -20,7 +20,27 @@ from tests.traefik_rules import cadena, gana, rutas
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 LAN = ("networking/traefik-lan/dgx-public-host-lan.yaml", "lan-dgx-dashboard-public-host")
+JARVIS = ("networking/traefik-lan/public-panels-lan.yaml", "lan-jarvis-public-host")
 HOSTS = ("dgx.e-dani.com", "dgx.lan.e-dani.com")
+# DGX-2754 F7 (escrituras): las seis acciones de Governance de /litellm (crear equipo,
+# usuario, presupuesto, guardrail y vector store, borrar guardrail) y el resto de escrituras
+# de LiteLLM que antes caían en la 300 tienen que ir tras sso-chain también por tailnet: la
+# web no manda Bearer y el guarda F7 las rechazaría (403 sin_identidad). Casa sigue en la 445.
+ESCRITURAS_LITELLM = [
+    ("POST", "/api/litellm/config"), ("POST", "/api/litellm/models"),
+    ("PATCH", "/api/litellm/models/gpt-x"), ("DELETE", "/api/litellm/models/gpt-x"),
+    ("POST", "/api/litellm/background-consumers/aurora-rca/block"),
+    ("POST", "/api/litellm/guardrails"), ("PATCH", "/api/litellm/guardrails/g"),
+    ("DELETE", "/api/litellm/guardrails/g"),
+    ("POST", "/api/litellm/vector-stores"), ("POST", "/api/litellm/vector_stores"),
+    ("POST", "/api/litellm/teams"), ("PATCH", "/api/litellm/teams/t"), ("DELETE", "/api/litellm/teams/t"),
+    ("POST", "/api/litellm/users"), ("PATCH", "/api/litellm/users/u"), ("DELETE", "/api/litellm/users/u"),
+    ("POST", "/api/litellm/budgets"),
+    ("POST", "/api/litellm/keys"), ("PATCH", "/api/litellm/keys/k"), ("DELETE", "/api/litellm/keys/k"),
+    ("POST", "/api/litellm/keys/k/block"), ("POST", "/api/litellm/mcp/servers"),
+]
+TRAS_SSO = [("dgx-strip-identity-headers", "traefik-lan"), ("sso-chain", "keycloak"),
+            ("dgx-edge-proof", "traefik-lan")]
 TAILNET = "100.101.102.103"
 LECTOR = [("dgx-strip-identity-headers", "traefik-lan"),
           ("dgx-lan-identidad-dani", "traefik-lan"),
@@ -34,34 +54,24 @@ LECTURAS_PROTEGIDAS = ("/api/litellm/metrics", "/api/litellm/metrics/summary",
 
 class TailnetLector(unittest.TestCase):
     def test_tailnet_lee_litellm_por_la_320_con_lector(self):
-        for host in HOSTS:
+        for donde, host in ((LAN, "dgx.e-dani.com"), (LAN, "dgx.lan.e-dani.com"), (JARVIS, "jarvis.e-dani.com")):
             for method in ("GET", "HEAD"):
                 for path in LECTURAS_PROTEGIDAS:
-                    r = gana(rutas(ROOT, *LAN), host, TAILNET, method, path)
+                    r = gana(rutas(ROOT, *donde), host, TAILNET, method, path)
                     with self.subTest(f"{host} {method} {path}"):
                         self.assertEqual(r.get("priority"), 320)
                         self.assertEqual(cadena(r), LECTOR)
                         self.assertEqual(r["services"][0]["name"], "dgx-dashboard-ui")
 
     def test_escrituras_y_keys_config_siguen_tras_sso(self):
-        tras_sso = [("POST", "/api/litellm/config"), ("GET", "/api/litellm/keys"),
-                    ("GET", "/api/litellm/config"),
-                    ("POST", "/api/litellm/background-consumers/aurora-rca/block")]
-        for host in HOSTS:
-            for method, path in tras_sso:
-                r = gana(rutas(ROOT, *LAN), host, TAILNET, method, path)
+        for donde, host in ((LAN, "dgx.e-dani.com"), (LAN, "dgx.lan.e-dani.com"),
+                            (JARVIS, "jarvis.e-dani.com")):
+            for method, path in ESCRITURAS_LITELLM + [("GET", "/api/litellm/keys"),
+                                                      ("GET", "/api/litellm/config")]:
+                r = gana(rutas(ROOT, *donde), host, TAILNET, method, path)
                 with self.subTest(f"{host} {method} {path}"):
-                    self.assertNotEqual(r.get("priority"), 320)
-                    self.assertIn(("sso-chain", "keycloak"), cadena(r))
-                    self.assertNotIn(("dgx-tailnet-lector", "traefik-lan"), cadena(r))
-            # Las escrituras de modelos no están en la 350: caen en la 300 sin sso-chain y el guarda
-            # F7 las rechaza (sin JWT ni red de casa). Lo importante: método no lecturas y sin lector.
-            for method, path in (("POST", "/api/litellm/models"),
-                                 ("PATCH", "/api/litellm/models/gpt-x"),
-                                 ("DELETE", "/api/litellm/models/gpt-x")):
-                r = gana(rutas(ROOT, *LAN), host, TAILNET, method, path)
-                with self.subTest(f"{host} {method} {path}"):
-                    self.assertNotEqual(r.get("priority"), 320)
+                    self.assertEqual(r.get("priority"), 400)
+                    self.assertEqual(cadena(r), TRAS_SSO)
                     self.assertNotIn(("dgx-tailnet-lector", "traefik-lan"), cadena(r))
 
     def test_plaud_sesiones_y_cuentas_por_tailnet_siguen_tras_sso(self):
@@ -96,21 +106,22 @@ class TailnetLector(unittest.TestCase):
 
     def test_la_320_es_la_unica_que_pone_el_lector(self):
         marcador = "X-Dgx-Tailnet-Lector"
-        pone = 0
-        for r in rutas(ROOT, *LAN):
-            nombres = [m["name"] for m in r.get("middlewares", [])]
-            if "dgx-tailnet-lector" in nombres:
-                pone += 1
-                self.assertEqual(r.get("priority"), 320)
-                self.assertIn("ClientIP(`100.64.0.0/10`)", r["match"])
-                self.assertIn("PathPrefix(`/api/litellm/`)", r["match"])
-                self.assertIn("Method(`GET`)", r["match"])
-                self.assertIn("Method(`HEAD`)", r["match"])
-                # el lector va después de lo que vacía la identidad, y la prueba al final
-                self.assertLess(nombres.index("dgx-lan-identidad-dani"),
-                                nombres.index("dgx-tailnet-lector"))
-                self.assertEqual(nombres[-1], "dgx-edge-proof")
-        self.assertEqual(pone, 1, f"{marcador}: dgx-tailnet-lector debe usarse en una sola regla")
+        for donde in (LAN, JARVIS):
+            pone = 0
+            for r in rutas(ROOT, *donde):
+                nombres = [m["name"] for m in r.get("middlewares", [])]
+                if "dgx-tailnet-lector" in nombres:
+                    pone += 1
+                    self.assertEqual(r.get("priority"), 320)
+                    self.assertIn("ClientIP(`100.64.0.0/10`)", r["match"])
+                    self.assertIn("PathPrefix(`/api/litellm/`)", r["match"])
+                    self.assertIn("Method(`GET`)", r["match"])
+                    self.assertIn("Method(`HEAD`)", r["match"])
+                    # el lector va después de lo que vacía la identidad, y la prueba al final
+                    self.assertLess(nombres.index("dgx-lan-identidad-dani"),
+                                    nombres.index("dgx-tailnet-lector"))
+                    self.assertEqual(nombres[-1], "dgx-edge-proof")
+            self.assertEqual(pone, 1, f"{marcador}: dgx-tailnet-lector debe usarse en una sola regla ({donde[1]})")
 
 
 if __name__ == "__main__":
