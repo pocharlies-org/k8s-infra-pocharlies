@@ -101,6 +101,26 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
+    # DGX-2754 F7 (arreglo Tailscale): espejo de la 320 de lan-dgx-dashboard-public-host. Mismo
+    # backend (dgx-dashboard-ui) y misma paridad que exige tests/test_jarvis_host_sso_parity_dgx_contract.py:
+    # la web por la tailnet lee LiteLLM (GET/HEAD) con identidad vacía; escrituras, keys y config
+    # siguen tras sso-chain; pods y casa no la llevan.
+    - kind: Rule
+      priority: 320
+      match: Host(`jarvis.e-dani.com`) && ClientIP(`100.64.0.0/10`) && (Method(`GET`) || Method(`HEAD`)) && PathPrefix(`/api/litellm/`)
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: dgx-lan-identidad-dani
+          namespace: traefik-lan
+        - name: dgx-tailnet-lector
+          namespace: traefik-lan
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
     - kind: Rule
       priority: 300
       match: Host(`jarvis.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`) || ClientIP(`10.43.0.0/16`))

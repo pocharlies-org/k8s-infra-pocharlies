@@ -32,6 +32,7 @@ spec:
       X-Forwarded-Email: ""
       X-Forwarded-Groups: ""
       X-Dgx-Lan-Operador: ""
+      X-Dgx-Tailnet-Lector: ""
 ---
 # SC-1198/consola: la consola de mensajería vive en `messages/dgx-messages`
 # (repo pocharlies-org/dgx-messages); el dashboard solo conserva una copia

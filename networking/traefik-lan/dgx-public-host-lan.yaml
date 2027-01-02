@@ -45,6 +45,7 @@ spec:
       X-Forwarded-Email: ""
       X-Forwarded-Groups: ""
       X-Dgx-Lan-Operador: ""
+      X-Dgx-Tailnet-Lector: ""
 ---
 # Lo que oauth2-proxy estamparía para Dani (usuario me@e-dani.com del realm edani; sus
 # grupos de Keycloak medidos el 27-10). Si cambian sus grupos, se cambian aquí.
@@ -64,6 +65,7 @@ spec:
       X-Forwarded-Email: me@e-dani.com
       X-Forwarded-Groups: /company-operator,/edani-admins,/skirmbooks-admins
       X-Dgx-Lan-Operador: "" # esta identidad no autoriza: también la llevan los pods y la tailnet
+      X-Dgx-Tailnet-Lector: "" # solo la pone dgx-tailnet-lector (regla 320); aquí se vacía
 ---
 # DGX-1896 (Dani, 30-12: «EN LAN ERES OPERADOR Y PUNTO»): la misma identidad, y además el backend la acepta para
 # autorizar (identidad_panel.py) porque lleva X-Dgx-Lan-Operador y la prueba de borde. Solo la usa la regla 445.
@@ -83,6 +85,20 @@ spec:
       X-Forwarded-Email: me@e-dani.com
       X-Forwarded-Groups: /company-operator,/edani-admins,/skirmbooks-admins
       X-Dgx-Lan-Operador: "1"
+      X-Dgx-Tailnet-Lector: ""
+---
+# DGX-2754 F7 (arreglo Tailscale): la web del panel abierta por la tailnet lee los GET/HEAD de
+# /api/litellm/* sin login, sin ser operador ni ganar escrituras. Solo la regla 320 la pone, y solo
+# con la prueba de borde (el backend exige `prueba_borde_ok`); las demás rutas al panel la vacían.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: dgx-tailnet-lector
+  namespace: traefik-lan
+spec:
+  headers:
+    customRequestHeaders:
+      X-Dgx-Tailnet-Lector: "1"
 ---
 apiVersion: traefik.io/v1alpha1
 kind: IngressRoute
@@ -395,6 +411,29 @@ spec:
           namespace: traefik-lan
         - name: sso-chain
           namespace: keycloak
+        - name: dgx-edge-proof
+          namespace: traefik-lan
+      services:
+        - name: dgx-dashboard-ui
+          namespace: control-nexus
+          port: 80
+    # DGX-2754 F7 (arreglo Tailscale): la web abierta por la tailnet (100.64.0.0/10) lee LiteLLM sin
+    # login. La regla 300 le estampa la identidad y la prueba de borde, pero el backend F7 solo cree
+    # en JWT o en la red de casa; esta regla (320) añade dgx-tailnet-lector para lecturas GET/HEAD de
+    # /api/litellm/* (identidad vacía: no es operador ni escribe). Por debajo de 350/400: las
+    # escrituras y las rutas de /api/litellm/{keys,config} siguen yendo a sso-chain. Un pod llama
+    # por el ClusterIP (sin prueba) o entra por la 300 (10.42.x, dgx-lan-identidad-dani vacía la
+    # cabecera): no puede hacerse pasar por tailnet.
+    - kind: Rule
+      match: (Host(`dgx.e-dani.com`) || Host(`dgx.lan.e-dani.com`)) && ClientIP(`100.64.0.0/10`) && (Method(`GET`) || Method(`HEAD`)) && PathPrefix(`/api/litellm/`)
+      priority: 320
+      middlewares:
+        - name: dgx-strip-identity-headers
+          namespace: traefik-lan
+        - name: dgx-lan-identidad-dani
+          namespace: traefik-lan
+        - name: dgx-tailnet-lector
+          namespace: traefik-lan
         - name: dgx-edge-proof
           namespace: traefik-lan
       services:
