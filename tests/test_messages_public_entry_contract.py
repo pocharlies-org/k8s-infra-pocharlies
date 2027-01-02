@@ -35,6 +35,7 @@ CHASIS = [
     ("/static/vendor/gsap/gsap.min.js", None),
 ]
 API = [
+    ("GET", "/api/identidad"),
     ("GET", "/api/messages/accounts"),
     ("GET", "/api/messages/stream"),
     ("GET", "/api/messages/media-blob/1"),
@@ -53,8 +54,6 @@ FUERA = [
     ("GET", "/api/whatsapp/x", None),
     ("GET", "/oauth2/sign_in", None),
     ("POST", "/api/identidad/x", None),
-    ("POST", "/api/identidad", None),
-    ("DELETE", "/api/identidad", None),
     ("POST", "/static/navbar.js", None),
 ]
 
@@ -82,7 +81,7 @@ class EntradaMessagesContract(unittest.TestCase):
                 self.assertEqual((servicio, chain), ("edge-dgx-messages", [STRIP, SOCIAL]))
 
     def test_lo_del_panel_con_sesion_y_prueba_de_borde(self):
-        casos = [("GET", "/api/identidad"), ("POST", "/api/app/push/token")] + [("GET", p) for p, _ in CHASIS]
+        casos = [("POST", "/api/app/push/token")] + [("GET", p) for p, _ in CHASIS]
         for method, path in casos:
             with self.subTest(path):
                 _, servicio, chain = _gana(method, path)
@@ -97,7 +96,7 @@ class EntradaMessagesContract(unittest.TestCase):
                     self.assertFalse([n for n, _ in chain if n.startswith("sso-")])
             with self.subTest(f"POST {path}"):
                 self.assertNotEqual(_gana("POST", path, query, UA_MAC)[0]["priority"], 500)
-        for method, path in API + [("GET", "/api/identidad"), ("POST", "/api/app/push/token")]:
+        for method, path in API + [("POST", "/api/app/push/token")]:
             with self.subTest(path):
                 self.assertTrue([n for n, _ in _gana(method, path, headers=UA_MAC)[2] if n.startswith("sso-")])
 

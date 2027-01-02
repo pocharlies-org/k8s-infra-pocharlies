@@ -59,10 +59,10 @@ spec:
         - name: dgx-dashboard-ui
           namespace: control-nexus
           port: 80
-    # Consola de mensajería con sesión: página, estáticos propios y todo /api/messages/ (subidas, media-blob,
-    # stream, app-attest). sso-forward-auth-social como la 450 de dgx.e-dani.com, sin sso-errors: 401.
+    # Consola de mensajería con sesión: página, estáticos propios, /api/identidad (la contesta dgx-messages,
+    # para que la app no dependa del panel) y todo /api/messages/ (subidas, media-blob, stream, app-attest). sso-forward-auth-social como la 450 de dgx.e-dani.com, sin sso-errors: 401.
     - kind: Rule
-      match: Host(`messages.e-dani.com`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/static/vendor/fonts/`) || Path(`/static/colors_and_type.css`) || Path(`/static/tokens.css`) || Path(`/static/favicon.svg`) || PathPrefix(`/api/messages/`))
+      match: Host(`messages.e-dani.com`) && ((Path(`/messages`) && Query(`embed`,`app`)) || PathPrefix(`/static/messages/`) || PathPrefix(`/static/vendor/react/`) || PathPrefix(`/static/vendor/fonts/`) || Path(`/static/colors_and_type.css`) || Path(`/static/tokens.css`) || Path(`/static/favicon.svg`) || PathPrefix(`/api/messages/`) || Path(`/api/identidad`))
       priority: 400
       middlewares:
         - name: dgx-strip-identity-headers
@@ -72,9 +72,9 @@ spec:
       services:
         - name: edge-dgx-messages
           port: 80
-    # Lo del panel: identidad, alta de avisos (solo POST) y los ficheros del chasis que carga la página.
+    # Lo del panel: alta de avisos (solo POST) y los ficheros del chasis que carga la página.
     - kind: Rule
-      match: Host(`messages.e-dani.com`) && (((Method(`GET`) || Method(`HEAD`)) && (Path(`/api/identidad`) || Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))) || (Method(`POST`) && Path(`/api/app/push/token`)))
+      match: Host(`messages.e-dani.com`) && (((Method(`GET`) || Method(`HEAD`)) && (Path(`/static/navbar.js`) || Path(`/static/navbar.css`) || Path(`/static/responsive.css`) || Path(`/static/inferencia/src/ui/themes.css`) || PathPrefix(`/static/vendor/gsap/`))) || (Method(`POST`) && Path(`/api/app/push/token`)))
       priority: 400
       middlewares:
         - name: dgx-strip-identity-headers
