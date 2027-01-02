@@ -5,12 +5,16 @@ es la de la app Mac (GET/HEAD, User-Agent DGXSesion/1, página y estáticos); lo
 """
 import pathlib
 import unittest
+from urllib.parse import parse_qs, urlsplit
+
+import yaml
 
 from tests.traefik_rules import cadena, gana, rutas
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 HOST = "messages.e-dani.com"
-RUTAS = rutas(ROOT, "networking/traefik-edge/messages-public.yaml", "edge-messages-public")
+FICHERO = "networking/traefik-edge/messages-public.yaml"
+RUTAS = rutas(ROOT, FICHERO, "edge-messages-public")
 STRIP = ("dgx-strip-identity-headers", "traefik-edge")
 PRUEBA = ("dgx-edge-proof", "traefik-edge")
 SOCIAL = ("sso-forward-auth-social", "keycloak")
@@ -57,7 +61,9 @@ VINCULAR = [
     ("POST", "/api/social/pairing/telegram/password", None),
 ]
 FUERA = [
-    ("GET", "/", None),
+    ("POST", "/", None),
+    ("GET", "//", None),
+    ("GET", "/x", None),
     ("GET", "/messages", None),
     ("POST", "/social", EMBED),
     ("POST", "/static/social/dist/app.js", None),
@@ -129,6 +135,18 @@ class EntradaMessagesContract(unittest.TestCase):
             with self.subTest(nombre):
                 _, servicio, chain = _gana("GET", f"/oauth2/{nombre}")
                 self.assertEqual((servicio, chain), ("edge-oauth2-proxy", [STRIP]))
+
+    def test_raiz_manda_a_entrar_con_destino_fijo(self):
+        for method in ("GET", "HEAD"):
+            _, _, chain = _gana(method, "/", {"rd": "https://otro.example/"})
+            self.assertEqual(chain, [STRIP, ("messages-root-to-login", "traefik-edge")])
+        [redir] = [d["spec"]["redirectRegex"] for d in yaml.safe_load_all((ROOT / FICHERO).read_text())
+                   if d["kind"] == "Middleware"]
+        self.assertEqual(redir["regex"], "^.*$")
+        self.assertNotIn("$", redir["replacement"])
+        destino = urlsplit(redir["replacement"])
+        self.assertEqual((destino.netloc, destino.path), (HOST, "/oauth2/start"))
+        self.assertEqual(parse_qs(destino.query), {"rd": [f"https://{HOST}/messages?embed=app"]})
 
     def test_lo_demas_404(self):
         for method, path, query in FUERA:

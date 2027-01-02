@@ -27,6 +27,8 @@ PROXY = BASE / "oauth2-proxy-messages.yaml"
 CLIENT = BASE / "dgx-messages-client.yaml"
 REDIRECT = "https://messages.lan.e-dani.com/oauth2/callback"
 ORIGIN = "https://messages.lan.e-dani.com"
+# INFRA-2530: las tres raíces por las que se entra, separadas como las guarda Keycloak.
+POST_LOGOUT = "##".join(f"https://{h}.e-dani.com/" for h in ("messages.lan", "dgx", "messages"))
 
 _IMAGE_RE = re.compile(r"image: (\S+/keycloak:26\.6\.2@sha256:[0-9a-f]{64})")
 
@@ -166,7 +168,7 @@ ATTRS_JSON = textwrap.dedent("""\
     {
       "attributes" : {
         "realm_client" : "false",
-        "post.logout.redirect.uris" : "https://messages.lan.e-dani.com/",
+        "post.logout.redirect.uris" : "https://messages.lan.e-dani.com/##https://dgx.e-dani.com/##https://messages.e-dani.com/",
         "pkce.code.challenge.method" : "S256"
       }
     }
@@ -206,7 +208,7 @@ CLIENT_FULL_JSON = textwrap.dedent("""\
       "attributes" : {
         "realm_client" : "false",
         "backchannel.logout.session.required" : "true",
-        "post.logout.redirect.uris" : "https://messages.lan.e-dani.com/",
+        "post.logout.redirect.uris" : "https://messages.lan.e-dani.com/##https://dgx.e-dani.com/##https://messages.e-dani.com/",
         "pkce.code.challenge.method" : "S256",
         "backchannel.logout.revoke.offline.tokens" : "false"
       },
@@ -390,6 +392,7 @@ class DgxMessagesManifestContractTest(unittest.TestCase):
         env = {e["name"]: e for e in job["spec"]["template"]["spec"]["containers"][0]["env"]}
         self.assertEqual(env["REDIRECT_URI"]["value"], REDIRECT)
         self.assertEqual(env["SOCIAL_AUDIENCE"]["value"], "social-api")
+        self.assertEqual(env["POST_LOGOUT_REDIRECT_URI"]["value"], POST_LOGOUT)
         for path in (PROXY, CLIENT):
             self.assertNotRegex(path.read_text(), r"(?i)(client|cookie)_secret\s*[:=]\s*['\"]?[A-Za-z0-9_-]{16,}")
 
@@ -427,12 +430,22 @@ class DgxMessagesReconcilerInImageTest(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assertNotIn(SERVER_SECRET, out + err + log)
         broken = CLIENT_FULL_JSON.replace(
-            '"post.logout.redirect.uris" : "https://messages.lan.e-dani.com/"',
+            f'"post.logout.redirect.uris" : "{POST_LOGOUT}"',
             '"post.logout.redirect.uris" : "https://logout.example.invalid/"')
         rc, out, err, log = _run(_fixtures(**{"client.json": broken}))
         self.assertNotEqual(rc, 0)
         self.assertIn("post.logout.redirect.uris is not", err)
         self.assertNotIn(SERVER_SECRET, out + err + log)
+
+    @in_keycloak_image
+    def test_post_logout_list_must_be_exact(self):
+        for otra in (POST_LOGOUT + "##https://otro.e-dani.com/", POST_LOGOUT + "##+", POST_LOGOUT.rsplit("##", 1)[0]):
+            full = CLIENT_FULL_JSON.replace(f'"{POST_LOGOUT}"', f'"{otra}"')
+            for mode in ("ensure", "audit"):
+                with self.subTest(f"{mode} {otra}"):
+                    rc, _, err, _ = _run(_fixtures(**{"client.json": full, "clients.csv": "known-uuid,dgx-messages\n"}), mode=mode)
+                    self.assertNotEqual(rc, 0)
+                    self.assertIn("post.logout.redirect.uris is not exactly", err)
 
     @in_keycloak_image
     def test_substring_near_miss_is_not_updated(self):

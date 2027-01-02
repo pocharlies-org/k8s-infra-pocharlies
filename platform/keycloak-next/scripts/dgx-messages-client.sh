@@ -35,7 +35,9 @@ REALM="${REALM:-edani}"
 CLIENT_ID="${CLIENT_ID:-dgx-messages}"
 REDIRECT_URI="${REDIRECT_URI:-https://messages.lan.e-dani.com/oauth2/callback}"
 WEB_ORIGIN="${WEB_ORIGIN:-https://messages.lan.e-dani.com}"
-POST_LOGOUT_REDIRECT_URI="${POST_LOGOUT_REDIRECT_URI:-https://messages.lan.e-dani.com/}"
+# INFRA-2530: /social vuelve a la raíz por la que se entró, con client_id=dgx-messages. Keycloak separa con ##.
+POST_LOGOUT_URIS="https://messages.lan.e-dani.com/##https://dgx.e-dani.com/##https://messages.e-dani.com/"
+POST_LOGOUT_REDIRECT_URI="${POST_LOGOUT_REDIRECT_URI:-${POST_LOGOUT_URIS}}"
 SOCIAL_AUDIENCE="${SOCIAL_AUDIENCE:-social-api}"
 # Usuario con el que se acuña el token de ejemplo (Dani, me@e-dani.com).
 CHECK_USER_ID="${CHECK_USER_ID:-e51253a7-c137-4c6c-9fb9-af9cecd3b147}"
@@ -55,7 +57,7 @@ progress() {
 [ "${CLIENT_ID}" = "dgx-messages" ] || fail "CLIENT_ID is immutable"
 [ "${REDIRECT_URI}" = "https://messages.lan.e-dani.com/oauth2/callback" ] || fail "REDIRECT_URI is immutable"
 [ "${WEB_ORIGIN}" = "https://messages.lan.e-dani.com" ] || fail "WEB_ORIGIN is immutable"
-[ "${POST_LOGOUT_REDIRECT_URI}" = "https://messages.lan.e-dani.com/" ] || fail "POST_LOGOUT_REDIRECT_URI is immutable"
+[ "${POST_LOGOUT_REDIRECT_URI}" = "${POST_LOGOUT_URIS}" ] || fail "POST_LOGOUT_REDIRECT_URI is immutable"
 [ "${SOCIAL_AUDIENCE}" = "social-api" ] || fail "SOCIAL_AUDIENCE is immutable"
 case "${MODE}" in
   ensure|audit)
@@ -221,8 +223,11 @@ verify_client() {
   # NUNCA se imprime ${client}: contiene el secreto del cliente; los fail de
   # abajo solo re-imprimen valores esperados.
   client="$(kget "clients/${CLIENT_UUID}" --format json | tr -d '\n')"
-  printf '%s' "${client}" | grep -Eq '"post\.logout\.redirect\.uris"[[:space:]]*:[[:space:]]*"'"${POST_LOGOUT_REDIRECT_URI}"'"' || \
-    fail "post.logout.redirect.uris is not ${POST_LOGOUT_REDIRECT_URI}"
+  # Valor ENTERO, comparado como texto: ni una URI de más, ni de menos, ni comodín.
+  actual="$(printf '%s' "${client}" | \
+    sed -n 's/.*"post\.logout\.redirect\.uris"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')"
+  [ "${actual}" = "${POST_LOGOUT_REDIRECT_URI}" ] || \
+    fail "post.logout.redirect.uris is not exactly ${POST_LOGOUT_REDIRECT_URI}"
   printf '%s' "${client}" | grep -Eq '"pkce\.code\.challenge\.method"[[:space:]]*:[[:space:]]*"S256"' || \
     fail "pkce.code.challenge.method is not S256"
   unset client
