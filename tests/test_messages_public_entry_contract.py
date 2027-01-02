@@ -42,10 +42,27 @@ API = [
     ("POST", "/api/messages/app-attest/attest"),
     ("POST", "/api/messages/conversations/1/send-media"),
 ]
+# INFRA-2529: vinculación de cuentas. Siempre con sesión, también con el User-Agent de la app Mac.
+VINCULAR = [
+    ("GET", "/social", EMBED),
+    ("HEAD", "/social", EMBED),
+    ("GET", "/social", None),
+    ("GET", "/static/social/dist/app.js", None),
+    ("GET", "/api/social/config", None),
+    ("GET", "/api/social/status", None),
+    ("GET", "/api/social/pairing/whatsapp", None),
+    ("GET", "/api/social/me/telegram", None),
+    ("POST", "/api/social/pairing/whatsapp/start", None),
+    ("POST", "/api/social/pairing/telegram/start", None),
+    ("POST", "/api/social/pairing/telegram/password", None),
+]
 FUERA = [
     ("GET", "/", None),
     ("GET", "/messages", None),
-    ("GET", "/static/social/social.js", None),
+    ("POST", "/social", EMBED),
+    ("POST", "/static/social/dist/app.js", None),
+    ("DELETE", "/api/social/pairing/whatsapp", None),
+    ("GET", "/api/social", None),
     ("GET", "/static/chasis-marco.js", None),
     ("GET", "/api/messages", None),
     ("GET", "/api/app/push/token", None),
@@ -99,6 +116,13 @@ class EntradaMessagesContract(unittest.TestCase):
         for method, path in API + [("POST", "/api/app/push/token")]:
             with self.subTest(path):
                 self.assertTrue([n for n, _ in _gana(method, path, headers=UA_MAC)[2] if n.startswith("sso-")])
+
+    def test_vincular_cuentas_siempre_con_sesion(self):
+        for method, path, query in VINCULAR:
+            for headers in (None, UA_MAC):
+                with self.subTest(f"{method} {path} {headers}"):
+                    _, servicio, chain = _gana(method, path, query, headers)
+                    self.assertEqual((servicio, chain), ("edge-dgx-messages", [STRIP, SOCIAL]))
 
     def test_oauth2(self):
         for nombre in ("auth", "start", "callback", "sign_out", "userinfo"):
