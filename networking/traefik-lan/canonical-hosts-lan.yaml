@@ -212,7 +212,7 @@ spec:
         - {name: sso-chain, namespace: keycloak}
         - {name: keep-backend-stripprefix, namespace: monitoring}
       services:
-        - {name: keep-backend, namespace: monitoring, port: 8080}
+        - {name: keep-backend-sso, namespace: monitoring, port: 8080}
     - kind: Rule
       priority: 300
       match: Host(`keep.e-dani.com`) && (ClientIP(`192.168.50.0/24`) || ClientIP(`100.64.0.0/10`) || ClientIP(`10.42.0.0/16`))
@@ -233,7 +233,7 @@ spec:
       middlewares:
         - {name: sso-chain, namespace: keycloak}
       services:
-        - {name: keep-backend, namespace: monitoring, port: 8080}
+        - {name: keep-backend-sso, namespace: monitoring, port: 8080}
 
     # INFRA-1175: los mismos prefijos que el edge por el gateway de OVH, más artifacts/lan con el
     # ClientIP de lan-artifacts; ya no es una API S3 (los enlaces temporales se firman contra OVH).

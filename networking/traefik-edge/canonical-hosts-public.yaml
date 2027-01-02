@@ -107,7 +107,7 @@ spec:
         - {name: sso-chain, namespace: keycloak}
         - {name: keep-backend-stripprefix, namespace: monitoring}
       services:
-        - {name: keep-backend, namespace: monitoring, port: 8080}
+        - {name: keep-backend-sso, namespace: monitoring, port: 8080}
     - kind: Rule
       match: Host(`keep.e-dani.com`)
       middlewares: *generic-sso
@@ -117,7 +117,7 @@ spec:
       match: Host(`keep-api.e-dani.com`)
       middlewares: *generic-sso
       services:
-        - {name: keep-backend, namespace: monitoring, port: 8080}
+        - {name: keep-backend-sso, namespace: monitoring, port: 8080}
 
     # OJO con apps cuya SPA usa 401 como respuesta normal (p. ej. un
     # /api/auth/get-session que responde 401 hasta que entras): `sso-chain`
